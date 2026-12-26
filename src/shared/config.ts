@@ -281,15 +281,15 @@ export const MINIBOSS_WAVES: { at: number; kind: 'shielded' | 'hive'; hp: number
 ];
 
 export const BOSS = {
-  hpPerPlayer: 26000, // for a fight of about 2 min; bots arrive at level ~20 with about 20 items
+  hpPerPlayer: 20000, // for a fight of about 2 min; bots arrive at level ~20 with about 20 items
   arenaRadius: 20,
   playerRing: 12, // [code] where players are placed when the fight starts
   returnHpRatio: 0.5,
-  charge: { every: 7, windup: 0.8, damage: 30, speed: 24, duration: 0.7 }, // speed, duration [code]
+  charge: { every: 7, windup: 0.8, damage: 25, speed: 24, duration: 0.7 }, // speed, duration [code]
   /** Two rings waveGap apart, the second aimed between the bullets of the first. */
-  ring: { every: 4.5, count: 18, waves: 2, waveGap: 0.5, damage: 12, speed: 5.5, radius: 0.35 }, // radius [code]
+  ring: { every: 4.5, count: 18, waves: 2, waveGap: 0.5, damage: 8, speed: 5.5, radius: 0.35 }, // radius [code]
   /** [code] Jumps onto where a player stands when it crouches; 1.4 s to walk 4 u away takes 0.75 s. */
-  leap: { every: 11, crouch: 0.5, flight: 0.9, radius: 3.5, damage: 30, ringPause: 0.8 },
+  leap: { every: 11, crouch: 0.5, flight: 0.9, radius: 3.5, damage: 25, ringPause: 0.8 },
   summon: { every: 20, perPlayer: 4 },
   enrage: { after: 180, every: 10, step: 0.1 },
 };

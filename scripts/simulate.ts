@@ -49,7 +49,18 @@ function steer(w: World, p: Player, home: { x: number; y: number }): void {
     const care = e.kind === 'boss' ? 5 : 2.5;
     if (gap < care) pull(e, -4 / Math.max(0.2, gap));
   }
-  for (const s of w.shots) if (s.hostile && Math.hypot(s.x - p.x, s.y - p.y) < 2) pull({ x: s.x + s.vy, y: s.y - s.vx }, -3);
+  for (const s of w.shots) {
+    if (!s.hostile) continue;
+    // Steps aside for a bullet that would come too close within the next second.
+    const speed = Math.hypot(s.vx, s.vy);
+    const [dx, dy] = [p.x - s.x, p.y - s.y];
+    const ahead = (dx * s.vx + dy * s.vy) / speed;
+    const aside = (dx * -s.vy + dy * s.vx) / speed;
+    if (ahead < -0.5 || ahead > speed || Math.abs(aside) > 1.1) continue;
+    const side = Math.sign(aside) || 1;
+    x += ((-s.vy * side) / speed) * (8 / Math.max(1, ahead));
+    y += ((s.vx * side) / speed) * (8 / Math.max(1, ahead));
+  }
   if (w.boss?.state === 'crouch' || w.boss?.state === 'leap') {
     const { x: atX, y: atY } = w.boss.leap;
     if (Math.hypot(atX - p.x, atY - p.y) < BOSS.leap.radius + 1) pull({ x: atX + (p.x - atX) * -9 - 1, y: atY + (p.y - atY) * -9 }, -8); // straight away, also when standing on it
@@ -96,6 +107,16 @@ for (let run = 0; run < Number(values.runs); run++) {
   const w = new World({
     players: Array.from({ length: playerCount }, (_, i) => ({ id: `b${i}`, name: `Bot${i}`, character: CHARACTER_IDS[(i + run) % 3]! })),
   });
+  const taken = new Map<string, number>(); // damage during the boss fight, by source
+  const hurt = w.hurtPlayer.bind(w);
+  w.hurtPlayer = (p, amount) => {
+    if (w.boss && p.status === 'up') {
+      const base = Math.round(amount / w.bossDamageScale());
+      const source = base === BOSS.ring.damage ? 'bullets' : base < BOSS.ring.damage ? 'walkers' : w.boss.state;
+      taken.set(source, (taken.get(source) ?? 0) + Math.round(amount));
+    }
+    hurt(p, amount);
+  };
   let falls = 0;
   let itemsAtBoss = 0;
   let powersUsed = 0;
@@ -131,10 +152,11 @@ for (let run = 0; run < Number(values.runs); run++) {
     if (w.boss && !levelAtBoss) [levelAtBoss, aliveAtBoss, itemsAtBoss] = [w.level, living, itemCount(w)];
   }
   console.log(
-    `run ${run + 1}: ${w.phase} at ${clock(w.clock)}, level ${levelAtBoss || w.level}${levelAtBoss ? ' at 10:00' : ''}, ` +
+    `run ${run + 1} (${[...w.players.values()][0]!.character}): ${w.phase} at ${clock(w.clock)}, level ${levelAtBoss || w.level}${levelAtBoss ? ' at 10:00' : ''}, ` +
     `first evolution ${firstEvolution ? clock(firstEvolution) : '-'}, falls ${falls}, items per player ${((itemsAtBoss || itemCount(w)) / playerCount).toFixed(1)}, powers used per player ${(powersUsed / playerCount).toFixed(1)}` +
     (w.boss ? `, standing at 10:00 ${aliveAtBoss}/${playerCount}, boss fight ${clock(w.bossTime)}, boss HP left ${Math.max(0, Math.round((w.boss.enemy.hp / w.boss.enemy.maxHp) * 100))}%` : ''),
   );
+  if (taken.size > 0) console.log(`  damage taken in the boss fight: ${[...taken].map(([k, v]) => `${k} ${v}`).join(', ')}`);
   // minute: level / enemies per standing player / kills per player so far
   console.log(`  ${[...new Set(minutes)].join('  ')}`);
 }

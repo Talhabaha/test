@@ -136,7 +136,7 @@ test('the boss summons 4 walkers per living player after 20 s', () => {
   expect(w.enemies.filter((e) => e.kind === 'walker')).toHaveLength(8);
 });
 
-test('the charge is announced ahead and hits once for 30', () => {
+test('the charge is announced ahead and hits once', () => {
   const w = bossWorld(1);
   const p = player(w, 0);
   p.hp = p.maxHp = 1000;
@@ -148,11 +148,11 @@ test('the charge is announced ahead and hits once for 30', () => {
     const before = p.hp;
     w.step();
     if (w.boss!.state === 'windup') windupTicks++;
-    if (before - p.hp >= 30) hits.push(before - p.hp);
+    if (before - p.hp >= BOSS.charge.damage) hits.push(before - p.hp);
     w.shots.length = 0;
   }
   expect(windupTicks).toBe(Math.round(BOSS.charge.windup / DT));
-  expect(hits).toEqual([30]);
+  expect(hits).toEqual([BOSS.charge.damage]);
 });
 
 test('boss damage grows 10% of base every 10 s after 3:00', () => {

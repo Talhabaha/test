@@ -269,6 +269,7 @@ export function stepThrown(w: World, dt: number): void {
   for (const t of w.thrown) {
     t.time += dt;
     if (t.time < t.flight - EPS) continue;
+    if (t.zone.kind === 'oil') t.zone.tick = 0; // the breaking bottle hurts at once
     w.zones.push(t.zone);
     w.effects.push({ kind: 'land', x: t.zone.x, y: t.zone.y, radius: t.zone.radius, what: t.zone.kind });
   }
