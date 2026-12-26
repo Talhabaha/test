@@ -1,0 +1,113 @@
+import { expect, test } from 'vitest';
+import { addXp, autoPick, drawCards, gainWeapon, xpNeeded } from '../src/server/sim/progression.ts';
+import { makeWorld, player, run, seeded } from './helpers.ts';
+
+test('XP needed is 8 * level * living players', () => {
+  const w = makeWorld(3);
+  expect(xpNeeded(w)).toBe(24);
+  player(w, 0).status = 'dead';
+  w.level = 2;
+  expect(xpNeeded(w)).toBe(32);
+});
+
+test('a gem picked up by one player feeds the shared pool', () => {
+  const w = makeWorld(2);
+  w.gems.push({ x: 1.5, y: 0, xp: 5 });
+  run(w, 0.05);
+  expect(w.xp).toBe(5);
+  expect(w.gems).toHaveLength(0);
+});
+
+test('level-up pauses the clock, resolves after 3 s and does not heal', () => {
+  const w = makeWorld(2);
+  player(w, 0).hp = 10;
+  addXp(w, 16);
+  run(w, 0.05);
+  expect(w.phase).toBe('levelup');
+  const clock = w.clock;
+  run(w, 2.9);
+  expect(w.phase).toBe('levelup');
+  expect(w.clock).toBe(clock);
+  run(w, 0.2);
+  expect(w.phase).toBe('run');
+  expect(w.level).toBe(2);
+  expect(player(w, 0).weapons).toHaveLength(1);
+  expect(player(w, 0).hp).toBe(10);
+});
+
+test('the pause ends early once everybody has picked, and a pick is final', () => {
+  const w = makeWorld(2);
+  addXp(w, 16);
+  run(w, 0.05);
+  const card = w.choices.get('p0')!.cards[1]!;
+  w.choose('p0', 1);
+  w.choose('p0', 0);
+  w.choose('p1', 7); // invalid, ignored
+  run(w, 0.05);
+  expect(w.phase).toBe('levelup');
+  w.choose('p1', 0);
+  run(w, 0.05);
+  expect(w.phase).toBe('run');
+  expect(player(w, 0).weapons.map((o) => o.id)).toEqual([card]);
+});
+
+test('dead players still choose weapons', () => {
+  const w = makeWorld(2);
+  player(w, 0).status = 'dead';
+  addXp(w, 8);
+  run(w, 0.05);
+  expect(w.choices.has('p0')).toBe(true);
+});
+
+test('two level-ups earned at once are resolved one after the other', () => {
+  const w = makeWorld(1);
+  addXp(w, 8 + 16);
+  run(w, 0.05);
+  w.choose('p0', 0);
+  run(w, 0.05);
+  expect(w.level).toBe(3);
+  expect(w.phase).toBe('levelup');
+});
+
+test('paired weapons at level 3 merge into the evolved weapon and free a slot', () => {
+  const w = makeWorld(1);
+  const p = player(w, 0);
+  for (let i = 0; i < 3; i++) gainWeapon(p, 'oil');
+  gainWeapon(p, 'spark');
+  gainWeapon(p, 'spark');
+  expect(p.weapons).toHaveLength(2);
+  gainWeapon(p, 'spark');
+  expect(p.weapons.map((o) => o.id)).toEqual(['inferno']);
+});
+
+test('cards are distinct, never offer evolved or maxed weapons, and include an owned weapon or partner', () => {
+  const w = makeWorld(1);
+  const p = player(w, 0);
+  for (let i = 0; i < 5; i++) gainWeapon(p, 'chain');
+  for (let seed = 0; seed < 50; seed++) {
+    const cards = drawCards(p, seeded(seed));
+    expect(new Set(cards).size).toBe(3);
+    expect(cards).not.toContain('chain');
+    expect(cards).toContain('lightning');
+  }
+  for (let i = 0; i < 3; i++) gainWeapon(p, 'lightning');
+  expect(drawCards(p, seeded()).sort()).toEqual(['oil', 'spark']);
+});
+
+test('auto pick takes the card closest to an evolution', () => {
+  const w = makeWorld(1);
+  const p = player(w, 0);
+  for (let i = 0; i < 3; i++) gainWeapon(p, 'chain');
+  gainWeapon(p, 'oil');
+  expect(autoPick(p, ['spark', 'chain', 'lightning'])).toBe(2);
+});
+
+test('with both evolutions owned, a level-up does not pause the game', () => {
+  const w = makeWorld(1);
+  for (const id of ['oil', 'spark', 'chain', 'lightning'] as const) for (let i = 0; i < 3; i++) gainWeapon(player(w, 0), id);
+  player(w, 0).weapons.forEach((o) => (o.timer = 99));
+  addXp(w, 8);
+  run(w, 0.05);
+  expect(w.phase).toBe('run');
+  expect(w.level).toBe(2);
+});

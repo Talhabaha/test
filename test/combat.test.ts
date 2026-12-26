@@ -1,0 +1,120 @@
+import { expect, test } from 'vitest';
+import type { CharacterId, WeaponId } from '../src/shared/config.ts';
+import { damageEnemy, spawnEnemy } from '../src/server/sim/enemies.ts';
+import { addEnemy, makeWorld, player, run } from './helpers.ts';
+
+/** Damage dealt in 12 s to one immobile target next to a player who faces it. */
+function damageIn12s(id: WeaponId, level = 1, character: CharacterId = 'guardian'): number {
+  const w = makeWorld(1, { character });
+  const p = player(w, 0);
+  p.weapons = [{ id, level, timer: 0 }];
+  const e = addEnemy(w, 'tank', 2, 0, 1e6);
+  for (let i = 0; i < 240; i++) {
+    e.x = 2;
+    e.y = 0;
+    w.step();
+  }
+  return 1e6 - e.hp;
+}
+
+test.each([
+  ['oil', 9],
+  ['spark', 15],
+  ['chain', 10],
+  ['lightning', 12],
+  ['inferno', 66],
+  ['stormwhip', 60],
+] as const)('%s deals about %d DPS to a single target', (id, dps) => {
+  const measured = damageIn12s(id) / 12;
+  expect(measured).toBeGreaterThan(dps * 0.9);
+  expect(measured).toBeLessThan(dps * 1.1);
+});
+
+test('each weapon level adds 40% of base damage', () => {
+  expect(damageIn12s('chain', 3) / damageIn12s('chain', 1)).toBeCloseTo(1.8, 5);
+});
+
+test('the marksman fires 10% sooner', () => {
+  expect(damageIn12s('spark', 1, 'marksman')).toBeGreaterThan(damageIn12s('spark'));
+});
+
+test('chain only hits enemies in front', () => {
+  const w = makeWorld(1);
+  player(w, 0).weapons = [{ id: 'chain', level: 1, timer: 0 }];
+  const front = addEnemy(w, 'tank', 2, 0);
+  const back = addEnemy(w, 'tank', -2, 0);
+  run(w, 0.05);
+  expect(front.hp).toBe(68);
+  expect(back.hp).toBe(80);
+});
+
+test('storm whip jumps to 3 more enemies for half damage', () => {
+  const w = makeWorld(1);
+  player(w, 0).weapons = [{ id: 'stormwhip', level: 1, timer: 0 }];
+  addEnemy(w, 'tank', 3, 0);
+  const others = [6.5, 7.5, 8.5, 9.5].map((x) => addEnemy(w, 'tank', x, 0, 80));
+  run(w, 0.05);
+  expect(others.map((e) => e.hp)).toEqual([50, 50, 50, 80]);
+});
+
+test('a killed enemy drops a gem worth its XP', () => {
+  const w = makeWorld(1);
+  const e = addEnemy(w, 'tank', 20, 0);
+  damageEnemy(w, e, 999, 0, 0);
+  run(w, 0.05);
+  expect(w.enemies).toHaveLength(0);
+  expect(w.gems).toMatchObject([{ xp: 5 }]);
+});
+
+test('the shielded miniboss ignores damage from its front half and takes it from behind', () => {
+  const w = makeWorld(1);
+  const e = addEnemy(w, 'shielded', 5, 0, 1000);
+  e.facing = Math.PI; // looks toward -x
+  damageEnemy(w, e, 100, 0, 0);
+  expect(e.hp).toBe(1000);
+  damageEnemy(w, e, 100, 10, 0);
+  expect(e.hp).toBe(900);
+});
+
+test('a dying miniboss drops one large pack that heals only its collector by 50% max HP', () => {
+  const w = makeWorld(2);
+  player(w, 0).hp = player(w, 1).hp = 10;
+  damageEnemy(w, addEnemy(w, 'hive', 30, 0, 100), 999, 0, 0);
+  expect(w.packs).toMatchObject([{ kind: 'large', x: 30, y: 0 }]);
+  expect(player(w, 0).hp).toBe(10);
+  player(w, 1).x = 30;
+  run(w, 0.05);
+  expect([player(w, 0).hp, player(w, 1).hp]).toEqual([10, 80]);
+  expect(w.packs).toHaveLength(0);
+});
+
+test('packs need a touch, are not taken at full HP, and never overheal', () => {
+  const w = makeWorld(1);
+  w.packs.push({ x: 1.5, y: 0, kind: 'small' }, { x: 0, y: 0, kind: 'large' });
+  run(w, 0.05);
+  expect(w.packs).toHaveLength(2);
+  player(w, 0).hp = 130;
+  run(w, 0.05);
+  expect(player(w, 0).hp).toBe(140);
+  expect(w.packs).toMatchObject([{ kind: 'small' }]);
+});
+
+test('about 1% of normal enemies drop a small pack; spawned ones drop nothing', () => {
+  const w = makeWorld(1);
+  for (let i = 0; i < 5000; i++) damageEnemy(w, addEnemy(w, 'walker', 30, 0), 999, 0, 0);
+  expect(w.packs.length).toBeGreaterThan(30);
+  expect(w.packs.length).toBeLessThan(75);
+  w.packs.length = w.gems.length = 0;
+  for (let i = 0; i < 5000; i++) damageEnemy(w, spawnEnemy(w, 'walker', 30, 0, 1, { loot: false }), 999, 0, 0);
+  expect(w.packs).toHaveLength(0);
+  expect(w.gems).toHaveLength(0);
+});
+
+test('the hive spawns 3 walkers every 2 s without loot', () => {
+  const w = makeWorld(1);
+  addEnemy(w, 'hive', 30, 0, 100);
+  run(w, 2.05);
+  const walkers = w.enemies.filter((e) => e.kind === 'walker');
+  expect(walkers).toHaveLength(3);
+  expect(walkers.every((e) => !e.loot)).toBe(true);
+});
