@@ -1,7 +1,8 @@
 import { Client, type Room } from '@colyseus/sdk';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { createGameServer } from '../src/server/gameServer.ts';
-import { ROOM_NAME, type Snapshot, type TeamMessage } from '../src/shared/protocol.ts';
+import { DT, PLAYER } from '../src/shared/config.ts';
+import { COORD_SCALE, ROOM_NAME, type Snapshot, type TeamMessage } from '../src/shared/protocol.ts';
 
 const PORT = 26571;
 const server = createGameServer({ greet: false });
@@ -54,9 +55,10 @@ test('lobby, start by host only, server-side movement, and a drop mid-run', asyn
   a.room.send('input', [100, 0]); // clamped to walking speed
   const tick = a.snap!.tick;
   await until(() => a.snap!.tick >= tick + 20);
-  const moved = (a.snap!.players[0]! - startX) / 50;
-  expect(moved).toBeGreaterThan(3.5);
-  expect(moved).toBeLessThan(5.6);
+  const moved = (a.snap!.players[0]! - startX) / COORD_SCALE;
+  const allowed = PLAYER.speed * DT * (a.snap!.tick - tick); // the poll may see a tick more than 20
+  expect(moved).toBeGreaterThan(allowed * 0.7);
+  expect(moved).toBeLessThan(allowed + 0.05);
   a.room.send('input', 'garbage');
   a.room.send('choose', { evil: true });
 
