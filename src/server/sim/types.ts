@@ -61,7 +61,12 @@ export interface Enemy {
   loot: boolean;
   /** Player whose spawn budget this enemy uses. */
   owner: string | null;
-  hit: boolean;
+  /** Seconds the hit still shows. */
+  hit: number;
+  /** Being thrown back: direction and what is left of the way. */
+  push?: { x: number; y: number; left: number };
+  /** Seconds until it can be thrown back again. */
+  steady: number;
   spawnTimer: number;
   /** Seconds left standing still. */
   frozen: number;
@@ -81,6 +86,8 @@ export interface Shot {
   radius: number;
   life: number;
   damage: number;
+  /** How far a hit throws an enemy back, u. */
+  push?: number;
   owner: string;
   look: (typeof SHOT_LOOKS)[number];
   /** Enemies already hit, for shots that fly through; others stop at the first. */
@@ -97,13 +104,21 @@ export interface Zone {
   y: number;
   radius: number;
   life: number;
+  /** Seconds to the next damage, and between two. */
   tick: number;
+  every: number;
   damage: number;
   owner: string;
-  targetX: number;
-  targetY: number;
-  /** Which of its owner's burning areas this is. */
-  slot: number;
+}
+
+/** A bottle or barrel in the air; becomes its zone where it lands. */
+export interface Thrown {
+  fromX: number;
+  fromY: number;
+  /** Seconds in the air so far, and in all. */
+  time: number;
+  flight: number;
+  zone: Zone;
 }
 
 /** Something that flies to a player once they are close. */
@@ -142,6 +157,9 @@ export interface Gain {
   player: string;
   item: ItemId;
   level: number;
+  /** The chest it came from. */
+  x: number;
+  y: number;
 }
 
 export interface Pack {
@@ -157,10 +175,16 @@ export interface Choice {
 
 export interface Boss {
   enemy: Enemy;
-  state: 'walk' | 'windup' | 'charge';
+  state: 'walk' | 'windup' | 'charge' | 'crouch' | 'leap';
   stateTimer: number;
   chargeTimer: number;
   ringTimer: number;
+  /** Which ring of a volley comes next, and the angle the volley started at. */
+  ringWave: number;
+  ringAngle: number;
+  leapTimer: number;
+  /** Where the current leap starts and lands. */
+  leap: { fromX: number; fromY: number; x: number; y: number };
   summonTimer: number;
   dirX: number;
   dirY: number;
@@ -169,7 +193,10 @@ export interface Boss {
 
 /** Short-lived visual events of the current step: what happened and where. */
 export type Effect =
-  | { kind: 'arc'; x: number; y: number; angle: number; radius: number }
+  | { kind: 'arc'; x: number; y: number; angle: number; radius: number; storm: boolean }
   | { kind: 'bolt'; x: number; y: number }
+  | { kind: 'kill'; x: number; y: number; enemy: EnemyKind; angle: number }
+  | { kind: 'land'; x: number; y: number; radius: number; what: 'oil' | 'inferno' | 'boss' }
+  | { kind: 'chest'; x: number; y: number; free: boolean }
   | { kind: 'burst'; x: number; y: number; radius: number; power: PowerId }
   | { kind: 'jump'; x: number; y: number; toX: number; toY: number };

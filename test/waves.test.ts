@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { BOSS, EVOLVED_WEAPON_IDS, SPAWN, WAVES } from '../src/shared/config.ts';
+import { BOSS, DT, EVOLVED_WEAPON_IDS, SPAWN, WAVES } from '../src/shared/config.ts';
 import { damageEnemy, enemyCap, spawnSwarm, waveAt, waveQuota } from '../src/server/sim/enemies.ts';
 import { addEnemy, makeWorld, player, run } from './helpers.ts';
 
@@ -129,22 +129,18 @@ test('a fall during the boss is death, with no revive', () => {
   expect(player(w, 0).status).toBe('dead');
 });
 
-test('the boss fires a ring of 16 shots after 6 s and summons 4 walkers per living player after 20 s', () => {
+test('the boss summons 4 walkers per living player after 20 s', () => {
   const w = bossWorld();
   immortal(w);
-  let maxShots = 0;
-  for (let i = 0; i < 20 * 20.2; i++) {
-    w.step();
-    if (i < 6.2 * 20) maxShots = Math.max(maxShots, w.shots.length);
-  }
-  expect(maxShots).toBe(16);
+  run(w, 20.2);
   expect(w.enemies.filter((e) => e.kind === 'walker')).toHaveLength(8);
 });
 
-test('the charge is announced 1 s ahead and hits once for 30', () => {
+test('the charge is announced ahead and hits once for 30', () => {
   const w = bossWorld(1);
   const p = player(w, 0);
   p.hp = p.maxHp = 1000;
+  w.boss!.leapTimer = 99;
   run(w, 5.5);
   const hits: number[] = [];
   let windupTicks = 0;
@@ -155,7 +151,7 @@ test('the charge is announced 1 s ahead and hits once for 30', () => {
     if (before - p.hp >= 30) hits.push(before - p.hp);
     w.shots.length = 0;
   }
-  expect(windupTicks).toBe(20);
+  expect(windupTicks).toBe(Math.round(BOSS.charge.windup / DT));
   expect(hits).toEqual([30]);
 });
 

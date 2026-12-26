@@ -1,6 +1,7 @@
 import { BOSS, ENEMIES, PLAYER, SPAWN } from '../../shared/config.ts';
 import { enemyHpScale, spawnEnemy } from './enemies.ts';
 import { payMinibossChest } from './pickups.ts';
+import type { Boss } from './types.ts';
 import type { World } from './world.ts';
 
 export function startBoss(w: World): void {
@@ -9,6 +10,7 @@ export function startBoss(w: World): void {
   w.enemies = [];
   w.shots = [];
   w.zones = [];
+  w.thrown = [];
   w.gems = [];
   w.coins = [];
   w.powers = [];
@@ -30,7 +32,8 @@ export function startBoss(w: World): void {
   w.boss = {
     enemy: spawnEnemy(w, 'boss', 0, 0, BOSS.hpPerPlayer * players.length, { loot: false }),
     state: 'walk', stateTimer: 0, dirX: 1, dirY: 0, chargeHits: new Set(),
-    chargeTimer: BOSS.charge.every, ringTimer: BOSS.ring.every, summonTimer: BOSS.summon.every,
+    chargeTimer: BOSS.charge.every, ringTimer: BOSS.ring.every, ringWave: 0, ringAngle: 0, summonTimer: BOSS.summon.every,
+    leapTimer: BOSS.leap.every, leap: { fromX: 0, fromY: 0, x: 0, y: 0 },
   };
 }
 
@@ -41,6 +44,7 @@ export function stepBoss(w: World, dt: number): void {
   b.chargeTimer -= dt;
   b.ringTimer -= dt;
   b.summonTimer -= dt;
+  b.leapTimer -= dt;
   b.stateTimer -= dt;
 
   if (b.state === 'walk') {
@@ -50,7 +54,8 @@ export function stepBoss(w: World, dt: number): void {
       const dy = target.y - e.y;
       const d = Math.hypot(dx, dy) || 1;
       e.facing = Math.atan2(dy, dx);
-      if (b.chargeTimer <= 1e-9) {
+      if (b.leapTimer <= 1e-9) crouch(w, b);
+      else if (b.chargeTimer <= 1e-9) {
         b.state = 'windup';
         b.stateTimer = BOSS.charge.windup;
         b.chargeTimer += BOSS.charge.every;
@@ -67,6 +72,16 @@ export function stepBoss(w: World, dt: number): void {
       b.stateTimer = BOSS.charge.duration;
       b.chargeHits.clear();
     }
+  } else if (b.state === 'crouch') {
+    if (b.stateTimer <= 1e-9) {
+      b.state = 'leap';
+      b.stateTimer = BOSS.leap.flight;
+    }
+  } else if (b.state === 'leap') {
+    const done = Math.min(1, 1 - Math.max(0, b.stateTimer) / BOSS.leap.flight);
+    e.x = b.leap.fromX + (b.leap.x - b.leap.fromX) * done;
+    e.y = b.leap.fromY + (b.leap.y - b.leap.fromY) * done;
+    if (b.stateTimer <= 1e-9) land(w, b);
   } else {
     e.x += b.dirX * BOSS.charge.speed * dt;
     e.y += b.dirY * BOSS.charge.speed * dt;
@@ -79,9 +94,11 @@ export function stepBoss(w: World, dt: number): void {
   }
   Object.assign(e, w.clampToBounds(e.x, e.y));
 
-  if (b.ringTimer <= 1e-9) {
-    b.ringTimer += BOSS.ring.every;
-    const offset = w.rng() * Math.PI * 2;
+  if (b.ringTimer <= 1e-9 && b.state !== 'leap') {
+    if (b.ringWave === 0) b.ringAngle = w.rng() * Math.PI * 2;
+    const offset = b.ringAngle + (b.ringWave * Math.PI) / BOSS.ring.count;
+    b.ringWave = (b.ringWave + 1) % BOSS.ring.waves;
+    b.ringTimer = b.ringWave === 0 ? BOSS.ring.every : BOSS.ring.waveGap;
     for (let i = 0; i < BOSS.ring.count; i++) {
       const angle = offset + (i / BOSS.ring.count) * Math.PI * 2;
       w.shots.push({
@@ -100,5 +117,26 @@ export function stepBoss(w: World, dt: number): void {
       const hp = ENEMIES.walker.hp * enemyHpScale(w.clock);
       spawnEnemy(w, 'walker', Math.cos(angle) * BOSS.arenaRadius, Math.sin(angle) * BOSS.arenaRadius, hp, { loot: false });
     }
+  }
+}
+
+/** Picks a player and gets ready to jump; the landing place is fixed from now on, so it can be left. */
+function crouch(w: World, b: Boss): void {
+  const standing = w.standing();
+  const target = standing[Math.floor(w.rng() * standing.length)]!;
+  b.leapTimer = BOSS.leap.every;
+  b.state = 'crouch';
+  b.stateTimer = BOSS.leap.crouch;
+  b.leap = { fromX: b.enemy.x, fromY: b.enemy.y, x: target.x, y: target.y };
+  b.enemy.facing = Math.atan2(target.y - b.enemy.y, target.x - b.enemy.x);
+}
+
+function land(w: World, b: Boss): void {
+  b.state = 'walk';
+  b.ringTimer = Math.max(b.ringTimer, BOSS.leap.ringPause); // no bullets right into those who just got away
+  b.chargeTimer = Math.max(b.chargeTimer, BOSS.leap.ringPause);
+  w.effects.push({ kind: 'land', x: b.leap.x, y: b.leap.y, radius: BOSS.leap.radius, what: 'boss' });
+  for (const p of w.standing()) {
+    if (Math.hypot(p.x - b.leap.x, p.y - b.leap.y) <= BOSS.leap.radius + PLAYER.radius) w.hurtPlayer(p, BOSS.leap.damage * w.bossDamageScale());
   }
 }

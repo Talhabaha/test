@@ -31,7 +31,7 @@ test('shot speed and duration items', () => {
   addEnemy(w, 'tank', 7, 0, 1000);
   run(w, DT);
   expect(w.shots[0]!.vx).toBeCloseTo(WEAPONS.spark.speed * 1.5, 5);
-  expect(w.zones[0]!.life).toBeCloseTo(WEAPONS.oil.duration * 1.5 - DT, 5);
+  expect(w.thrown[0]!.zone.life).toBeCloseTo(WEAPONS.oil.duration * 1.5, 5);
 });
 
 test('the amount item adds shots, puddles, bolts and a sweep behind', () => {
@@ -43,7 +43,7 @@ test('the amount item adds shots, puddles, bolts and a sweep behind', () => {
   addEnemy(w, 'tank', -7, 0, 1000);
   run(w, DT);
   expect(w.shots).toHaveLength(2);
-  expect(w.zones).toHaveLength(2);
+  expect(w.thrown).toHaveLength(2);
   expect(w.effects.filter((e) => e.kind === 'bolt')).toHaveLength(2);
 
   const v = solo();

@@ -1,5 +1,5 @@
-import { ENEMY_KINDS, ITEM_IDS, PLAYER, POWER_IDS, VIEW, viewSize, WEAPONS, type ItemId } from '../shared/config.ts';
-import { COORD_SCALE, ENEMY_FROZEN_FLAG, ENEMY_HIT_FLAG, PLAYER_STATUS, SHOT_LOOKS, type Snapshot, type TeamMessage } from '../shared/protocol.ts';
+import { BOSS, ENEMY_KINDS, ITEM_IDS, PLAYER, POWER_IDS, VIEW, viewSize, WEAPONS, type ItemId } from '../shared/config.ts';
+import { LANDINGS, COORD_SCALE, ENEMY_FROZEN_FLAG, ENEMY_HIT_FLAG, PLAYER_STATUS, SHOT_LOOKS, type Snapshot, type TeamMessage } from '../shared/protocol.ts';
 import { statsOf } from './sim/items.ts';
 import { chestPrice } from './sim/pickups.ts';
 import { xpNeeded } from './sim/progression.ts';
@@ -31,7 +31,7 @@ export function buildSnapshot(w: World, viewerId: string, tick: number, portrait
   const snap: Snapshot = {
     phase: w.phase, tick, clock: Math.floor(w.clock * 10) / 10, level: w.level, xp: w.xp, xpNeeded: xpNeeded(w),
     view: watched ? [...w.players.values()].indexOf(watched) : -1,
-    players: [], enemies: [], minibosses: [], shots: [], zones: [], gems: [], packs: [], effects: [],
+    players: [], enemies: [], minibosses: [], shots: [], zones: [], thrown: [], gems: [], packs: [], effects: [],
     coins: [], chests: [], powers: [], flames: [],
   };
 
@@ -46,10 +46,13 @@ export function buildSnapshot(w: World, viewerId: string, tick: number, portrait
     if (e.kind === 'shielded' || e.kind === 'hive') {
       snap.minibosses.push(e.id, q(e.x), q(e.y), Math.ceil(e.hp), e.maxHp, Math.round(e.facing * 100));
     }
-    if (visible(e)) snap.enemies.push(e.id, ENEMY_KINDS.indexOf(e.kind) + (e.hit ? ENEMY_HIT_FLAG : 0) + (e.frozen > 0 ? ENEMY_FROZEN_FLAG : 0), q(e.x), q(e.y));
+    if (visible(e)) snap.enemies.push(e.id, ENEMY_KINDS.indexOf(e.kind) + (e.hit > 1e-9 ? ENEMY_HIT_FLAG : 0) + (e.frozen > 0 ? ENEMY_FROZEN_FLAG : 0), q(e.x), q(e.y));
   }
   for (const s of w.shots) if (visible(s)) snap.shots.push(s.id, SHOT_LOOKS.indexOf(s.look), q(s.x), q(s.y), q(s.radius));
-  for (const z of w.zones) if (visible(z, z.radius)) snap.zones.push(z.id, z.kind === 'oil' ? 0 : 1, q(z.x), q(z.y), q(z.radius));
+  for (const z of w.zones) if (visible(z, z.radius)) snap.zones.push(z.id, z.kind === 'oil' ? 0 : 1, q(z.x), q(z.y), q(z.radius), Math.ceil(z.life * 10));
+  for (const { zone: z, fromX, fromY, time, flight } of w.thrown) {
+    if (visible(z, 8)) snap.thrown.push(z.id, LANDINGS.indexOf(z.kind), q(fromX), q(fromY), q(z.x), q(z.y), Math.round((time / flight) * 100));
+  }
   [...w.players.values()].forEach((p, i) => {
     if (p.status !== 'up' || !visible(p, 5)) return;
     // Not separate objects in the simulation, so they get negative ids that stay the same between ticks.
@@ -58,7 +61,7 @@ export function buildSnapshot(w: World, viewerId: string, tick: number, portrait
         const id = -(1 + i * 32 + (owned.id === 'orbit' ? 0 : 16) + k);
         snap.shots.push(id, SHOT_LOOKS.indexOf(owned.id === 'orbit' ? 'ring' : 'blade'), q(o.x), q(o.y), q(o.radius));
       });
-      if (owned.id === 'aura') snap.zones.push(-(1 + i), 2, q(p.x), q(p.y), q(WEAPONS.aura.radius * statsOf(p).area));
+      if (owned.id === 'aura') snap.zones.push(-(1 + i), 2, q(p.x), q(p.y), q(WEAPONS.aura.radius * statsOf(p).area), 0);
     }
   });
   for (const g of w.gems) if (visible(g)) snap.gems.push(g.id, q(g.x), q(g.y));
@@ -73,7 +76,7 @@ export function buildSnapshot(w: World, viewerId: string, tick: number, portrait
     const price = chestPrice(viewer);
     snap.self = {
       gold: viewer.gold, price,
-      gains: w.gains.filter((g) => g.player === viewerId).map((g) => [g.item, g.level]),
+      gains: w.gains.filter((g) => g.player === viewerId).map((g) => [g.item, g.level, q(g.x), q(g.y)]),
     };
     if (viewer.gold >= price && viewer.status === 'up') {
       const distance = (c: { x: number; y: number }) => Math.hypot(c.x - viewer.x, c.y - viewer.y);
@@ -85,19 +88,33 @@ export function buildSnapshot(w: World, viewerId: string, tick: number, portrait
     }
   }
   for (const fx of w.effects) {
-    if (!visible(fx, fx.kind === 'burst' ? fx.radius : 5)) continue;
-    if (fx.kind === 'arc') snap.effects.push(['arc', q(fx.x), q(fx.y), Math.round(fx.angle * 100), q(fx.radius)]);
+    if (!visible(fx, 'radius' in fx ? fx.radius : 5)) continue;
+    if (fx.kind === 'arc') snap.effects.push(['arc', q(fx.x), q(fx.y), Math.round(fx.angle * 100), q(fx.radius), fx.storm ? 1 : 0]);
     else if (fx.kind === 'bolt') snap.effects.push(['bolt', q(fx.x), q(fx.y)]);
     else if (fx.kind === 'burst') snap.effects.push(['burst', q(fx.x), q(fx.y), q(fx.radius), POWER_IDS.indexOf(fx.power)]);
+    else if (fx.kind === 'kill') snap.effects.push(['kill', q(fx.x), q(fx.y), ENEMY_KINDS.indexOf(fx.enemy), Math.round(fx.angle * 100)]);
+    else if (fx.kind === 'land') snap.effects.push(['land', q(fx.x), q(fx.y), q(fx.radius), LANDINGS.indexOf(fx.what)]);
+    else if (fx.kind === 'chest') snap.effects.push(['chest', q(fx.x), q(fx.y), fx.free ? 1 : 0]);
     else snap.effects.push(['jump', q(fx.x), q(fx.y), q(fx.toX), q(fx.toY)]);
   }
 
   if (w.boss) {
-    const { enemy, state, dirX, dirY } = w.boss;
+    const { enemy, state, stateTimer, dirX, dirY, leap } = w.boss;
+    const charging = state === 'windup' || state === 'charge';
     snap.boss = {
       x: q(enemy.x), y: q(enemy.y), hp: Math.max(0, Math.ceil(enemy.hp)), maxHp: enemy.maxHp, state,
-      angle: Math.round((state === 'walk' ? enemy.facing : Math.atan2(dirY, dirX)) * 100),
+      angle: Math.round((charging ? Math.atan2(dirY, dirX) : enemy.facing) * 100),
+      hit: enemy.hit > 1e-9,
     };
+    if (state === 'crouch' || state === 'leap') {
+      const { crouch, flight, radius } = BOSS.leap;
+      const air = state === 'leap' ? flight - stateTimer : 0;
+      const gone = state === 'leap' ? crouch + air : crouch - stateTimer;
+      snap.boss.leap = {
+        x: q(leap.x), y: q(leap.y), radius: q(radius),
+        warning: Math.round((gone / (crouch + flight)) * 100), air: Math.round((air / flight) * 100),
+      };
+    }
   }
   if (w.phase === 'levelup') {
     snap.choiceLeft = Math.max(0, Math.ceil(w.choiceTimer * 10) / 10);

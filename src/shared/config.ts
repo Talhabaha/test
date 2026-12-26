@@ -75,24 +75,38 @@ export const EVOLUTIONS: { from: readonly [BaseWeaponId, BaseWeaponId]; to: Evol
   { from: ['aura', 'axe'], to: 'axehalo' },
 ];
 
+export const HIT_FLASH_SECONDS = 0.1;
+
+/**
+ * Hits throw enemies back by the weapon's push in u, times the share for its kind. Poison-like weapons
+ * (oil, fire pit, aura) have no push: they hit so often that nothing would ever get near the player.
+ */
+export const KNOCKBACK = {
+  max: 0.8,
+  /** An enemy can be pushed again only after this, so even constant hits leave a walker about 0.5 u/s. */
+  pause: 0.9,
+  tank: 0.4,
+  miniboss: 0.1,
+};
+
 /**
  * damage and interval come from the doc; ranges, radii and speeds are [code].
  * Things that circle the player hit once per turn each. The ring's doc interval of 0.8 s is an average:
  * 3 rings at 1.6 s a turn, out for 4 of every 6 s, so that the duration item has something to extend.
  */
 export const WEAPONS = {
-  oil: { label: 'Yağ şişesi', text: 'Yakındaki düşmanın altına 3 s kalan birikinti', damage: 6, interval: 4, range: 8, radius: 2, duration: 3, tick: 0.5 },
-  spark: { label: 'Kıvılcım', text: 'En yakın düşmana tek mermi', damage: 15, interval: 1, range: 14, speed: 14, radius: 0.25, life: 1.2 },
-  chain: { label: 'Zincir', text: 'Önündeki yayı süpürür', damage: 12, interval: 1.2, range: 3.5, arc: (120 * Math.PI) / 180 },
-  lightning: { label: 'Yıldırım', text: 'Rastgele bir düşmana düşer', damage: 30, interval: 2.5, range: 12 },
-  orbit: { label: 'Halka', text: 'Çevrende döner, 4 s çıkar, 2 s kaybolur', damage: 8, count: 3, turn: 1.6, active: 4, pause: 2, distance: 1.9, radius: 0.7 },
-  knife: { label: 'Bıçak', text: 'Hareket yönüne hızlı atış', damage: 8, interval: 0.6, range: 14, speed: 18, radius: 0.2, life: 0.9 },
+  oil: { label: 'Yağ şişesi', text: 'Düşmana şişe atar, kırılınca 3 s kalan yağ yayılır', damage: 6, interval: 4, flight: 0.5, range: 8, radius: 2, duration: 3, tick: 0.5 },
+  spark: { label: 'Kıvılcım', text: 'En yakın düşmana tek mermi', damage: 15, push: 0.45, interval: 1, range: 14, speed: 14, radius: 0.25, life: 1.2 },
+  chain: { label: 'Zincir', text: 'Önündeki yayı süpürür', damage: 12, push: 0.8, interval: 1.2, range: 3.5, arc: (120 * Math.PI) / 180 },
+  lightning: { label: 'Yıldırım', text: 'Rastgele bir düşmana düşer', damage: 30, push: 0.4, interval: 2.5, range: 12 },
+  orbit: { label: 'Halka', text: 'Çevrende döner, 4 s çıkar, 2 s kaybolur', damage: 8, push: 0.4, count: 3, turn: 1.6, active: 4, pause: 2, distance: 1.9, radius: 0.7 },
+  knife: { label: 'Bıçak', text: 'Hareket yönüne hızlı atış', damage: 8, push: 0.3, interval: 0.6, range: 14, speed: 18, radius: 0.2, life: 0.9 },
   aura: { label: 'Aura', text: 'Yakın çevrene sürekli hasar', damage: 4, interval: 0.5, radius: 2.2 },
-  axe: { label: 'Balta', text: 'Yukarı atılır, düşerken düşmanları deler', damage: 24, interval: 2, range: 8, speed: 14, gravity: 22, maxSideSpeed: 7, radius: 0.6, life: 2 },
-  inferno: { label: 'Cehennem Çukuru', text: 'Düşman kümesinin altında yanan alan', damage: 33, interval: 0.5, range: 10, radius: 3, moveSpeed: 8, heavyWeight: 5 },
-  stormwhip: { label: 'Fırtına Kırbacı', text: 'Savuruş 3 düşmana sıçrar', damage: 60, interval: 1, range: 4.5, arc: (120 * Math.PI) / 180, jumps: 3, jumpRange: 6, jumpDamage: 0.5 },
-  bladestorm: { label: 'Bıçak Fırtınası', text: 'Dönen bıçaklar, 2 s\'de bir dışarı fırlar', damage: 24, count: 4, turn: 2.4, distance: 2.2, radius: 0.9, interval: 2, range: 10, throwDamage: 2, throwRadius: 0.35, speed: 16, life: 0.8 },
-  axehalo: { label: 'Kıyım Halesi', text: 'Baltalar genişleyen sarmalda döner', damage: 44, interval: 0.8, range: 7, count: 5, reach: 6, speed: 6, turn: 2.1, radius: 0.8 },
+  axe: { label: 'Balta', text: 'Yukarı atılır, düşerken düşmanları deler', damage: 24, push: 0.8, interval: 2, range: 8, speed: 14, gravity: 22, maxSideSpeed: 7, radius: 0.6, life: 2 },
+  inferno: { label: 'Cehennem Çukuru', text: 'Kalabalığa yağ fıçısı atar, düştüğü yer 3 s yanar', damage: 33, interval: 3, flight: 0.6, range: 10, radius: 3, duration: 3, tick: 0.5, heavyWeight: 5 },
+  stormwhip: { label: 'Fırtına Kırbacı', text: 'Savuruş 3 düşmana sıçrar', damage: 60, push: 0.8, interval: 1, range: 4.5, arc: (120 * Math.PI) / 180, jumps: 3, jumpRange: 6, jumpDamage: 0.5 },
+  bladestorm: { label: 'Bıçak Fırtınası', text: 'Dönen bıçaklar, 2 s\'de bir dışarı fırlar', damage: 24, push: 0.5, count: 4, turn: 2.4, distance: 2.2, radius: 0.9, interval: 2, range: 10, throwDamage: 2, throwRadius: 0.35, speed: 16, life: 0.8 },
+  axehalo: { label: 'Kıyım Halesi', text: 'Baltalar genişleyen sarmalda döner', damage: 44, push: 0.8, interval: 0.8, range: 7, count: 5, reach: 6, speed: 6, turn: 2.1, radius: 0.8 },
 } as const;
 
 export const ENEMY_KINDS = ['walker', 'runner', 'weaver', 'tank', 'swarm', 'shielded', 'hive', 'boss'] as const;
@@ -117,7 +131,7 @@ export const ENEMIES: Record<EnemyKind, EnemyConfig> = {
   // Miniboss and boss HP comes from MINIBOSS_WAVES and BOSS. Their speeds are [code].
   shielded: { hp: 0, speed: 2.5, contact: 12, xp: 0, radius: 1.2, heavy: true },
   hive: { hp: 0, speed: 1.2, contact: 8, xp: 0, radius: 1.5, heavy: true },
-  boss: { hp: 0, speed: 2.5, contact: 0, xp: 0, radius: 2, heavy: true },
+  boss: { hp: 0, speed: 2.9, contact: 0, xp: 0, radius: 2, heavy: true },
 };
 
 export const WEAVER = { sideSpeed: 4, frequency: 4 }; // [code]
@@ -271,8 +285,11 @@ export const BOSS = {
   arenaRadius: 20,
   playerRing: 12, // [code] where players are placed when the fight starts
   returnHpRatio: 0.5,
-  charge: { every: 8, windup: 1, damage: 30, speed: 18, duration: 0.9 }, // speed, duration [code]
-  ring: { every: 6, count: 16, damage: 12, speed: 4, radius: 0.35 }, // radius [code]
+  charge: { every: 7, windup: 0.8, damage: 30, speed: 24, duration: 0.7 }, // speed, duration [code]
+  /** Two rings waveGap apart, the second aimed between the bullets of the first. */
+  ring: { every: 4.5, count: 18, waves: 2, waveGap: 0.5, damage: 12, speed: 5.5, radius: 0.35 }, // radius [code]
+  /** [code] Jumps onto where a player stands when it crouches; 1.4 s to walk 4 u away takes 0.75 s. */
+  leap: { every: 11, crouch: 0.5, flight: 0.9, radius: 3.5, damage: 30, ringPause: 0.8 },
   summon: { every: 20, perPlayer: 4 },
   enrage: { after: 180, every: 10, step: 0.1 },
 };

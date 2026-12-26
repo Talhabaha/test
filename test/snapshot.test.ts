@@ -66,7 +66,7 @@ test('map chests are sent only when near, miniboss chests from anywhere', () => 
 test('item gains go to the player who received them', () => {
   const w = makeWorld(2);
   giveItem(w, player(w, 0), 'armor');
-  expect(buildSnapshot(w, 'p0', 0).self!.gains).toEqual([['armor', 1]]);
+  expect(buildSnapshot(w, 'p0', 0).self!.gains).toEqual([['armor', 1, 0, 0]]);
   expect(buildSnapshot(w, 'p1', 0).self!.gains).toEqual([]);
 });
 

@@ -97,7 +97,7 @@ export function payMinibossChest(w: World, chest: Chest): void {
   if (!(chest.eligible instanceof Set)) return;
   for (const id of chest.eligible) {
     const p = w.players.get(id);
-    if (p) giveItem(w, p);
+    if (p) giveItem(w, p, undefined, chest);
   }
 }
 
@@ -121,7 +121,8 @@ export function stepPickups(w: World, dt: number): void {
     const near = touching(chest, CHESTS.openRange);
     if (chest.eligible) {
       if (near.length === 0) return true;
-      if (chest.eligible === 'opener') giveItem(w, near[0]!);
+      w.effects.push({ kind: 'chest', x: chest.x, y: chest.y, free: true });
+      if (chest.eligible === 'opener') giveItem(w, near[0]!, undefined, chest);
       else payMinibossChest(w, chest);
       return false;
     }
@@ -129,7 +130,8 @@ export function stepPickups(w: World, dt: number): void {
     if (!buyer) return true;
     buyer.gold -= chestPrice(buyer);
     buyer.chestsOpened++;
-    giveItem(w, buyer);
+    w.effects.push({ kind: 'chest', x: chest.x, y: chest.y, free: false });
+    giveItem(w, buyer, undefined, chest);
     return false;
   });
 

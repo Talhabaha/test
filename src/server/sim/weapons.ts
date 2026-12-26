@@ -24,10 +24,6 @@ export function stepWeapons(w: World, dt: number): void {
   for (const p of w.standing()) {
     const stats = statsOf(p);
     for (const owned of p.weapons) {
-      if (owned.id === 'inferno') {
-        stepInferno(w, p, owned, stats, dt);
-        continue;
-      }
       if (owned.id === 'orbit' || owned.id === 'bladestorm') stepOrbit(w, p, owned, stats, dt);
       if (owned.id === 'orbit') continue;
       owned.timer = Math.max(0, owned.timer - dt);
@@ -47,7 +43,7 @@ const byDistance = (from: { x: number; y: number }, enemies: Enemy[]) => [...ene
 function fire(w: World, p: Player, owned: OwnedWeapon, stats: Stats): boolean {
   const damage = damageOf(owned, stats);
   const count = 1 + stats.amount;
-  switch (owned.id as Exclude<WeaponId, 'inferno' | 'orbit'>) {
+  switch (owned.id as Exclude<WeaponId, 'orbit'>) {
     case 'spark': {
       const c = WEAPONS.spark;
       const targets = byDistance(p, w.grid.within(p, c.range));
@@ -59,7 +55,7 @@ function fire(w: World, p: Player, owned: OwnedWeapon, stats: Stats): boolean {
         const angle = Math.atan2(target.y - p.y, target.x - p.x) + Math.floor(i / targets.length) * 0.06;
         w.shots.push({
           id: w.nextId++, hostile: false, x: p.x, y: p.y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
-          radius: c.radius, life: c.life, damage, owner: p.id, look: 'spark',
+          radius: c.radius, life: c.life, damage, push: c.push, owner: p.id, look: 'spark',
         });
       }
       return true;
@@ -73,13 +69,25 @@ function fire(w: World, p: Player, owned: OwnedWeapon, stats: Stats): boolean {
       for (const target of targets) {
         if (placed.length === count) break;
         if (placed.some((o) => distance(o, target) < radius)) continue; // extra puddles cover new ground
-        placed.push({ x: target.x, y: target.y });
-        w.zones.push({
-          id: w.nextId++, kind: 'oil', x: target.x, y: target.y, targetX: target.x, targetY: target.y,
-          radius, life: c.duration * stats.duration, tick: c.tick, damage, owner: p.id, slot: 0,
-        });
+        placed.push(target);
+        throwAt(w, p, target, c.flight, { kind: 'oil', radius, life: c.duration * stats.duration, tick: c.tick, damage });
       }
       return true;
+    }
+    case 'inferno': {
+      const c = WEAPONS.inferno;
+      const radius = c.radius * stats.area;
+      let candidates = w.grid.within(p, c.range);
+      let threw = false;
+      for (let i = 0; i < count; i++) {
+        const target = densest(w, candidates, c.radius);
+        if (!target) break;
+        candidates = candidates.filter((e) => distance(e, target) > radius * 1.5); // extra barrels need a group of their own
+        // One fire goes out as the next barrel lands, so a sooner barrel burns faster instead of overlapping.
+        throwAt(w, p, target, c.flight, { kind: 'inferno', radius, life: c.duration * stats.cooldown, tick: c.tick * stats.cooldown, damage });
+        threw = true;
+      }
+      return threw;
     }
     case 'lightning': {
       const targets = w.grid.within(p, WEAPONS.lightning.range);
@@ -89,7 +97,7 @@ function fire(w: World, p: Player, owned: OwnedWeapon, stats: Stats): boolean {
         const pool = fresh.length > 0 ? fresh : targets;
         const [target] = pool.splice(Math.floor(w.rng() * pool.length), 1);
         if (!target) break;
-        damageEnemy(w, target, damage, p.x, p.y, p.id);
+        damageEnemy(w, target, damage, p.x, p.y, p.id, WEAPONS.lightning.push);
         w.effects.push({ kind: 'bolt', x: target.x, y: target.y });
       }
       return true;
@@ -103,7 +111,7 @@ function fire(w: World, p: Player, owned: OwnedWeapon, stats: Stats): boolean {
         const side = (i - (count - 1) / 2) * 0.4; // several fly next to each other
         w.shots.push({
           id: w.nextId++, hostile: false, x: p.x - dy * side, y: p.y + dx * side, vx: dx * speed, vy: dy * speed,
-          radius: c.radius, life: c.life, damage, owner: p.id, look: 'knife',
+          radius: c.radius, life: c.life, damage, push: c.push, owner: p.id, look: 'knife',
         });
       }
       return true;
@@ -129,7 +137,7 @@ function fire(w: World, p: Player, owned: OwnedWeapon, stats: Stats): boolean {
         const dx = target.x - p.x + Math.floor(i / targets.length) * 0.4;
         w.shots.push({
           id: w.nextId++, hostile: false, x: p.x, y: p.y, vx: Math.max(-maxSide, Math.min(maxSide, dx / time)), vy: -speed,
-          radius: c.radius * stats.area, life: c.life / stats.shotSpeed, damage, owner: p.id, look: 'axe', gravity, pierced: new Set(),
+          radius: c.radius * stats.area, life: c.life / stats.shotSpeed, damage, push: c.push, owner: p.id, look: 'axe', gravity, pierced: new Set(),
         });
       }
       return true;
@@ -145,7 +153,7 @@ function fire(w: World, p: Player, owned: OwnedWeapon, stats: Stats): boolean {
         const angle = aim + (i / blades) * Math.PI * 2;
         w.shots.push({
           id: w.nextId++, hostile: false, x: p.x, y: p.y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
-          radius: c.throwRadius * stats.area, life: c.life, damage: damage * c.throwDamage, owner: p.id, look: 'knife', pierced: new Set(),
+          radius: c.throwRadius * stats.area, life: c.life, damage: damage * c.throwDamage, push: c.push, owner: p.id, look: 'knife', pierced: new Set(),
         });
       }
       return true;
@@ -160,7 +168,7 @@ function fire(w: World, p: Player, owned: OwnedWeapon, stats: Stats): boolean {
       for (let i = 0; i < axes; i++) {
         w.shots.push({
           id: w.nextId++, hostile: false, x: p.x, y: p.y, vx: 0, vy: 0, radius: c.radius * stats.area,
-          life: (c.reach * stats.area) / (c.speed * stats.shotSpeed), damage, owner: p.id, look: 'axe',
+          life: (c.reach * stats.area) / (c.speed * stats.shotSpeed), damage, push: c.push, owner: p.id, look: 'goldaxe',
           pierced: i < c.count ? wave : new Set(),
           spiral: {
             angle: start + (i / axes) * Math.PI * 2, distance: 0,
@@ -171,16 +179,16 @@ function fire(w: World, p: Player, owned: OwnedWeapon, stats: Stats): boolean {
       return true;
     }
     case 'chain':
-      return sweeps(w, p, WEAPONS.chain.range * stats.area, WEAPONS.chain.arc, damage, count) !== null;
+      return sweeps(w, p, WEAPONS.chain, stats.area, damage, count) !== null;
     case 'stormwhip': {
       const c = WEAPONS.stormwhip;
-      const hits = sweeps(w, p, c.range * stats.area, c.arc, damage, count);
+      const hits = sweeps(w, p, c, stats.area, damage, count);
       if (!hits) return false;
       const source = nearest(p, hits);
       if (!source) return true;
       const next = byDistance(source, w.grid.within(source, c.jumpRange * stats.area).filter((e) => !hits.includes(e))).slice(0, c.jumps);
       for (const e of next) {
-        damageEnemy(w, e, damage * c.jumpDamage, source.x, source.y, p.id);
+        damageEnemy(w, e, damage * c.jumpDamage, source.x, source.y, p.id, c.push);
         w.effects.push({ kind: 'jump', x: source.x, y: source.y, toX: e.x, toY: e.y });
       }
       return true;
@@ -192,7 +200,8 @@ function fire(w: World, p: Player, owned: OwnedWeapon, stats: Stats): boolean {
  * Swings at everything in the arc the player faces; extra swings alternate behind and in front.
  * Null when no enemy is near enough to swing at.
  */
-function sweeps(w: World, p: Player, range: number, arc: number, damage: number, count: number): Enemy[] | null {
+function sweeps(w: World, p: Player, c: typeof WEAPONS.chain | typeof WEAPONS.stormwhip, area: number, damage: number, count: number): Enemy[] | null {
+  const range = c.range * area;
   const near = w.grid.within(p, range);
   if (near.length === 0) return null;
   const all: Enemy[] = [];
@@ -201,11 +210,11 @@ function sweeps(w: World, p: Player, range: number, arc: number, damage: number,
     const hits = near.filter((e) => {
       const angle = Math.atan2(e.y - p.y, e.x - p.x) - facing;
       const off = Math.abs(Math.atan2(Math.sin(angle), Math.cos(angle)));
-      return off <= arc / 2 || distance(p, e) < PLAYER.radius;
+      return off <= c.arc / 2 || distance(p, e) < PLAYER.radius;
     });
-    for (const e of hits) damageEnemy(w, e, damage, p.x, p.y, p.id);
+    for (const e of hits) damageEnemy(w, e, damage, p.x, p.y, p.id, c.push);
     all.push(...hits);
-    w.effects.push({ kind: 'arc', x: p.x, y: p.y, angle: facing, radius: range });
+    w.effects.push({ kind: 'arc', x: p.x, y: p.y, angle: facing, radius: range, storm: c === WEAPONS.stormwhip });
   }
   return all;
 }
@@ -242,45 +251,28 @@ function stepOrbit(w: World, p: Player, owned: OwnedWeapon, stats: Stats, dt: nu
       const key = `${e.id}:${i}`;
       if ((spin.rehit.get(key) ?? 0) > spin.clock + EPS) continue;
       // A shield is judged by the side the ring is on, so a blocked ring may still hit from behind.
-      if (damageEnemy(w, e, damage, body.x, body.y, p.id)) spin.rehit.set(key, spin.clock + turn * 0.98);
+      if (damageEnemy(w, e, damage, body.x, body.y, p.id, c.push)) spin.rehit.set(key, spin.clock + turn * 0.98);
     }
   });
 }
 
-/** Burning areas that glide to the densest groups of enemies nearby; extra ones need a group of their own. */
-function stepInferno(w: World, p: Player, owned: OwnedWeapon, stats: Stats, dt: number): void {
-  const c = WEAPONS.inferno;
-  const radius = c.radius * stats.area;
-  const zones = w.zones.filter((z) => z.kind === 'inferno' && z.owner === p.id);
-  owned.timer -= dt;
-  if (zones.length === 0 || owned.timer <= EPS) {
-    owned.timer = 0.5; // retarget twice a second
-    let candidates = w.grid.within(p, c.range);
-    for (let slot = 0; slot < 1 + stats.amount; slot++) {
-      const target = densest(w, candidates, c.radius);
-      if (!target) break;
-      candidates = candidates.filter((e) => distance(e, target) > radius * 1.5);
-      let zone = zones.find((z) => z.slot === slot);
-      if (!zone) {
-        zone = {
-          id: w.nextId++, kind: 'inferno', x: target.x, y: target.y, targetX: 0, targetY: 0, radius,
-          life: 0, tick: c.interval * stats.cooldown, damage: 0, owner: p.id, slot,
-        };
-        w.zones.push(zone);
-        zones.push(zone);
-      }
-      Object.assign(zone, { targetX: target.x, targetY: target.y, life: 0.6, radius, damage: damageOf(owned, stats) });
-    }
+/** Throws a bottle or barrel to where the enemy will have walked by then. */
+function throwAt(w: World, p: Player, target: Enemy, flight: number, zone: Pick<Zone, 'kind' | 'radius' | 'life' | 'tick' | 'damage'>): void {
+  const d = distance(p, target);
+  const lead = ENEMIES[target.kind].heavy || target.frozen > 0 ? 0 : Math.min(d * 0.5, ENEMIES[target.kind].speed * flight);
+  const x = target.x + ((p.x - target.x) / (d || 1)) * lead;
+  const y = target.y + ((p.y - target.y) / (d || 1)) * lead;
+  w.thrown.push({ fromX: p.x, fromY: p.y, time: 0, flight, zone: { ...zone, id: w.nextId++, x, y, every: zone.tick, owner: p.id } });
+}
+
+export function stepThrown(w: World, dt: number): void {
+  for (const t of w.thrown) {
+    t.time += dt;
+    if (t.time < t.flight - EPS) continue;
+    w.zones.push(t.zone);
+    w.effects.push({ kind: 'land', x: t.zone.x, y: t.zone.y, radius: t.zone.radius, what: t.zone.kind });
   }
-  for (const zone of zones) {
-    const dx = zone.targetX - zone.x;
-    const dy = zone.targetY - zone.y;
-    const d = Math.hypot(dx, dy);
-    if (d <= EPS) continue;
-    const step = Math.min(d, c.moveSpeed * dt);
-    zone.x += (dx / d) * step;
-    zone.y += (dy / d) * step;
-  }
+  w.thrown = w.thrown.filter((t) => t.time < t.flight - EPS);
 }
 
 function densest(w: World, candidates: Enemy[], radius: number): Enemy | undefined {
@@ -299,16 +291,10 @@ export function stepZones(w: World, dt: number): void {
     z.life -= dt;
     z.tick -= dt;
     if (z.tick > EPS) continue;
-    z.tick += tickInterval(w, z);
+    z.tick += z.every;
     for (const e of w.grid.within(z, z.radius)) damageEnemy(w, e, z.damage, z.x, z.y, z.owner);
   }
   w.zones = w.zones.filter((z) => z.life > EPS);
-}
-
-function tickInterval(w: World, z: Zone): number {
-  if (z.kind === 'oil') return WEAPONS.oil.tick;
-  const owner = w.players.get(z.owner);
-  return WEAPONS.inferno.interval * (owner ? statsOf(owner).cooldown : 1);
 }
 
 export function stepShots(w: World, dt: number): void {
@@ -341,13 +327,13 @@ export function stepShots(w: World, dt: number): void {
     // Damage comes from where the shot was, so a shield is judged by the side it hits.
     if (s.pierced) {
       for (const e of w.grid.within(s, s.radius)) {
-        if (!s.pierced.has(e.id) && damageEnemy(w, e, s.damage, before.x, before.y, s.owner)) s.pierced.add(e.id);
+        if (!s.pierced.has(e.id) && damageEnemy(w, e, s.damage, before.x, before.y, s.owner, s.push)) s.pierced.add(e.id);
       }
       continue;
     }
     const hit = nearest(s, w.grid.within(s, s.radius));
     if (!hit) continue;
-    damageEnemy(w, hit, s.damage, before.x, before.y, s.owner);
+    damageEnemy(w, hit, s.damage, before.x, before.y, s.owner, s.push);
     s.life = 0;
   }
   w.shots = w.shots.filter((s) => s.life > EPS);

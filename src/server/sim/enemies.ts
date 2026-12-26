@@ -1,5 +1,5 @@
 import {
-  ENEMIES, ENEMY_HP_GROWTH, GOLD, MINIBOSS, MINIBOSS_WAVES, PACKS, POWER_DROP_CHANCE, RUN, SPAWN, WAVES, WAVE_SECONDS, WEAVER,
+  ENEMIES, ENEMY_HP_GROWTH, GOLD, HIT_FLASH_SECONDS, KNOCKBACK, MINIBOSS, MINIBOSS_WAVES, PACKS, POWER_DROP_CHANCE, RUN, SPAWN, WAVES, WAVE_SECONDS, WEAVER,
   type EnemyKind, type Wave, type WaveKind,
 } from '../../shared/config.ts';
 import { addCoin, addGem, dropChest } from './pickups.ts';
@@ -15,26 +15,32 @@ export function spawnEnemy(
 ): Enemy {
   const enemy: Enemy = {
     id: w.nextId++, kind, x, y, hp, maxHp: hp, age: 0, facing: 0,
-    loot: opts.loot ?? true, owner: opts.owner ?? null, hit: false, spawnTimer: MINIBOSS.hiveInterval,
+    loot: opts.loot ?? true, owner: opts.owner ?? null, hit: 0, steady: 0, spawnTimer: MINIBOSS.hiveInterval,
     frozen: 0, slide: 0, damagedBy: new Set(),
   };
   w.enemies.push(enemy);
   return enemy;
 }
 
-/** Applies damage coming from (fromX, fromY). Returns false if it was blocked. */
-export function damageEnemy(w: World, e: Enemy, amount: number, fromX: number, fromY: number, by: string): boolean {
+/** Applies damage coming from (fromX, fromY) and throws the enemy back by push u. Returns false if it was blocked. */
+export function damageEnemy(w: World, e: Enemy, amount: number, fromX: number, fromY: number, by: string, push = 0): boolean {
   if (e.hp <= 0) return false;
   if (e.kind === 'shielded') {
     const inFront = (fromX - e.x) * Math.cos(e.facing) + (fromY - e.y) * Math.sin(e.facing) >= 0;
     if (inFront) return false;
   }
   e.hp -= amount;
-  e.hit = true;
+  e.hit = HIT_FLASH_SECONDS;
+  const angle = Math.atan2(e.y - fromY, e.x - fromX);
   if (ENEMIES[e.kind].heavy) e.damagedBy.add(by);
   if (e.hp <= 0) {
     w.kills++;
+    w.effects.push({ kind: 'kill', x: e.x, y: e.y, enemy: e.kind, angle });
     dropLoot(w, e);
+  } else if (push > 0 && e.steady <= 1e-9 && e.kind !== 'boss' && e.frozen <= 1e-9) {
+    const share = e.kind === 'tank' ? KNOCKBACK.tank : ENEMIES[e.kind].heavy ? KNOCKBACK.miniboss : 1;
+    e.push = { x: Math.cos(angle), y: Math.sin(angle), left: Math.min(KNOCKBACK.max, push) * share };
+    e.steady = KNOCKBACK.pause;
   }
   return true;
 }
@@ -219,6 +225,16 @@ export function stepEnemies(w: World, dt: number): void {
       continue;
     }
     e.age += dt;
+    e.steady = Math.max(0, e.steady - dt);
+    if (e.push) {
+      // Fast at first, then slowing down; it does not walk meanwhile.
+      const step = e.push.left > 0.08 ? e.push.left * 0.5 : e.push.left;
+      e.x += e.push.x * step;
+      e.y += e.push.y * step;
+      e.push.left -= step;
+      if (e.push.left <= 1e-9) e.push = undefined;
+      continue;
+    }
     if (e.kind === 'swarm') {
       e.x += Math.cos(e.facing) * ENEMIES.swarm.speed * dt;
       e.y += Math.sin(e.facing) * ENEMIES.swarm.speed * dt;

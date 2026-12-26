@@ -4,7 +4,7 @@
  */
 import { parseArgs } from 'node:util';
 import { pack } from 'msgpackr';
-import { CHARACTER_IDS, DT, ENEMIES, EVOLVED_WEAPON_IDS, MAP_HALF_SIZE, TICK_RATE } from '../src/shared/config.ts';
+import { BOSS, CHARACTER_IDS, DT, ENEMIES, EVOLVED_WEAPON_IDS, MAP_HALF_SIZE, TICK_RATE } from '../src/shared/config.ts';
 import type { Player } from '../src/server/sim/types.ts';
 import { World } from '../src/server/sim/world.ts';
 import { chestPrice } from '../src/server/sim/pickups.ts';
@@ -50,6 +50,10 @@ function steer(w: World, p: Player, home: { x: number; y: number }): void {
     if (gap < care) pull(e, -4 / Math.max(0.2, gap));
   }
   for (const s of w.shots) if (s.hostile && Math.hypot(s.x - p.x, s.y - p.y) < 2) pull({ x: s.x + s.vy, y: s.y - s.vx }, -3);
+  if (w.boss?.state === 'crouch' || w.boss?.state === 'leap') {
+    const { x: atX, y: atY } = w.boss.leap;
+    if (Math.hypot(atX - p.x, atY - p.y) < BOSS.leap.radius + 1) pull({ x: atX + (p.x - atX) * -9 - 1, y: atY + (p.y - atY) * -9 }, -8); // straight away, also when standing on it
+  }
   if (w.boss?.state === 'windup' || w.boss?.state === 'charge') pull({ x: p.x - w.boss.dirY, y: p.y + w.boss.dirX }, 6);
 
   const fallen = closest([...w.players.values()].filter((o) => o.status === 'down'), 60);

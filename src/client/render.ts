@@ -123,7 +123,10 @@ export class Renderer {
   }
 
   addEffects(effects: Snapshot['effects']): void {
-    for (const effect of effects) this.effects.push({ effect, age: 0 });
+    for (const effect of effects) {
+      if (effect[0] === 'kill' || effect[0] === 'land' || effect[0] === 'chest') continue; // no picture yet
+      this.effects.push({ effect, age: 0 });
+    }
   }
 
   draw(from: Snapshot, to: Snapshot, t: number, team: TeamMessage, dt: number, self: Self | null = null): void {
@@ -430,7 +433,7 @@ export class Renderer {
       else {
         let angle = this.now / 90;
         if (look === 'knife' && o >= 0) angle = Math.atan2(to.shots[i + 3]! - from.shots[o + 3]!, to.shots[i + 2]! - from.shots[o + 2]!);
-        const list = turns(look);
+        const list = turns(look === 'goldaxe' ? 'axe' : look);
         const picture = list[turnOf(angle, list.length)]!;
         this.painter.sprite(picture, this.px(x), this.px(y));
       }

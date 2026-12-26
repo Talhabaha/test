@@ -11,8 +11,8 @@ import { giveItem, statsOf } from './items.ts';
 import { placeChests, stepGoldSpawns, stepPickups } from './pickups.ts';
 import { stepFlames } from './powers.ts';
 import { autoPick, drawCards, gainWeapon, stepLevelUp, tryLevelUp } from './progression.ts';
-import type { Boss, Chest, Choice, Coin, Effect, Enemy, Gain, Gem, Pack, Player, Power, Shot, Zone } from './types.ts';
-import { stepShots, stepWeapons, stepZones } from './weapons.ts';
+import type { Boss, Chest, Choice, Coin, Effect, Enemy, Gain, Gem, Pack, Player, Power, Shot, Thrown, Zone } from './types.ts';
+import { stepShots, stepThrown, stepWeapons, stepZones } from './weapons.ts';
 
 export type Phase = 'run' | 'levelup' | 'boss' | 'won' | 'lost';
 
@@ -33,6 +33,7 @@ export class World {
   enemies: Enemy[] = [];
   shots: Shot[] = [];
   zones: Zone[] = [];
+  thrown: Thrown[] = [];
   gems: Gem[] = [];
   packs: Pack[] = [];
   coins: Coin[] = [];
@@ -120,6 +121,7 @@ export class World {
     this.players.delete(id);
     this.choices.delete(id);
     this.zones = this.zones.filter((z) => z.owner !== id);
+    this.thrown = this.thrown.filter((t) => t.zone.owner !== id);
   }
 
   standing(): Player[] {
@@ -180,7 +182,7 @@ export class World {
     if (this.phase === 'won' || this.phase === 'lost') return;
     this.effects = [];
     this.gains = [];
-    for (const e of this.enemies) e.hit = false;
+    for (const e of this.enemies) e.hit = Math.max(0, e.hit - DT);
     if (this.phase === 'levelup') {
       stepLevelUp(this, DT);
       return;
@@ -199,6 +201,7 @@ export class World {
     stepWeapons(this, DT);
     stepFlames(this, DT);
     stepShots(this, DT);
+    stepThrown(this, DT);
     stepZones(this, DT);
     this.enemies = this.enemies.filter((e) => e.hp > 0);
     stepEnemies(this, DT);

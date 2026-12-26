@@ -40,8 +40,11 @@ export const ENEMY_STRIDE = 4;
 export const ENEMY_HIT_FLAG = 16;
 export const ENEMY_FROZEN_FLAG = 32;
 export const SHOT_STRIDE = 5;
-export const SHOT_LOOKS = ['spark', 'hostile', 'knife', 'axe', 'ring', 'blade'] as const;
-export const ZONE_STRIDE = 5;
+export const SHOT_LOOKS = ['spark', 'hostile', 'knife', 'axe', 'ring', 'blade', 'goldaxe'] as const;
+export const ZONE_STRIDE = 6;
+export const THROWN_STRIDE = 7;
+/** What lands: the last value of a 'land' effect; bottle and barrel are also the kinds in thrown. */
+export const LANDINGS = ['oil', 'inferno', 'boss'] as const;
 export const GEM_STRIDE = 3;
 export const PACK_STRIDE = 3;
 export const COIN_STRIDE = 3;
@@ -73,8 +76,10 @@ export interface Snapshot {
   minibosses: number[];
   /** Shots and things circling a player: id, index in SHOT_LOOKS, x, y, radius */
   shots: number[];
-  /** id, 0 oil / 1 inferno / 2 aura, x, y, radius */
+  /** id, 0 oil / 1 inferno / 2 aura, x, y, radius, seconds left * 10 (0 for the aura) */
   zones: number[];
+  /** Bottles and barrels in the air: id, index in LANDINGS, from x, y, to x, y, % of the flight done */
+  thrown: number[];
   /** id, x, y */
   gems: number[];
   /** x, y, 0 small / 1 large */
@@ -93,12 +98,25 @@ export interface Snapshot {
     price: number;
     /** Nearest map chest, once it is affordable. */
     chest?: [x: number, y: number];
-    /** Items received this tick, with their new level. */
-    gains: [id: ItemId, level: number][];
+    /** Items received this tick: new level, and the place of the chest. */
+    gains: [id: ItemId, level: number, x: number, y: number][];
   };
-  /** ['arc', x, y, angle * 100, radius] | ['bolt', x, y] | ['jump', x, y, toX, toY] | ['burst', x, y, radius, index in POWER_IDS] */
-  effects: [kind: 'arc' | 'bolt' | 'jump' | 'burst', ...values: number[]][];
-  boss?: { x: number; y: number; hp: number; maxHp: number; state: 'walk' | 'windup' | 'charge'; angle: number };
+  /**
+   * ['arc', x, y, angle * 100, radius, 0 chain / 1 storm whip] | ['bolt', x, y] | ['jump', x, y, toX, toY] | ['burst', x, y, radius, index in POWER_IDS]
+   * | ['kill', x, y, kind index, angle it was thrown * 100] | ['land', x, y, radius, index in LANDINGS] | ['chest', x, y, 0 paid / 1 free]
+   */
+  effects: [kind: 'arc' | 'bolt' | 'jump' | 'burst' | 'kill' | 'land' | 'chest', ...values: number[]][];
+  boss?: {
+    x: number;
+    y: number;
+    hp: number;
+    maxHp: number;
+    state: 'walk' | 'windup' | 'charge' | 'crouch' | 'leap';
+    angle: number;
+    hit: boolean;
+    /** While crouching and leaping: where it lands, % of the whole warning gone, % of the flight done. */
+    leap?: { x: number; y: number; radius: number; warning: number; air: number };
+  };
   /** This client's level-up cards; level is the level the weapon would reach. */
   choice?: { cards: [id: BaseWeaponId, level: number][]; picked: number | null };
   /** Seconds left to choose, while phase is 'levelup'. */

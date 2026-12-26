@@ -33,12 +33,12 @@ export function statsOf(p: Player): Stats {
 }
 
 /** Raises an item by one level; a random one that is not maxed yet if none is named. */
-export function giveItem(w: World, p: Player, id?: ItemId): void {
+export function giveItem(w: World, p: Player, id?: ItemId, from: { x: number; y: number } = p): void {
   const open = ITEM_IDS.filter((item) => (p.items[item] ?? 0) < ITEMS[item].max);
   const item = id ?? open[Math.floor(w.rng() * open.length)];
   if (!item || !open.includes(item)) return;
   const level = (p.items[item] ?? 0) + 1;
   p.items[item] = level;
   if (item === 'health') p.maxHp = CHARACTERS[p.character].hp * (1 + level * ITEMS.health.step);
-  w.gains.push({ player: p.id, item, level });
+  w.gains.push({ player: p.id, item, level, x: from.x, y: from.y });
 }
