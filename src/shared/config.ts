@@ -76,6 +76,7 @@ export const EVOLUTIONS: { from: readonly [BaseWeaponId, BaseWeaponId]; to: Evol
 ];
 
 export const HIT_FLASH_SECONDS = 0.1;
+export const HIT_FLASH_PAUSE = 0.2; // before the next flash, so constant fire makes an enemy blink, not stay white
 
 /**
  * Hits throw enemies back by the weapon's push in u, times the share for its kind. Poison-like weapons

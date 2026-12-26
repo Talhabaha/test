@@ -1,5 +1,5 @@
 import {
-  ENEMIES, ENEMY_HP_GROWTH, GOLD, HIT_FLASH_SECONDS, KNOCKBACK, MINIBOSS, MINIBOSS_WAVES, PACKS, POWER_DROP_CHANCE, RUN, SPAWN, WAVES, WAVE_SECONDS, WEAVER,
+  ENEMIES, ENEMY_HP_GROWTH, GOLD, HIT_FLASH_PAUSE, HIT_FLASH_SECONDS, KNOCKBACK, MINIBOSS, MINIBOSS_WAVES, PACKS, POWER_DROP_CHANCE, RUN, SPAWN, WAVES, WAVE_SECONDS, WEAVER,
   type EnemyKind, type Wave, type WaveKind,
 } from '../../shared/config.ts';
 import { addCoin, addGem, dropChest } from './pickups.ts';
@@ -15,7 +15,7 @@ export function spawnEnemy(
 ): Enemy {
   const enemy: Enemy = {
     id: w.nextId++, kind, x, y, hp, maxHp: hp, age: 0, facing: 0,
-    loot: opts.loot ?? true, owner: opts.owner ?? null, hit: 0, steady: 0, spawnTimer: MINIBOSS.hiveInterval,
+    loot: opts.loot ?? true, owner: opts.owner ?? null, hit: -HIT_FLASH_PAUSE, steady: 0, spawnTimer: MINIBOSS.hiveInterval,
     frozen: 0, slide: 0, damagedBy: new Set(),
   };
   w.enemies.push(enemy);
@@ -30,7 +30,7 @@ export function damageEnemy(w: World, e: Enemy, amount: number, fromX: number, f
     if (inFront) return false;
   }
   e.hp -= amount;
-  e.hit = HIT_FLASH_SECONDS;
+  if (e.hit <= 1e-9 - HIT_FLASH_PAUSE) e.hit = HIT_FLASH_SECONDS;
   const angle = Math.atan2(e.y - fromY, e.x - fromX);
   if (ENEMIES[e.kind].heavy) e.damagedBy.add(by);
   if (e.hp <= 0) {

@@ -156,3 +156,16 @@ test('the boss fires two rings one after the other, and there is room between th
   expect(between - 2 * (BOSS.ring.radius + PLAYER.radius)).toBeGreaterThan(1);
   expect(ENEMIES.boss.speed).toBeLessThan(PLAYER.speed);
 });
+
+test('under constant fire an enemy blinks instead of staying white', () => {
+  const w = makeWorld(1);
+  const e = addEnemy(w, 'tank', 15, 0, 1e6);
+  let white = 0;
+  for (let i = 0; i < 100; i++) {
+    damageEnemy(w, e, 1, 0, 0, 'p0');
+    if (e.hit > 1e-9) white++;
+    w.step();
+  }
+  expect(white).toBeGreaterThan(20);
+  expect(white).toBeLessThan(45);
+});

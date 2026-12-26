@@ -1,5 +1,5 @@
 import {
-  BOSS, CHARACTERS, DT, ENEMIES, EXPECTED_ITEMS, EXPECTED_LEVEL_UPS, GOLD, MINIBOSS_WAVES, PLAYER, RUN,
+  BOSS, CHARACTERS, DT, ENEMIES, EXPECTED_ITEMS, EXPECTED_LEVEL_UPS, GOLD, HIT_FLASH_PAUSE, MINIBOSS_WAVES, PLAYER, RUN,
   type CharacterId,
 } from '../../shared/config.ts';
 import { clampToBounds, insideBounds, walk } from '../../shared/movement.ts';
@@ -182,7 +182,7 @@ export class World {
     if (this.phase === 'won' || this.phase === 'lost') return;
     this.effects = [];
     this.gains = [];
-    for (const e of this.enemies) e.hit = Math.max(0, e.hit - DT);
+    for (const e of this.enemies) e.hit = Math.max(-HIT_FLASH_PAUSE, e.hit - DT);
     if (this.phase === 'levelup') {
       stepLevelUp(this, DT);
       return;

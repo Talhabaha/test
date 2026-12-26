@@ -61,7 +61,7 @@ export interface Enemy {
   loot: boolean;
   /** Player whose spawn budget this enemy uses. */
   owner: string | null;
-  /** Seconds the hit still shows. */
+  /** Seconds the hit still shows; below 0 the pause before the next flash. */
   hit: number;
   /** Being thrown back: direction and what is left of the way. */
   push?: { x: number; y: number; left: number };
