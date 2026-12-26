@@ -2,8 +2,9 @@ import type { ClientMessages, Snapshot, TeamMessage } from '../shared/protocol.t
 import { listenInput } from './input.ts';
 import { SnapshotBuffer } from './interpolation.ts';
 import { join, rejoin, type GameRoom } from './online.ts'; // the solo build swaps this for solo.ts
-import { Renderer } from './render.ts';
-import { $, announceGains, buildCharacterButtons, renderCards, renderEnd, renderHud, renderLobby, show } from './ui.ts';
+import { FramePacer } from './pacer.ts';
+import { MAX_ZOOM, Renderer } from './render.ts';
+import { $, announceGains, buildCharacterButtons, renderCards, renderEnd, renderHud, renderLobby, setText, show } from './ui.ts';
 
 const TOKEN_KEY = 'reconnectionToken';
 const NAME_KEY = 'playerName';
@@ -28,6 +29,9 @@ function stored(area: 'localStorage' | 'sessionStorage', key: string): string | 
 
 const renderer = new Renderer($<HTMLCanvasElement>('game'));
 const buffer = new SnapshotBuffer();
+// Looks nearly the same enlarged on a phone, for a ninth of the pixels to paint.
+const PHONE_ZOOM = 1;
+const pacer = new FramePacer(matchMedia('(pointer: coarse)').matches ? PHONE_ZOOM : MAX_ZOOM);
 
 let room: GameRoom | null = null;
 let team: TeamMessage | null = null;
@@ -59,7 +63,7 @@ function enter(joined: GameRoom): void {
     renderEnd(snap, team);
   });
   joined.onDrop(() => {
-    $('notice').textContent = 'Bağlantı koptu, yeniden bağlanılıyor...';
+    setText('notice', 'Bağlantı koptu, yeniden bağlanılıyor...');
   });
   joined.onReconnect(() => store('sessionStorage', TOKEN_KEY, joined.reconnectionToken));
   joined.onLeave(() => {
@@ -107,11 +111,14 @@ listenInput($('game'), $('stick'), (x, y) => send('input', [x, y]), (index) => s
 
 let last = performance.now();
 function frame(now: number): void {
+  requestAnimationFrame(frame);
+  if (!pacer.due(now, renderer.zoom)) return;
+  renderer.maxZoom = pacer.detail;
+  setText('fps', pacer.fps ? `${Math.round(pacer.fps)} fps` : '');
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   const view = buffer.sample(dt);
   if (view && team) renderer.draw(view.from, view.to, view.t, team, dt);
-  requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 

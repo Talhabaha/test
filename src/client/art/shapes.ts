@@ -27,8 +27,8 @@ function stamp(key: string, halfWidth: number, halfHeight: number, paint: (x: nu
   canvas.width = hw * 2;
   canvas.height = hh * 2;
   const { width, height } = canvas;
-  const colors: Paint[] = [];
-  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) colors.push(paint(x - hw + 0.5, y - hh + 0.5));
+  const colors = new Array<Paint>(width * height);
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) colors[y * width + x] = paint(x - hw + 0.5, y - hh + 0.5);
   const ctx = canvas.getContext('2d')!;
   const image = ctx.createImageData(width, height);
   colors.forEach((own, i) => {
@@ -92,10 +92,11 @@ export const hoop = (r: number) =>
 /** Crescent of a swing; thins out over its steps 0, 1, 2. */
 export const slash = (r: number, turn: number, turns: number, half: number, step: number) =>
   stamp(`slash${Math.round(r / 2)}/${turn}/${step}`, r, r, (x, y) => {
-    const d = Math.hypot(x, y) / r;
+    const d = Math.sqrt(x * x + y * y) / r;
+    if (d > 1 || d < 0.64) return null; // most of the picture is empty
     const angle = Math.atan2(y, x) - (turn / turns) * Math.PI * 2;
     const u = Math.atan2(Math.sin(angle), Math.cos(angle)) / half;
-    if (d > 1 || Math.abs(u) >= 1) return null;
+    if (Math.abs(u) >= 1) return null;
     const depth = (1 - u * u) * [0.36, 0.26, 0.12][step]!;
     const inside = (1 - d) / depth;
     return inside > 1 ? null : inside < 0.3 ? '#fffaf0' : inside < 0.62 ? '#a9d2f2' : '#4a8fd0';

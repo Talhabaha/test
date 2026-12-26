@@ -38,7 +38,7 @@ button[aria-pressed='true'] { border-color: var(--accent); background: #3a3120; 
 
 #hud { position: fixed; inset: 0; pointer-events: none; text-shadow: 0 0 2px #262036, 0 0 2px #262036, 0 1px 3px #262036, 0 0 6px #262036aa; }
 #xp { position: absolute; inset: 0 0 auto; height: 20px; background: #262036dd; }
-#xp-fill { height: 100%; background: #2f7fd1; width: 0; }
+#xp-fill { height: 100%; background: #2f7fd1; transform: scaleX(0); transform-origin: left; }
 #xp-text { position: absolute; inset: 0; text-align: center; font-size: 13px; line-height: 20px; }
 #clock { position: absolute; top: 26px; left: 50%; translate: -50% 0; font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; }
 #boss { position: absolute; top: 66px; left: 50%; translate: -50% 0; width: min(560px, 60vw); display: flex; gap: 10px; align-items: center; }
@@ -54,6 +54,7 @@ button[aria-pressed='true'] { border-color: var(--accent); background: #3a3120; 
 #gold { color: #ffd23f; font-weight: 600; }
 #gains { position: absolute; left: 50%; top: 18%; translate: -50% 0; display: grid; gap: 4px; justify-items: center; font-weight: 600; }
 #gains li { padding: 4px 12px; background: var(--panel); border: 1px solid #ffd23f; border-radius: 6px; }
+#fps { position: absolute; left: 8px; bottom: 6px; font-size: 12px; opacity: 0.8; }
 #notice { position: absolute; left: 50%; top: 30%; translate: -50% 0; font-size: 20px; font-weight: 600; text-align: center; }
 
 #stick { position: fixed; width: 112px; height: 112px; margin: -56px 0 0 -56px; border: 2px solid #ffffff55; border-radius: 50%; background: #0004; pointer-events: none; }

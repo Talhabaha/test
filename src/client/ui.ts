@@ -48,19 +48,38 @@ export function renderLobby(team: TeamMessage, selfId: string): void {
   start.textContent = start.disabled ? 'Lobiyi kuranın başlatması bekleniyor' : 'Başlat';
 }
 
+const shownHud = new Map<string, string>();
+/** Rebuilds a part of the HUD only when its data changed: doing it 20 times a second is heavy for phones. */
+function whenChanged(part: string, data: unknown, build: () => void): void {
+  const key = JSON.stringify(data);
+  if (shownHud.get(part) === key) return;
+  shownHud.set(part, key);
+  build();
+}
+
+export function setText(id: string, text: string): void {
+  whenChanged(id, text, () => ($(id).textContent = text));
+}
+
 const formatClock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 export function renderHud(snap: Snapshot, team: TeamMessage, selfId: string): void {
-  $('xp-fill').style.width = snap.boss ? '100%' : `${Math.min(100, (snap.xp / snap.xpNeeded) * 100)}%`;
-  $('xp-text').textContent = snap.boss ? `Level ${snap.level}` : `Level ${snap.level} (${snap.xp} / ${snap.xpNeeded} XP)`;
-  $('clock').textContent = formatClock(snap.clock);
+  whenChanged('xp', [snap.xp, snap.xpNeeded, !snap.boss], () => {
+    $('xp-fill').style.transform = `scaleX(${snap.boss ? 1 : Math.min(1, snap.xp / snap.xpNeeded)})`;
+  });
+  setText('xp-text', snap.boss ? `Level ${snap.level}` : `Level ${snap.level} (${snap.xp} / ${snap.xpNeeded} XP)`);
+  setText('clock', formatClock(snap.clock));
   $('boss').hidden = !snap.boss;
   if (snap.boss) $('boss-fill').style.width = `${(snap.boss.hp / snap.boss.maxHp) * 100}%`;
 
-  $('team').replaceChildren(
-    ...team.players.map((p, i) => {
-      const [hp = 0, maxHp = 1, status = 2, bleed = 0] = snap.players.slice(i * PLAYER_STRIDE + 2);
-      const state = !p.connected ? 'bağlantı koptu' : status === 2 ? 'öldü' : status === 1 ? `yerde, ${Math.ceil(bleed / 10)} s` : `${hp} / ${maxHp}`;
+  const rows = team.players.map((p, i) => {
+    const [hp = 0, maxHp = 1, status = 2, bleed = 0] = snap.players.slice(i * PLAYER_STRIDE + 2);
+    return { name: p.name, connected: p.connected, hp, maxHp, status, bleed: Math.ceil(bleed / 10) };
+  });
+  whenChanged('team', rows, () => $('team').replaceChildren(
+    ...rows.map((p, i) => {
+      const { hp, maxHp, status, bleed } = p;
+      const state = !p.connected ? 'bağlantı koptu' : status === 2 ? 'öldü' : status === 1 ? `yerde, ${bleed} s` : `${hp} / ${maxHp}`;
       const li = element('li', `${p.name}: ${state}`, status === 2 ? 'out' : '');
       li.style.color = PLAYER_COLORS[i % PLAYER_COLORS.length]!;
       const bar = element('div', '', 'bar');
@@ -70,29 +89,30 @@ export function renderHud(snap: Snapshot, team: TeamMessage, selfId: string): vo
       li.append(bar);
       return li;
     }),
-  );
+  ));
 
   const selfIndex = team.players.findIndex((p) => p.id === selfId);
-  $('weapons').replaceChildren(
-    ...(team.players[selfIndex]?.weapons ?? []).map(([id, level]) =>
+  const { weapons = [], items = [] } = team.players[selfIndex] ?? {};
+  whenChanged('weapons', weapons, () => $('weapons').replaceChildren(
+    ...weapons.map(([id, level]) =>
       element('li', (BASE_WEAPON_IDS as readonly string[]).includes(id) ? `${WEAPONS[id].label} ${level}` : `★ ${WEAPONS[id].label}`),
     ),
-  );
+  ));
 
-  $('items').replaceChildren(
-    ...(team.players[selfIndex]?.items ?? []).map(([id, level]) => element('li', `${ITEMS[id].label} ${level}/${ITEMS[id].max}`)),
-  );
-  $('gold').textContent = snap.self && !snap.boss ? `${snap.self.gold} altın, sıradaki sandık ${snap.self.price}` : '';
+  whenChanged('items', items, () => $('items').replaceChildren(
+    ...items.map(([id, level]) => element('li', `${ITEMS[id].label} ${level}/${ITEMS[id].max}`)),
+  ));
+  setText('gold', snap.self && !snap.boss ? `${snap.self.gold} altın, sıradaki sandık ${snap.self.price}` : '');
 
   const status = snap.players[selfIndex * PLAYER_STRIDE + 4];
   const over = snap.phase === 'won' || snap.phase === 'lost';
-  $('notice').textContent = over || !status
+  setText('notice', over || !status
     ? ''
     : status === 1
       ? 'Yere düştün. Bir arkadaşın yanında 3 saniye durursa kalkarsın.'
       : snap.boss
         ? 'Öldün. Takımını izliyorsun.'
-        : 'Öldün. Silah seçmeye devam et, boss başlayınca yarım canla döneceksin.';
+        : 'Öldün. Silah seçmeye devam et, boss başlayınca yarım canla döneceksin.');
 }
 
 /** Short notices for items just received. Called once per snapshot, since each gain is sent once. */

@@ -15,7 +15,8 @@ const POWER_COLORS: Record<PowerId, string> = { freeze: '#7fdcff', magnet: '#ff6
 const INK = '#262036';
 const EFFECT_SECONDS = 0.22;
 const BURST_SECONDS = 0.5;
-const MAX_ZOOM = 4; // device pixels per picture pixel; phones and 1080p screens need 2 to 4
+/** Canvas pixels per picture pixel. The browser enlarges the canvas to the screen, so less is only a little coarser. */
+export const MAX_ZOOM = 4;
 const STEPS = [0, 1, 2, 1]; // walking pictures: left foot, standing, right foot, standing
 const STEP_MS = 120;
 const TURNS = 16; // directions a slash is drawn in
@@ -74,7 +75,9 @@ export class Renderer {
   private watched: Figure | null = null;
   private view = viewSize(false);
   private camera: Point = { x: 0, y: 0 };
-  private zoom = 1;
+  /** Upper limit for the zoom; drawing cost grows with its square. */
+  maxZoom = MAX_ZOOM;
+  zoom = MAX_ZOOM;
   private see: Rect = { left: 0, top: 0, right: 0, bottom: 0 };
   private now = 0;
   private dt = 0;
@@ -102,13 +105,15 @@ export class Renderer {
     // Never show more than the server sends, whatever the window shape.
     const unit = Math.max(innerWidth / (this.view.halfWidth * 2), innerHeight / (this.view.halfHeight * 2));
     // Whole zoom steps keep every picture pixel the same size; the browser then fits the canvas to the window.
-    const zoom = (this.zoom = Math.max(1, Math.min(MAX_ZOOM, Math.ceil((unit * dpr) / PPU - 0.05))));
+    const zoom = (this.zoom = Math.max(1, Math.min(this.maxZoom, Math.ceil((unit * dpr) / PPU - 0.05))));
     const scale = zoom * PPU;
     const width = Math.round((innerWidth / unit) * scale);
     const height = Math.round((innerHeight / unit) * scale);
     if (canvas.width !== width || canvas.height !== height) {
       canvas.width = width;
       canvas.height = height;
+      // Enlarged pixels stay crisp; a canvas close to the screen's own size is fitted smoothly.
+      canvas.style.imageRendering = width < innerWidth * (devicePixelRatio || 1) * 0.75 ? 'pixelated' : 'auto';
     }
     if (!this.sprites || !this.pattern) return;
     this.now = performance.now();
