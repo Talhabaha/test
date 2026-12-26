@@ -4,7 +4,7 @@
  */
 import { parseArgs } from 'node:util';
 import { pack } from 'msgpackr';
-import { CHARACTER_IDS, DT, ENEMIES, MAP_HALF_SIZE, TICK_RATE } from '../src/shared/config.ts';
+import { CHARACTER_IDS, DT, ENEMIES, EVOLVED_WEAPON_IDS, MAP_HALF_SIZE, TICK_RATE } from '../src/shared/config.ts';
 import type { Player } from '../src/server/sim/types.ts';
 import { World } from '../src/server/sim/world.ts';
 import { chestPrice } from '../src/server/sim/pickups.ts';
@@ -101,7 +101,7 @@ for (let run = 0; run < Number(values.runs); run++) {
       if (values.immortal) p.hp = p.maxHp;
       if (p.status !== 'up' && status.get(p.id) === 'up') falls++;
       status.set(p.id, p.status);
-      if (!firstEvolution && p.weapons.some((o) => o.id === 'inferno' || o.id === 'stormwhip')) firstEvolution = w.clock;
+      if (!firstEvolution && p.weapons.some((o) => (EVOLVED_WEAPON_IDS as readonly string[]).includes(o.id))) firstEvolution = w.clock;
     }
     const living = w.standing().length;
     const powersBefore = w.boss ? 0 : w.powers.length;

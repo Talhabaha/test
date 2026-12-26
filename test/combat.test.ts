@@ -24,6 +24,12 @@ test.each([
   ['lightning', 12],
   ['inferno', 66],
   ['stormwhip', 60],
+  ['orbit', 10],
+  ['knife', 13.3],
+  ['aura', 8],
+  ['axe', 12],
+  ['bladestorm', 64],
+  ['axehalo', 55],
 ] as const)('%s deals about %d DPS to a single target', (id, dps) => {
   const measured = damageIn12s(id) / 12;
   expect(measured).toBeGreaterThan(dps * 0.9);

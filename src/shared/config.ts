@@ -55,8 +55,8 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
   alchemist: { label: 'Simyacı', perk: 'Etki alanı +%15', weapon: 'oil', hp: 100, cooldown: 1, area: 1.15 },
 };
 
-export const BASE_WEAPON_IDS = ['oil', 'spark', 'chain', 'lightning'] as const;
-export const EVOLVED_WEAPON_IDS = ['inferno', 'stormwhip'] as const;
+export const BASE_WEAPON_IDS = ['oil', 'spark', 'chain', 'lightning', 'orbit', 'knife', 'aura', 'axe'] as const;
+export const EVOLVED_WEAPON_IDS = ['inferno', 'stormwhip', 'bladestorm', 'axehalo'] as const;
 export type BaseWeaponId = (typeof BASE_WEAPON_IDS)[number];
 export type EvolvedWeaponId = (typeof EVOLVED_WEAPON_IDS)[number];
 export type WeaponId = BaseWeaponId | EvolvedWeaponId;
@@ -68,16 +68,28 @@ export const EVOLVE_LEVEL = 3;
 export const EVOLUTIONS: { from: readonly [BaseWeaponId, BaseWeaponId]; to: EvolvedWeaponId }[] = [
   { from: ['oil', 'spark'], to: 'inferno' },
   { from: ['chain', 'lightning'], to: 'stormwhip' },
+  { from: ['orbit', 'knife'], to: 'bladestorm' },
+  { from: ['aura', 'axe'], to: 'axehalo' },
 ];
 
-/** damage and interval come from the doc; ranges, radii and speeds are [code]. */
+/**
+ * damage and interval come from the doc; ranges, radii and speeds are [code].
+ * Things that circle the player hit once per turn each. The ring's doc interval of 0.8 s is an average:
+ * 3 rings at 1.6 s a turn, out for 4 of every 6 s, so that the duration item has something to extend.
+ */
 export const WEAPONS = {
   oil: { label: 'Yağ şişesi', text: 'Yakındaki düşmanın altına 3 s kalan birikinti', damage: 6, interval: 4, range: 8, radius: 2, duration: 3, tick: 0.5 },
   spark: { label: 'Kıvılcım', text: 'En yakın düşmana tek mermi', damage: 15, interval: 1, range: 14, speed: 14, radius: 0.25, life: 1.2 },
   chain: { label: 'Zincir', text: 'Önündeki yayı süpürür', damage: 12, interval: 1.2, range: 3.5, arc: (120 * Math.PI) / 180 },
   lightning: { label: 'Yıldırım', text: 'Rastgele bir düşmana düşer', damage: 30, interval: 2.5, range: 12 },
+  orbit: { label: 'Halka', text: 'Çevrende döner, 4 s çıkar, 2 s kaybolur', damage: 8, count: 3, turn: 1.6, active: 4, pause: 2, distance: 1.9, radius: 0.7 },
+  knife: { label: 'Bıçak', text: 'Hareket yönüne hızlı atış', damage: 8, interval: 0.6, range: 14, speed: 18, radius: 0.2, life: 0.9 },
+  aura: { label: 'Aura', text: 'Yakın çevrene sürekli hasar', damage: 4, interval: 0.5, radius: 2.2 },
+  axe: { label: 'Balta', text: 'Yukarı atılır, düşerken düşmanları deler', damage: 24, interval: 2, range: 8, speed: 14, gravity: 22, maxSideSpeed: 7, radius: 0.6, life: 2 },
   inferno: { label: 'Cehennem Çukuru', text: 'Düşman kümesinin altında yanan alan', damage: 33, interval: 0.5, range: 10, radius: 3, moveSpeed: 8, heavyWeight: 5 },
   stormwhip: { label: 'Fırtına Kırbacı', text: 'Savuruş 3 düşmana sıçrar', damage: 60, interval: 1, range: 4.5, arc: (120 * Math.PI) / 180, jumps: 3, jumpRange: 6, jumpDamage: 0.5 },
+  bladestorm: { label: 'Bıçak Fırtınası', text: 'Dönen bıçaklar, 2 s\'de bir dışarı fırlar', damage: 24, count: 4, turn: 2.4, distance: 2.2, radius: 0.9, interval: 2, range: 10, throwDamage: 2, throwRadius: 0.35, speed: 16, life: 0.8 },
+  axehalo: { label: 'Kıyım Halesi', text: 'Baltalar genişleyen sarmalda döner', damage: 44, interval: 0.8, range: 7, count: 5, reach: 6, speed: 6, turn: 2.1, radius: 0.8 },
 } as const;
 
 export const ENEMY_KINDS = ['walker', 'runner', 'weaver', 'tank', 'swarm', 'shielded', 'hive', 'boss'] as const;
@@ -248,7 +260,7 @@ export const MINIBOSS_WAVES: { at: number; kind: 'shielded' | 'hive'; hp: number
 ];
 
 export const BOSS = {
-  hpPerPlayer: 12000,
+  hpPerPlayer: 18000, // for a 2-3 min fight; bots reach level ~20 with 8 weapons, not the 14 first assumed
   arenaRadius: 20,
   playerRing: 12, // [code] where players are placed when the fight starts
   returnHpRatio: 0.5,

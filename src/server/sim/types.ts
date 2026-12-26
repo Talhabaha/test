@@ -1,10 +1,21 @@
 import type { BaseWeaponId, CharacterId, EnemyKind, ItemId, PackKind, PowerId, WeaponId } from '../../shared/config.ts';
+import type { SHOT_LOOKS } from '../../shared/protocol.ts';
 
 export interface OwnedWeapon {
   id: WeaponId;
   level: number;
   /** Seconds until the next shot. */
   timer: number;
+  /** Only for weapons that circle the player. */
+  spin?: Spin;
+}
+
+export interface Spin {
+  angle: number;
+  clock: number;
+  out: boolean;
+  /** When each circling body may hit each enemy again, by enemy id and body, on this clock. */
+  rehit: Map<string, number>;
 }
 
 export type PlayerStatus = 'up' | 'down' | 'dead';
@@ -69,6 +80,12 @@ export interface Shot {
   life: number;
   damage: number;
   owner: string;
+  look: (typeof SHOT_LOOKS)[number];
+  /** Enemies already hit, for shots that fly through; others stop at the first. */
+  pierced?: Set<number>;
+  gravity?: number;
+  /** Circles its owner while moving outward, instead of flying straight. */
+  spiral?: { angle: number; distance: number; turnRate: number; speed: number };
 }
 
 export interface Zone {

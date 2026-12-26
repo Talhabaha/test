@@ -85,7 +85,7 @@ export function stepBoss(w: World, dt: number): void {
     for (let i = 0; i < BOSS.ring.count; i++) {
       const angle = offset + (i / BOSS.ring.count) * Math.PI * 2;
       w.shots.push({
-        id: w.nextId++, hostile: true, x: e.x, y: e.y,
+        id: w.nextId++, hostile: true, look: 'hostile', x: e.x, y: e.y,
         vx: Math.cos(angle) * BOSS.ring.speed, vy: Math.sin(angle) * BOSS.ring.speed,
         radius: BOSS.ring.radius, life: 30, damage: BOSS.ring.damage * w.bossDamageScale(), owner: 'boss',
       });

@@ -1,7 +1,9 @@
-import { ENEMY_KINDS, PLAYER, POWER_IDS, VIEW } from '../shared/config.ts';
-import { COORD_SCALE, ENEMY_FROZEN_FLAG, ENEMY_HIT_FLAG, PLAYER_STATUS, type Snapshot } from '../shared/protocol.ts';
+import { ENEMY_KINDS, PLAYER, POWER_IDS, VIEW, WEAPONS } from '../shared/config.ts';
+import { COORD_SCALE, ENEMY_FROZEN_FLAG, ENEMY_HIT_FLAG, PLAYER_STATUS, SHOT_LOOKS, type Snapshot } from '../shared/protocol.ts';
+import { statsOf } from './sim/items.ts';
 import { chestPrice } from './sim/pickups.ts';
 import { xpNeeded } from './sim/progression.ts';
+import { orbiters } from './sim/weapons.ts';
 import type { World } from './sim/world.ts';
 
 const q = (v: number) => Math.round(v * COORD_SCALE);
@@ -36,8 +38,19 @@ export function buildSnapshot(w: World, viewerId: string, tick: number): Snapsho
     }
     if (visible(e)) snap.enemies.push(e.id, ENEMY_KINDS.indexOf(e.kind) + (e.hit ? ENEMY_HIT_FLAG : 0) + (e.frozen > 0 ? ENEMY_FROZEN_FLAG : 0), q(e.x), q(e.y));
   }
-  for (const s of w.shots) if (visible(s)) snap.shots.push(s.id, s.hostile ? 1 : 0, q(s.x), q(s.y));
+  for (const s of w.shots) if (visible(s)) snap.shots.push(s.id, SHOT_LOOKS.indexOf(s.look), q(s.x), q(s.y), q(s.radius));
   for (const z of w.zones) if (visible(z, z.radius)) snap.zones.push(z.id, z.kind === 'oil' ? 0 : 1, q(z.x), q(z.y), q(z.radius));
+  [...w.players.values()].forEach((p, i) => {
+    if (p.status !== 'up' || !visible(p, 5)) return;
+    // Not separate objects in the simulation, so they get negative ids that stay the same between ticks.
+    for (const owned of p.weapons) {
+      orbiters(p, owned).forEach((o, k) => {
+        const id = -(1 + i * 32 + (owned.id === 'orbit' ? 0 : 16) + k);
+        snap.shots.push(id, SHOT_LOOKS.indexOf(owned.id === 'orbit' ? 'ring' : 'blade'), q(o.x), q(o.y), q(o.radius));
+      });
+      if (owned.id === 'aura') snap.zones.push(-(1 + i), 2, q(p.x), q(p.y), q(WEAPONS.aura.radius * statsOf(p).area));
+    }
+  });
   for (const g of w.gems) if (visible(g)) snap.gems.push(g.id, q(g.x), q(g.y));
   for (const p of w.packs) if (visible(p)) snap.packs.push(q(p.x), q(p.y), p.kind === 'small' ? 0 : 1);
   for (const c of w.coins) if (visible(c)) snap.coins.push(c.id, q(c.x), q(c.y));

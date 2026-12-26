@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { addXp, autoPick, drawCards, gainWeapon, xpNeeded } from '../src/server/sim/progression.ts';
-import { PLAYER, RUN } from '../src/shared/config.ts';
+import { BASE_WEAPON_IDS, EVOLUTIONS, PLAYER, RUN } from '../src/shared/config.ts';
 import { addGem } from '../src/server/sim/pickups.ts';
 import { makeWorld, player, run, seeded } from './helpers.ts';
 
@@ -116,6 +116,10 @@ test('paired weapons at level 3 merge into the evolved weapon and free a slot', 
   expect(p.weapons.map((o) => o.id)).toEqual(['inferno']);
 });
 
+test('every weapon has exactly one evolution', () => {
+  expect(EVOLUTIONS.flatMap((e) => e.from).sort()).toEqual([...BASE_WEAPON_IDS].sort());
+});
+
 test('cards are distinct, never offer evolved or maxed weapons, and include an owned weapon or partner', () => {
   const w = makeWorld(1);
   const p = player(w, 0);
@@ -127,7 +131,11 @@ test('cards are distinct, never offer evolved or maxed weapons, and include an o
     expect(cards).toContain('lightning');
   }
   for (let i = 0; i < 3; i++) gainWeapon(p, 'lightning');
-  expect(drawCards(p, seeded()).sort()).toEqual(['oil', 'spark']);
+  for (let seed = 0; seed < 50; seed++) {
+    const cards = drawCards(p, seeded(seed));
+    expect(cards).not.toContain('chain');
+    expect(cards).not.toContain('lightning');
+  }
 });
 
 test('auto pick takes the card closest to an evolution', () => {
@@ -138,9 +146,9 @@ test('auto pick takes the card closest to an evolution', () => {
   expect(autoPick(p, ['spark', 'chain', 'lightning'])).toBe(2);
 });
 
-test('with both evolutions owned, a level-up does not pause the game', () => {
+test('with every evolution owned, a level-up does not pause the game', () => {
   const w = makeWorld(1);
-  for (const id of ['oil', 'spark', 'chain', 'lightning'] as const) for (let i = 0; i < 3; i++) gainWeapon(player(w, 0), id);
+  for (const id of BASE_WEAPON_IDS) for (let i = 0; i < 3; i++) gainWeapon(player(w, 0), id);
   player(w, 0).weapons.forEach((o) => (o.timer = 99));
   addXp(w, 8);
   run(w, 0.05);

@@ -3,7 +3,7 @@ import {
 } from '../shared/config.ts';
 import {
   CHEST_STRIDE, COIN_STRIDE, COORD_SCALE, ENEMY_FROZEN_FLAG, ENEMY_HIT_FLAG, ENEMY_STRIDE, FLAME_STRIDE, GEM_STRIDE,
-  MINIBOSS_STRIDE, PACK_STRIDE, PLAYER_STRIDE, POWER_STRIDE, SHOT_STRIDE, ZONE_STRIDE, type Snapshot, type TeamMessage,
+  MINIBOSS_STRIDE, PACK_STRIDE, PLAYER_STRIDE, POWER_STRIDE, SHOT_LOOKS, SHOT_STRIDE, ZONE_STRIDE, type Snapshot, type TeamMessage,
 } from '../shared/protocol.ts';
 
 export const PLAYER_COLORS = ['#4aa8ff', '#ffb02e', '#5fd38a', '#e57be8', '#ff7a5c', '#c9d14a'];
@@ -11,6 +11,7 @@ const ENEMY_COLORS: Record<(typeof ENEMY_KINDS)[number], string> = {
   walker: '#8c9a86', runner: '#c98d5a', weaver: '#9a86c9', tank: '#6f7f91', swarm: '#7f6a86', shielded: '#b5576b', hive: '#b08a3c', boss: '#c23b3b',
 };
 const POWER_COLORS: Record<PowerId, string> = { freeze: '#7fdcff', magnet: '#ff6b8b', clear: '#fff3b0', flame: '#ff8a3a' };
+const ZONE_COLORS = [['#7a5cff40', '#7a5cff'], ['#ff6a2a55', '#ff9a4a'], ['#f4f0c01c', '#f4f0c055']] as const; // oil, inferno, aura
 const EFFECT_SECONDS = 0.18;
 const BURST_SECONDS = 0.5;
 
@@ -143,11 +144,11 @@ export class Renderer {
     const before = indexById(from.zones, ZONE_STRIDE);
     for (let i = 0; i < to.zones.length; i += ZONE_STRIDE) {
       const o = before.get(to.zones[i]!) ?? -1;
-      const inferno = to.zones[i + 1] === 1;
+      const [fill, line] = ZONE_COLORS[to.zones[i + 1]!]!;
       this.circle(blend(from.zones[o + 2], to.zones[i + 2]!, t), blend(from.zones[o + 3], to.zones[i + 3]!, t), to.zones[i + 4]! / COORD_SCALE);
-      ctx.fillStyle = inferno ? '#ff6a2a55' : '#7a5cff40';
+      ctx.fillStyle = fill;
       ctx.fill();
-      ctx.strokeStyle = inferno ? '#ff9a4a' : '#7a5cff';
+      ctx.strokeStyle = line;
       ctx.lineWidth = 0.08;
       ctx.stroke();
     }
@@ -370,12 +371,48 @@ export class Renderer {
     const before = indexById(from.shots, SHOT_STRIDE);
     for (let i = 0; i < to.shots.length; i += SHOT_STRIDE) {
       const o = before.get(to.shots[i]!) ?? -1;
-      const hostile = to.shots[i + 1] === 1;
+      const look = SHOT_LOOKS[to.shots[i + 1]!]!;
+      const r = to.shots[i + 4]! / COORD_SCALE;
       const x = blend(from.shots[o + 2], to.shots[i + 2]!, o < 0 ? 1 : t);
       const y = blend(from.shots[o + 3], to.shots[i + 3]!, o < 0 ? 1 : t);
-      this.circle(x, y, hostile ? BOSS.ring.radius : WEAPONS.spark.radius);
-      ctx.fillStyle = hostile ? '#ff5a4a' : '#ffe27a';
+      if (look === 'spark' || look === 'hostile') {
+        this.circle(x, y, r);
+        ctx.fillStyle = look === 'hostile' ? '#ff5a4a' : '#ffe27a';
+        ctx.fill();
+        continue;
+      }
+      if (look === 'ring') {
+        this.circle(x, y, r * 0.75);
+        ctx.strokeStyle = '#ffd98a';
+        ctx.lineWidth = r * 0.4;
+        ctx.stroke();
+        continue;
+      }
+      ctx.save();
+      ctx.translate(x, y);
+      if (look === 'knife') {
+        const dx = to.shots[i + 2]! - (from.shots[o + 2] ?? to.shots[i + 2]!);
+        const dy = to.shots[i + 3]! - (from.shots[o + 3] ?? to.shots[i + 3]!);
+        ctx.rotate(o < 0 ? 0 : Math.atan2(dy, dx));
+      } else ctx.rotate(performance.now() / 90);
+      ctx.fillStyle = look === 'axe' ? '#d8b07a' : '#dfe9f2';
+      ctx.beginPath();
+      if (look === 'axe') {
+        ctx.rect(-r, -r * 0.12, r * 2, r * 0.24); // handle
+        ctx.fill();
+        ctx.fillStyle = '#c3ced8';
+        ctx.beginPath();
+        ctx.arc(r * 0.6, 0, r * 0.6, -Math.PI / 2, Math.PI / 2);
+      } else {
+        const long = look === 'knife' ? Math.max(0.45, r * 1.6) : r;
+        ctx.moveTo(long, 0);
+        ctx.lineTo(0, long * 0.28);
+        ctx.lineTo(-long, 0);
+        ctx.lineTo(0, -long * 0.28);
+      }
+      ctx.closePath();
       ctx.fill();
+      ctx.restore();
     }
   }
 

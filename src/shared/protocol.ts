@@ -37,7 +37,8 @@ export const PLAYER_STATUS = ['up', 'down', 'dead'] as const;
 export const ENEMY_STRIDE = 4;
 export const ENEMY_HIT_FLAG = 16;
 export const ENEMY_FROZEN_FLAG = 32;
-export const SHOT_STRIDE = 4;
+export const SHOT_STRIDE = 5;
+export const SHOT_LOOKS = ['spark', 'hostile', 'knife', 'axe', 'ring', 'blade'] as const;
 export const ZONE_STRIDE = 5;
 export const GEM_STRIDE = 3;
 export const PACK_STRIDE = 3;
@@ -68,9 +69,9 @@ export interface Snapshot {
   enemies: number[];
   /** All minibosses, also off screen: id, x, y, hp, maxHp, facing * 100 */
   minibosses: number[];
-  /** id, hostile 0/1, x, y */
+  /** Shots and things circling a player: id, index in SHOT_LOOKS, x, y, radius */
   shots: number[];
-  /** id, 0 oil / 1 inferno, x, y, radius */
+  /** id, 0 oil / 1 inferno / 2 aura, x, y, radius */
   zones: number[];
   /** id, x, y */
   gems: number[];

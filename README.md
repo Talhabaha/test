@@ -29,7 +29,3 @@ Sonra tarayıcıda `http://localhost:2567` adresini aç. Aynı ağdaki arkadaşl
 - `src/server/sim/`: oyun kuralları (ağdan bağımsız)
 - `src/server/survivorsRoom.ts`, `snapshot.ts`: Colyseus odası, oyuncu başına görüş alanıyla sınırlı veri
 - `src/client/`: girdi, Canvas çizimi, arayüz
-
-## Bu sürümde olmayanlar
-
-Halka, Bıçak, Aura, Balta ve evrimleri.
