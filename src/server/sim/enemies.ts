@@ -79,12 +79,14 @@ function pickKind(mix: Partial<Record<WaveKind, number>>, rng: () => number): Wa
   return entries[0]![0];
 }
 
-/** A point just outside the player's screen, inside the map. */
-function ringPoint(w: World, p: Player): { x: number; y: number } {
+/** A point just outside the player's screen, inside the map; on the side they are walking to if ahead is set. */
+function ringPoint(w: World, p: Player, ahead = false): { x: number; y: number } {
+  const moving = ahead && (p.inputX !== 0 || p.inputY !== 0);
   let x = 0;
   let y = 0;
   for (let attempt = 0; attempt < 16; attempt++) {
-    const angle = w.rng() * Math.PI * 2;
+    // Near a map edge there may be no room ahead, so later attempts look all around.
+    const angle = moving && attempt < 8 ? p.facing + (w.rng() - 0.5) * Math.PI : w.rng() * Math.PI * 2;
     const r = SPAWN.ringMin + w.rng() * (SPAWN.ringMax - SPAWN.ringMin);
     x = p.x + Math.cos(angle) * r;
     y = p.y + Math.sin(angle) * r;
@@ -171,10 +173,10 @@ export function spawnSwarm(w: World, p: Player): void {
   }
 }
 
-/** Enemies left far behind would eat the spawn cap forever, so they rejoin near a player. */
+/** Enemies left far behind would eat the spawn cap forever, so they reappear in the player's path. */
 function relocateStraggler(w: World, e: Enemy, nearest: Player, distance: number): void {
   if (distance <= SPAWN.relocateBeyond) return;
-  const at = ringPoint(w, nearest);
+  const at = ringPoint(w, nearest, true);
   e.x = at.x;
   e.y = at.y;
 }

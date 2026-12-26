@@ -62,6 +62,15 @@ test('enemies never exceed the per-player and total caps', () => {
   }
 });
 
+test('an enemy left behind reappears off screen ahead of the player', () => {
+  const w = makeWorld(1);
+  const e = addEnemy(w, 'walker', -30, 0);
+  w.setInput('p0', 1, 0);
+  run(w, 0.05);
+  expect(e.x).toBeGreaterThan(-1);
+  expect(Math.hypot(e.x, e.y)).toBeGreaterThan(20);
+});
+
 test('a swarm crosses in a straight line and then disappears', () => {
   const w = makeWorld(1);
   spawnSwarm(w, player(w, 0));

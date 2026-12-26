@@ -128,7 +128,7 @@ export const WAVE_SECONDS = 20;
 export const WAVES: Wave[] = [
   { minimum: 20, interval: 1, mix: { walker: 1 } }, // 15 / 1.0
   { minimum: 30, interval: 1, mix: { walker: 1 } }, // 30 / 1.0
-  { minimum: 50, interval: 0.5, mix: { walker: 9, runner: 1 }, swarm: { chance: 1, tries: 1 } }, // 50 / 0.5, 3 swarms
+  { minimum: 40, interval: 0.5, mix: { walker: 12, runner: 1 }, swarm: { chance: 0.5, tries: 1 } }, // 50 / 0.5, 3 swarms; softened, players are at level 2-3
   { minimum: 40, interval: 0.25, mix: { walker: 1 }, swarm: { chance: 0.1, tries: 2 } }, // 40 / 0.25
   { minimum: 30, interval: 1, mix: { walker: 3, weaver: 1 }, swarm: { chance: 0.1, tries: 2 } }, // 30 / 1.0
   { minimum: 30, interval: 1, mix: { walker: 6, tank: 1 } }, // 10 / 1.0
@@ -175,7 +175,7 @@ export const SPAWN = {
   swarmLife: 12, // [code]
   ringMin: 21.5, // [code] just outside the visible area
   ringMax: 25,
-  relocateBeyond: 35, // [code] stragglers farther than this from everyone are moved back to a ring
+  relocateBeyond: 27, // [code] stragglers farther than this from everyone reappear ahead of the nearest player
   maxGems: 800, // [code] beyond this, new XP is added to an existing gem
 };
 
