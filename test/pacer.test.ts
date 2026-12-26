@@ -47,3 +47,10 @@ test('lowering starts from the detail really in use', () => {
   for (let now = 0; now < 2600; now += 50) pacer.due(now, 2);
   expect(pacer.detail).toBe(1);
 });
+
+test('a detail chosen by the player stays, however slow', () => {
+  const pacer = new FramePacer(1);
+  pacer.choose(3);
+  play(pacer, 10, 60, () => 60);
+  expect(pacer.detail).toBe(3);
+});

@@ -54,6 +54,9 @@ button[aria-pressed='true'] { border-color: var(--accent); background: #3a3120; 
 #gold { color: #ffd23f; font-weight: 600; }
 #gains { position: absolute; left: 50%; top: 18%; translate: -50% 0; display: grid; gap: 4px; justify-items: center; font-weight: 600; }
 #gains li { padding: 4px 12px; background: var(--panel); border: 1px solid #ffd23f; border-radius: 6px; }
+#graphics { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+#graphics button { flex: 1; }
+#graphics-quick { position: absolute; right: 8px; bottom: 8px; padding: 10px 12px; font-size: 12px; background: #262036cc; pointer-events: auto; }
 #fps { position: absolute; left: 8px; bottom: 6px; font-size: 12px; opacity: 0.8; }
 #notice { position: absolute; left: 50%; top: 30%; translate: -50% 0; font-size: 20px; font-weight: 600; text-align: center; }
 

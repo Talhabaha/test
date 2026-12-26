@@ -30,6 +30,33 @@ export function buildCharacterButtons(onPick: (id: CharacterId) => void): void {
   }
 }
 
+export const GRAPHICS = ['low', 'medium', 'high'] as const;
+export type Graphics = (typeof GRAPHICS)[number];
+const GRAPHICS_LABELS: Record<Graphics, string> = { low: 'Düşük', medium: 'Orta', high: 'Yüksek' };
+
+/** Three buttons in the lobby, and one during the run that steps through the choices. */
+export function buildGraphicsButtons(onPick: (choice: Graphics) => void, current: () => Graphics): void {
+  for (const choice of GRAPHICS) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.id = choice;
+    button.textContent = GRAPHICS_LABELS[choice];
+    button.onclick = () => onPick(choice);
+    $('graphics').append(button);
+  }
+  $('graphics-quick').onclick = () => {
+    onPick(GRAPHICS[(GRAPHICS.indexOf(current()) + 1) % GRAPHICS.length]!);
+    $('graphics-quick').blur(); // keys go on steering
+  };
+}
+
+export function renderGraphics(choice: Graphics): void {
+  for (const button of $('graphics').querySelectorAll('button')) {
+    button.setAttribute('aria-pressed', String(button.dataset.id === choice));
+  }
+  $('graphics-quick').textContent = `Grafik: ${GRAPHICS_LABELS[choice]}`;
+}
+
 export function renderLobby(team: TeamMessage, selfId: string): void {
   const self = team.players.find((p) => p.id === selfId);
   for (const button of $('characters').querySelectorAll('button')) {

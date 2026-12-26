@@ -10,6 +10,7 @@ export class FramePacer {
   detail: number;
   /** Pictures per second lately, 0 until known. */
   fps = 0;
+  private fixed = false;
   private last = -Infinity;
   private windowStart = 0;
   private frames = 0;
@@ -23,6 +24,12 @@ export class FramePacer {
 
   constructor(detail: number) {
     this.detail = detail;
+  }
+
+  /** Sets the detail the player asked for and stops changing it. */
+  choose(detail: number): void {
+    this.detail = detail;
+    this.fixed = true;
   }
 
   /** Call on every screen refresh; used is the detail the last picture had, if less than allowed. */
@@ -47,6 +54,7 @@ export class FramePacer {
   }
 
   private judge(fps: number, now: number, used: number): void {
+    if (this.fixed) return;
     if (this.settling) {
       this.settling = false; // the switch itself costs a moment
       return;

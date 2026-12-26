@@ -4,7 +4,10 @@ import { SnapshotBuffer } from './interpolation.ts';
 import { join, rejoin, type GameRoom } from './online.ts'; // the solo build swaps this for solo.ts
 import { FramePacer } from './pacer.ts';
 import { MAX_ZOOM, Renderer } from './render.ts';
-import { $, announceGains, buildCharacterButtons, renderCards, renderEnd, renderHud, renderLobby, setText, show } from './ui.ts';
+import {
+  $, announceGains, buildCharacterButtons, buildGraphicsButtons, GRAPHICS, renderGraphics, type Graphics,
+  renderCards, renderEnd, renderHud, renderLobby, setText, show,
+} from './ui.ts';
 
 const TOKEN_KEY = 'reconnectionToken';
 const NAME_KEY = 'playerName';
@@ -29,9 +32,12 @@ function stored(area: 'localStorage' | 'sessionStorage', key: string): string | 
 
 const renderer = new Renderer($<HTMLCanvasElement>('game'));
 const buffer = new SnapshotBuffer();
-// Looks nearly the same enlarged on a phone, for a ninth of the pixels to paint.
-const PHONE_ZOOM = 1;
-const pacer = new FramePacer(matchMedia('(pointer: coarse)').matches ? PHONE_ZOOM : MAX_ZOOM);
+const GRAPHICS_KEY = 'graphics';
+/** Canvas pixels per picture pixel. Only how sharp the picture is: everyone plays the same game. */
+const ZOOM_OF: Record<Graphics, number> = { low: 1, medium: 2, high: MAX_ZOOM };
+// Low looks nearly the same enlarged on a phone, for a ninth of the pixels to paint.
+let graphics: Graphics = matchMedia('(pointer: coarse)').matches ? 'low' : 'high';
+const pacer = new FramePacer(ZOOM_OF[graphics]);
 
 let room: GameRoom | null = null;
 let team: TeamMessage | null = null;
@@ -104,6 +110,17 @@ joinButton.onclick = async () => {
   }
 };
 
+function chooseGraphics(choice: Graphics): void {
+  graphics = choice;
+  pacer.choose(ZOOM_OF[choice]);
+  store('localStorage', GRAPHICS_KEY, choice);
+  renderGraphics(choice);
+}
+buildGraphicsButtons(chooseGraphics, () => graphics);
+const remembered = GRAPHICS.find((g) => g === stored('localStorage', GRAPHICS_KEY));
+if (remembered) chooseGraphics(remembered);
+else renderGraphics(graphics);
+
 buildCharacterButtons((character) => send('profile', { character }));
 $('start').onclick = () => send('start', null);
 $('again').onclick = () => send('lobby', null);
@@ -113,7 +130,12 @@ let last = performance.now();
 function frame(now: number): void {
   requestAnimationFrame(frame);
   if (!pacer.due(now, renderer.zoom)) return;
-  renderer.maxZoom = pacer.detail;
+  if (renderer.maxZoom !== pacer.detail) {
+    renderer.maxZoom = pacer.detail;
+    // The detail may also have dropped by itself, so the setting shows what is really used.
+    graphics = GRAPHICS.find((g) => ZOOM_OF[g] >= pacer.detail) ?? 'high';
+    renderGraphics(graphics);
+  }
   setText('fps', pacer.fps ? `${Math.round(pacer.fps)} fps` : '');
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
