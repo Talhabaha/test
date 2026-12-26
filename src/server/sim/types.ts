@@ -75,9 +75,13 @@ export interface Zone {
 }
 
 export interface Gem {
+  id: number;
   x: number;
   y: number;
   xp: number;
+  /** Player the gem is flying to. */
+  target: string | null;
+  speed: number;
 }
 
 export interface Pack {

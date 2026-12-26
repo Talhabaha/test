@@ -1,31 +1,64 @@
 import { expect, test } from 'vitest';
 import { addXp, autoPick, drawCards, gainWeapon, xpNeeded } from '../src/server/sim/progression.ts';
+import { PLAYER, RUN } from '../src/shared/config.ts';
+import { addGem } from '../src/server/sim/pickups.ts';
 import { makeWorld, player, run, seeded } from './helpers.ts';
 
-test('XP needed is 8 * level * living players', () => {
+test('XP needed grows with the level and with living players', () => {
   const w = makeWorld(3);
-  expect(xpNeeded(w)).toBe(24);
+  expect(xpNeeded(w)).toBe(3 * RUN.xpFactor);
   player(w, 0).status = 'dead';
-  w.level = 2;
-  expect(xpNeeded(w)).toBe(32);
+  expect(xpNeeded(w)).toBe(2 * RUN.xpFactor);
+  w.level = 5;
+  expect(xpNeeded(w)).toBe(2 * Math.round(RUN.xpFactor * 5 ** RUN.xpExponent));
 });
 
-test('a gem picked up by one player feeds the shared pool', () => {
+test('a gem inside pickup range flies to the player and feeds the shared pool', () => {
   const w = makeWorld(2);
-  w.gems.push({ x: 1.5, y: 0, xp: 5 });
-  run(w, 0.05);
+  addGem(w, -3, 0, 5);
+  run(w, 0.1);
+  expect(w.xp).toBe(0);
+  expect(w.gems[0]!.x).toBeGreaterThan(-3);
+  run(w, 0.8);
   expect(w.xp).toBe(5);
   expect(w.gems).toHaveLength(0);
 });
 
-test('level-up pauses the clock, resolves after 3 s and does not heal', () => {
+test('a gem outside pickup range stays where it is', () => {
+  const w = makeWorld(1);
+  addGem(w, 0, PLAYER.pickupRange + 0.1, 5);
+  run(w, 1);
+  expect(w.gems[0]).toMatchObject({ x: 0, y: PLAYER.pickupRange + 0.1 });
+});
+
+test('an attracted gem catches a player who keeps running away', () => {
+  const w = makeWorld(1);
+  addGem(w, -3, 0, 5);
+  w.setInput('p0', 1, 0);
+  run(w, 2);
+  expect(w.xp).toBe(5);
+});
+
+test('a gem lets go when its player falls', () => {
+  const w = makeWorld(2);
+  player(w, 1).x = 60;
+  addGem(w, -3, 0, 5);
+  run(w, 0.1);
+  w.hurtPlayer(player(w, 0), 999);
+  run(w, 0.05);
+  const { x } = w.gems[0]!;
+  run(w, 1);
+  expect(w.gems[0]!.x).toBe(x);
+});
+
+test('level-up pauses the clock, resolves when time is up and does not heal', () => {
   const w = makeWorld(2);
   player(w, 0).hp = 10;
   addXp(w, 16);
   run(w, 0.05);
   expect(w.phase).toBe('levelup');
   const clock = w.clock;
-  run(w, 2.9);
+  run(w, RUN.levelUpSeconds - 0.1);
   expect(w.phase).toBe('levelup');
   expect(w.clock).toBe(clock);
   run(w, 0.2);
@@ -61,7 +94,10 @@ test('dead players still choose weapons', () => {
 
 test('two level-ups earned at once are resolved one after the other', () => {
   const w = makeWorld(1);
-  addXp(w, 8 + 16);
+  addXp(w, xpNeeded(w));
+  w.level = 2;
+  addXp(w, xpNeeded(w));
+  w.level = 1;
   run(w, 0.05);
   w.choose('p0', 0);
   run(w, 0.05);

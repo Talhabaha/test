@@ -36,7 +36,7 @@ export function buildSnapshot(w: World, viewerId: string, tick: number): Snapsho
   }
   for (const s of w.shots) if (visible(s)) snap.shots.push(s.id, s.hostile ? 1 : 0, q(s.x), q(s.y));
   for (const z of w.zones) if (visible(z, z.radius)) snap.zones.push(z.id, z.kind === 'oil' ? 0 : 1, q(z.x), q(z.y), q(z.radius));
-  for (const g of w.gems) if (visible(g)) snap.gems.push(q(g.x), q(g.y));
+  for (const g of w.gems) if (visible(g)) snap.gems.push(g.id, q(g.x), q(g.y));
   for (const p of w.packs) if (visible(p)) snap.packs.push(q(p.x), q(p.y), p.kind === 'small' ? 0 : 1);
   for (const fx of w.effects) {
     if (!visible(fx, 5)) continue;

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import type { CharacterId, WeaponId } from '../src/shared/config.ts';
+import { PACKS, type CharacterId, type WeaponId } from '../src/shared/config.ts';
 import { damageEnemy, spawnEnemy } from '../src/server/sim/enemies.ts';
 import { addEnemy, makeWorld, player, run } from './helpers.ts';
 
@@ -99,11 +99,12 @@ test('packs need a touch, are not taken at full HP, and never overheal', () => {
   expect(w.packs).toMatchObject([{ kind: 'small' }]);
 });
 
-test('about 1% of normal enemies drop a small pack; spawned ones drop nothing', () => {
+test('normal enemies rarely drop a small pack; spawned ones drop nothing', () => {
   const w = makeWorld(1);
   for (let i = 0; i < 5000; i++) damageEnemy(w, addEnemy(w, 'walker', 30, 0), 999, 0, 0);
-  expect(w.packs.length).toBeGreaterThan(30);
-  expect(w.packs.length).toBeLessThan(75);
+  const expected = 5000 * PACKS.dropChance;
+  expect(w.packs.length).toBeGreaterThan(expected * 0.4);
+  expect(w.packs.length).toBeLessThan(expected * 1.8);
   w.packs.length = w.gems.length = 0;
   for (let i = 0; i < 5000; i++) damageEnemy(w, spawnEnemy(w, 'walker', 30, 0, 1, { loot: false }), 999, 0, 0);
   expect(w.packs).toHaveLength(0);

@@ -71,13 +71,14 @@ let maxEnemies = 0;
 
 for (let run = 0; run < Number(values.runs); run++) {
   const w = new World({
-    players: Array.from({ length: playerCount }, (_, i) => ({ id: `b${i}`, name: `Bot${i}`, character: CHARACTER_IDS[i % 3]! })),
+    players: Array.from({ length: playerCount }, (_, i) => ({ id: `b${i}`, name: `Bot${i}`, character: CHARACTER_IDS[(i + run) % 3]! })),
   });
   let falls = 0;
   let levelAtBoss = 0;
   let firstEvolution = 0;
   let aliveAtBoss = 0;
   const status = new Map<string, string>();
+  const minutes: string[] = [];
 
   for (let tick = 0; tick < 20 * 60 * TICK_RATE && w.phase !== 'won' && w.phase !== 'lost'; tick++) {
     let i = 0;
@@ -97,6 +98,9 @@ for (let run = 0; run < Number(values.runs); run++) {
     stepMs.push(performance.now() - start);
     bytes.push(sent);
     maxEnemies = Math.max(maxEnemies, w.enemies.length);
+    if (w.phase === 'run' && Math.round(w.clock / DT) % (60 * TICK_RATE) === 0) {
+      minutes.push(`${Math.round(w.clock / 60)}:L${w.level}/${Math.round(w.enemies.length / Math.max(1, living))}e/${Math.round(w.kills / playerCount)}k`);
+    }
     if (w.boss && !levelAtBoss) [levelAtBoss, aliveAtBoss] = [w.level, living];
   }
   console.log(
@@ -104,6 +108,8 @@ for (let run = 0; run < Number(values.runs); run++) {
     `first evolution ${firstEvolution ? clock(firstEvolution) : '-'}, falls ${falls}` +
     (w.boss ? `, standing at 10:00 ${aliveAtBoss}/${playerCount}, boss fight ${clock(w.bossTime)}, boss HP left ${Math.max(0, Math.round((w.boss.enemy.hp / w.boss.enemy.maxHp) * 100))}%` : ''),
   );
+  // minute: level / enemies per standing player / kills per player so far
+  console.log(`  ${[...new Set(minutes)].join('  ')}`);
 }
 
 stepMs.sort((a, b) => a - b);

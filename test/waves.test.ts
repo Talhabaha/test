@@ -1,36 +1,78 @@
 import { expect, test } from 'vitest';
-import { BOSS, SPAWN } from '../src/shared/config.ts';
-import { damageEnemy } from '../src/server/sim/enemies.ts';
+import { BOSS, SPAWN, WAVES } from '../src/shared/config.ts';
+import { damageEnemy, enemyCap, spawnSwarm, waveAt, waveQuota } from '../src/server/sim/enemies.ts';
 import { addEnemy, makeWorld, player, run } from './helpers.ts';
 
 const immortal = (w: ReturnType<typeof makeWorld>) => w.players.forEach((p) => (p.hp = p.maxHp = 1e9));
 
-test('the first minute spawns 30 enemies per living player, off screen', () => {
+test('the run keeps the minimum of the current wave alive around every player, off screen', () => {
   const w = makeWorld(2, { waves: true });
   immortal(w);
-  let seen = 0;
-  let lastId = -1;
-  for (let i = 0; i < 1200; i++) {
+  let lastId = 0;
+  for (let i = 0; i < 20 * 19; i++) {
     w.step();
     for (const e of w.enemies) {
       if (e.id <= lastId) continue;
       lastId = e.id;
-      seen++;
       const d = Math.min(...[...w.players.values()].map((p) => Math.hypot(e.x - p.x, e.y - p.y)));
       expect(d).toBeGreaterThan(10);
     }
   }
-  expect(seen).toBeGreaterThanOrEqual(58);
-  expect(seen).toBeLessThanOrEqual(60);
+  for (const id of ['p0', 'p1']) {
+    expect(w.enemies.filter((e) => e.owner === id).length).toBeGreaterThanOrEqual(waveQuota(w, waveAt(0)));
+  }
 });
 
-test('waves stop at 50 enemies per player', () => {
+test('30 waves of 20 s follow the 30 minutes of the original', () => {
+  expect(WAVES).toHaveLength(30);
+  expect(waveAt(19.9)).toBe(WAVES[0]);
+  expect(waveAt(220)).toBe(WAVES[11]);
+  expect(waveAt(9999)).toBe(WAVES[29]);
+});
+
+test('a killed enemy is replaced while the wave is below its minimum', () => {
   const w = makeWorld(1, { waves: true });
   immortal(w);
-  w.clock = 420.1;
-  w.minibossIndex = 4;
-  run(w, 60);
-  expect(w.enemies.length).toBe(SPAWN.capPerPlayer);
+  run(w, 15);
+  const quota = waveQuota(w, waveAt(0));
+  w.enemies = [];
+  run(w, 5);
+  expect(w.enemies.length).toBeGreaterThanOrEqual(quota);
+});
+
+test('every extra player raises the total number of enemies', () => {
+  const totals = [1, 2, 3, 4, 5, 6].map((n) => waveQuota(makeWorld(n), WAVES[11]!) * n);
+  expect(totals).toEqual([...totals].sort((a, b) => a - b));
+  expect(new Set(totals).size).toBe(6);
+});
+
+test('enemies never exceed the per-player and total caps', () => {
+  for (const n of [1, 6]) {
+    const w = makeWorld(n, { waves: true });
+    immortal(w);
+    w.clock = 540.1;
+    w.minibossIndex = 4;
+    let most = 0;
+    for (let i = 0; i < 20 * 50; i++) {
+      w.step();
+      most = Math.max(most, w.enemies.length);
+    }
+    expect(most).toBeLessThanOrEqual(enemyCap(w));
+    expect(most).toBeGreaterThan(enemyCap(w) * 0.9);
+  }
+});
+
+test('a swarm crosses in a straight line and then disappears', () => {
+  const w = makeWorld(1);
+  spawnSwarm(w, player(w, 0));
+  const swarm = w.enemies.filter((e) => e.kind === 'swarm');
+  expect(swarm).toHaveLength(SPAWN.swarmSize);
+  const heading = swarm[0]!.facing;
+  w.setInput('p0', Math.cos(heading + Math.PI / 2), Math.sin(heading + Math.PI / 2));
+  run(w, 1);
+  expect(swarm[0]!.facing).toBe(heading);
+  run(w, 20);
+  expect(w.enemies).toHaveLength(0);
 });
 
 test.each([[3, 1], [4, 2]])('%d players get %d miniboss(es) at 3:00', (players, expected) => {

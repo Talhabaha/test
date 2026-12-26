@@ -15,15 +15,16 @@ export const MAP_HALF_SIZE = 80; // [code] square map, 160 x 160 u
 
 export const RUN = {
   bossAt: 600,
-  levelUpSeconds: 3,
+  levelUpSeconds: 8,
   cardsPerLevelUp: 3,
-  xpFactor: 8, // XP needed = xpFactor * level * living players
+  xpFactor: 6, // XP needed = xpFactor * level ^ xpExponent * living players
+  xpExponent: 1.7,
 };
 
 export const PLAYER = {
   radius: 0.5,
   speed: 5,
-  pickupRange: 2,
+  pickupRange: 3.5, // gems closer than this start flying to the player
   contactInterval: 0.5,
   reviveSeconds: 3,
   bleedOutSeconds: 15,
@@ -32,6 +33,9 @@ export const PLAYER = {
   maxRevives: 1,
   weaponSlots: 5,
 };
+
+/** [code] An attracted gem speeds up until it touches the player, so nobody outruns it. */
+export const GEM = { startSpeed: 4, acceleration: 30, touch: 0.6 };
 
 export const CHARACTER_IDS = ['guardian', 'marksman', 'alchemist'] as const;
 export type CharacterId = (typeof CHARACTER_IDS)[number];
@@ -76,9 +80,9 @@ export const WEAPONS = {
   stormwhip: { label: 'Fırtına Kırbacı', text: 'Savuruş 3 düşmana sıçrar', damage: 60, interval: 1, range: 4.5, arc: (120 * Math.PI) / 180, jumps: 3, jumpRange: 6, jumpDamage: 0.5 },
 } as const;
 
-export const ENEMY_KINDS = ['walker', 'runner', 'weaver', 'tank', 'shielded', 'hive', 'boss'] as const;
+export const ENEMY_KINDS = ['walker', 'runner', 'weaver', 'tank', 'swarm', 'shielded', 'hive', 'boss'] as const;
 export type EnemyKind = (typeof ENEMY_KINDS)[number];
-export type WaveKind = 'walker' | 'runner' | 'weaver' | 'tank';
+export type WaveKind = 'walker' | 'runner' | 'weaver' | 'tank'; // spawned by quota; 'swarm' comes in groups
 
 export interface EnemyConfig {
   hp: number;
@@ -94,6 +98,7 @@ export const ENEMIES: Record<EnemyKind, EnemyConfig> = {
   runner: { hp: 6, speed: 5.5, contact: 4, xp: 1, radius: 0.35, heavy: false },
   weaver: { hp: 15, speed: 3, contact: 6, xp: 2, radius: 0.45, heavy: false },
   tank: { hp: 80, speed: 1.5, contact: 12, xp: 5, radius: 0.8, heavy: false },
+  swarm: { hp: 5, speed: 6, contact: 4, xp: 1, radius: 0.35, heavy: false },
   // Miniboss and boss HP comes from MINIBOSS_WAVES and BOSS. Their speeds are [code].
   shielded: { hp: 0, speed: 2.5, contact: 15, xp: 0, radius: 1.2, heavy: true },
   hive: { hp: 0, speed: 1.2, contact: 10, xp: 0, radius: 1.5, heavy: true },
@@ -102,34 +107,83 @@ export const ENEMIES: Record<EnemyKind, EnemyConfig> = {
 
 export const WEAVER = { sideSpeed: 4, frequency: 4 }; // [code]
 
-/** One row per minute of game clock. The doc's "swarm" enemy is not in yet, so its 10% goes to walkers. */
-export const WAVES: { perMinute: number; hp: number; mix: Partial<Record<WaveKind, number>> }[] = [
-  { perMinute: 30, hp: 1, mix: { walker: 100 } },
-  { perMinute: 40, hp: 1.25, mix: { walker: 75, runner: 25 } },
-  { perMinute: 50, hp: 1.5, mix: { walker: 75, runner: 25 } },
-  { perMinute: 60, hp: 1.75, mix: { walker: 60, runner: 25, weaver: 15 } },
-  { perMinute: 70, hp: 2, mix: { walker: 60, runner: 25, weaver: 15 } },
-  { perMinute: 80, hp: 2.25, mix: { walker: 50, runner: 20, weaver: 20, tank: 10 } },
-  { perMinute: 90, hp: 2.5, mix: { walker: 50, runner: 20, weaver: 20, tank: 10 } },
-  { perMinute: 100, hp: 2.75, mix: { walker: 50, runner: 20, weaver: 20, tank: 10 } },
-  { perMinute: 110, hp: 3, mix: { walker: 50, runner: 20, weaver: 20, tank: 10 } },
-  { perMinute: 120, hp: 3.25, mix: { walker: 50, runner: 20, weaver: 20, tank: 10 } },
+export interface Wave {
+  /** Enemies kept alive per player, before team scaling. */
+  minimum: number;
+  /** Seconds between spawn checks. */
+  interval: number;
+  mix: Partial<Record<WaveKind, number>>;
+  /** Swarms crossing the screen during this wave: chance of each and how many tries. */
+  swarm?: { chance: number; tries: number };
+}
+
+export const WAVE_SECONDS = 20;
+
+/**
+ * Vampire Survivors, Mad Forest: 30 one-minute waves squeezed into 10 minutes, one row per original
+ * minute (https://vampire-survivors.fandom.com/wiki/Mad_Forest). The comment gives the original
+ * "minimum / interval". Ours: minimums above 50 are flattened to 50 + 40% of the rest and dips are
+ * raised to 30; intervals are at least 0.25 s; enemy types are mapped to our own kinds.
+ */
+export const WAVES: Wave[] = [
+  { minimum: 20, interval: 1, mix: { walker: 1 } }, // 15 / 1.0
+  { minimum: 30, interval: 1, mix: { walker: 1 } }, // 30 / 1.0
+  { minimum: 50, interval: 0.5, mix: { walker: 9, runner: 1 }, swarm: { chance: 1, tries: 1 } }, // 50 / 0.5, 3 swarms
+  { minimum: 40, interval: 0.25, mix: { walker: 1 }, swarm: { chance: 0.1, tries: 2 } }, // 40 / 0.25
+  { minimum: 30, interval: 1, mix: { walker: 3, weaver: 1 }, swarm: { chance: 0.1, tries: 2 } }, // 30 / 1.0
+  { minimum: 30, interval: 1, mix: { walker: 6, tank: 1 } }, // 10 / 1.0
+  { minimum: 30, interval: 0.5, mix: { walker: 6, tank: 1 }, swarm: { chance: 0.1, tries: 2 } }, // 20 / 0.5
+  { minimum: 62, interval: 0.5, mix: { walker: 12, runner: 1, tank: 1 }, swarm: { chance: 0.8, tries: 2 } }, // 80 / 0.5, 6 swarms
+  { minimum: 70, interval: 1.5, mix: { walker: 1 }, swarm: { chance: 0.8, tries: 2 } }, // 100 / 1.5, 3 swarms
+  { minimum: 30, interval: 0.5, mix: { walker: 4, runner: 1 }, swarm: { chance: 0.7, tries: 2 } }, // 30 / 0.5, 3 swarms
+  { minimum: 30, interval: 0.5, mix: { walker: 4, tank: 1 } }, // 10 / 0.5
+  { minimum: 150, interval: 0.25, mix: { walker: 1 }, swarm: { chance: 0.1, tries: 2 } }, // 300 / 0.1
+  { minimum: 30, interval: 0.25, mix: { weaver: 1 }, swarm: { chance: 0.1, tries: 2 } }, // 20 / 0.25
+  { minimum: 90, interval: 0.5, mix: { weaver: 1, walker: 2 }, swarm: { chance: 0.7, tries: 4 } }, // 150 / 0.5
+  { minimum: 30, interval: 0.25, mix: { walker: 5, runner: 1 } }, // 20 / 0.1
+  { minimum: 70, interval: 0.25, mix: { weaver: 2, runner: 1, walker: 3, tank: 1 } }, // 100 / 0.1
+  { minimum: 70, interval: 0.25, mix: { walker: 6, tank: 1 } }, // 100 / 0.1
+  { minimum: 30, interval: 1, mix: { walker: 3, tank: 1 } }, // 20 / 1.0
+  { minimum: 54, interval: 0.5, mix: { walker: 5, tank: 1 } }, // 60 / 0.5
+  { minimum: 70, interval: 0.5, mix: { walker: 5, tank: 1 } }, // 100 / 0.5
+  { minimum: 70, interval: 0.25, mix: { walker: 10, runner: 1, tank: 1 }, swarm: { chance: 0.7, tries: 4 } }, // 100 / 0.1
+  { minimum: 150, interval: 0.25, mix: { walker: 1 } }, // 300 / 0.1
+  { minimum: 110, interval: 0.25, mix: { walker: 8, tank: 1 } }, // 200 / 0.1
+  { minimum: 150, interval: 0.25, mix: { walker: 8, tank: 1 } }, // 300 / 0.1
+  { minimum: 150, interval: 0.25, mix: { walker: 8, tank: 1 } }, // 300 / 0.1
+  { minimum: 70, interval: 0.25, mix: { weaver: 3, tank: 1 } }, // 100 / 0.1
+  { minimum: 90, interval: 0.25, mix: { walker: 3, weaver: 2, tank: 1 } }, // 150 / 0.1
+  { minimum: 150, interval: 0.25, mix: { walker: 8, weaver: 2, tank: 1 }, swarm: { chance: 1, tries: 5 } }, // 300 / 0.1
+  { minimum: 150, interval: 0.25, mix: { walker: 10, runner: 1, weaver: 3 } }, // 300 / 0.1
+  { minimum: 150, interval: 0.25, mix: { walker: 10, runner: 1, weaver: 5 }, swarm: { chance: 1, tries: 5 } }, // 300 / 0.1
 ];
 
+/** Wave enemy HP multiplier, growing linearly from start to end over the 10 minutes. */
+export const ENEMY_HP_GROWTH = { start: 1, end: 2.25 };
+
 export const SPAWN = {
-  capPerPlayer: 50,
-  capTotal: 300,
+  capPerPlayer: 160, // [code] the original allows 300 for its single player, on a larger screen
+  capTotal: 500, // [code]
+  /**
+   * Wave minimum per player for 1..6 living players. Small teams have less overlapping fire, and in big
+   * teams everyone sees the others' crowd too. The total still grows with every player.
+   */
+  teamShare: [0.75, 0.8, 0.8, 0.78, 0.74, 0.7],
+  overflow: 1.25, // [code] trickle above the minimum stops at this multiple of it
+  refillShare: 0.35, // [code] at most this share of the minimum appears per check
+  swarmSize: 12, // [code] the original group size is not published
+  swarmLife: 12, // [code]
   ringMin: 21.5, // [code] just outside the visible area
   ringMax: 25,
   relocateBeyond: 35, // [code] stragglers farther than this from everyone are moved back to a ring
-  maxGems: 400, // [code] beyond this, new XP is added to an existing gem
+  maxGems: 800, // [code] beyond this, new XP is added to an existing gem
 };
 
 /** Health packs: only the player who touches one is healed; not collectable at full HP. */
 export const PACKS = {
   small: { heal: 0.1, radius: 0.3 }, // heal = share of the collector's max HP, radius [code]
   large: { heal: 0.5, radius: 0.5 },
-  dropChance: 0.01, // small pack, per normal wave enemy
+  dropChance: 0.005, // small pack, per normal wave enemy
 };
 export type PackKind = 'small' | 'large';
 
@@ -148,7 +202,7 @@ export const MINIBOSS_WAVES: { at: number; kind: 'shielded' | 'hive'; hp: number
 ];
 
 export const BOSS = {
-  hpPerPlayer: 12000,
+  hpPerPlayer: 9000, // 12000 once chest items are in; without them players deal about 25% less
   arenaRadius: 20,
   playerRing: 12, // [code] where players are placed when the fight starts
   returnHpRatio: 0.5,

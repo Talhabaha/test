@@ -9,10 +9,6 @@ const EPS = 1e-9;
 const distance = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
 const gap = (from: { x: number; y: number }, e: Enemy) => distance(from, e) - ENEMIES[e.kind].radius;
 
-function enemiesWithin(w: World, from: { x: number; y: number }, range: number): Enemy[] {
-  return w.enemies.filter((e) => e.hp > 0 && gap(from, e) <= range);
-}
-
 function nearest(from: { x: number; y: number }, enemies: Enemy[]): Enemy | undefined {
   let best: Enemy | undefined;
   let bestGap = Infinity;
@@ -48,7 +44,7 @@ function fire(w: World, p: Player, owned: OwnedWeapon): boolean {
   switch (owned.id as Exclude<WeaponId, 'inferno'>) {
     case 'spark': {
       const c = WEAPONS.spark;
-      const target = nearest(p, enemiesWithin(w, p, c.range));
+      const target = nearest(p, w.grid.within(p, c.range));
       if (!target) return false;
       const angle = Math.atan2(target.y - p.y, target.x - p.x);
       w.shots.push({
@@ -59,7 +55,7 @@ function fire(w: World, p: Player, owned: OwnedWeapon): boolean {
     }
     case 'oil': {
       const c = WEAPONS.oil;
-      const target = nearest(p, enemiesWithin(w, p, c.range));
+      const target = nearest(p, w.grid.within(p, c.range));
       if (!target) return false;
       w.zones.push({
         id: w.nextId++, kind: 'oil', x: target.x, y: target.y, targetX: target.x, targetY: target.y,
@@ -68,7 +64,7 @@ function fire(w: World, p: Player, owned: OwnedWeapon): boolean {
       return true;
     }
     case 'lightning': {
-      const targets = enemiesWithin(w, p, WEAPONS.lightning.range);
+      const targets = w.grid.within(p, WEAPONS.lightning.range);
       const target = targets[Math.floor(w.rng() * targets.length)];
       if (!target) return false;
       damageEnemy(w, target, damage, p.x, p.y);
@@ -83,7 +79,7 @@ function fire(w: World, p: Player, owned: OwnedWeapon): boolean {
       if (!hits) return false;
       const source = nearest(p, hits);
       if (!source) return true;
-      const next = enemiesWithin(w, source, c.jumpRange * area)
+      const next = w.grid.within(source, c.jumpRange * area)
         .filter((e) => !hits.includes(e))
         .sort((a, b) => distance(source, a) - distance(source, b))
         .slice(0, c.jumps);
@@ -98,7 +94,7 @@ function fire(w: World, p: Player, owned: OwnedWeapon): boolean {
 
 /** Hits everything in the arc the player faces. Null when no enemy is near enough to swing at. */
 function sweep(w: World, p: Player, range: number, arc: number, damage: number): Enemy[] | null {
-  const near = enemiesWithin(w, p, range);
+  const near = w.grid.within(p, range);
   if (near.length === 0) return null;
   const hits = near.filter((e) => {
     const angle = Math.atan2(e.y - p.y, e.x - p.x) - p.facing;
@@ -117,7 +113,7 @@ function stepInferno(w: World, p: Player, owned: OwnedWeapon, dt: number): void 
   owned.timer -= dt;
   if (!zone || owned.timer <= EPS) {
     owned.timer = 0.5; // retarget twice a second
-    const target = densest(w, enemiesWithin(w, p, c.range), c.radius);
+    const target = densest(w, w.grid.within(p, c.range), c.radius);
     if (!target) return;
     if (!zone) {
       zone = {
@@ -146,9 +142,7 @@ function densest(w: World, candidates: Enemy[], radius: number): Enemy | undefin
   let bestScore = -1;
   for (const c of candidates) {
     let score = 0;
-    for (const e of w.enemies) {
-      if (distance(c, e) <= radius) score += ENEMIES[e.kind].heavy ? WEAPONS.inferno.heavyWeight : 1;
-    }
+    for (const e of w.grid.within(c, radius)) score += ENEMIES[e.kind].heavy ? WEAPONS.inferno.heavyWeight : 1;
     if (score > bestScore) [best, bestScore] = [c, score];
   }
   return best;
@@ -160,7 +154,7 @@ export function stepZones(w: World, dt: number): void {
     z.tick -= dt;
     if (z.tick > EPS) continue;
     z.tick += tickInterval(w, z);
-    for (const e of enemiesWithin(w, z, z.radius)) damageEnemy(w, e, z.damage, z.x, z.y);
+    for (const e of w.grid.within(z, z.radius)) damageEnemy(w, e, z.damage, z.x, z.y);
   }
   w.zones = w.zones.filter((z) => z.life > EPS);
 }
@@ -184,7 +178,7 @@ export function stepShots(w: World, dt: number): void {
       } else if (!w.insideBounds(s.x, s.y)) s.life = 0;
       continue;
     }
-    const hit = nearest(s, enemiesWithin(w, s, s.radius));
+    const hit = nearest(s, w.grid.within(s, s.radius));
     if (!hit) continue;
     // Damage comes from where the shot was, so a shield is judged by the side it hits.
     damageEnemy(w, hit, s.damage, s.x - s.vx * dt, s.y - s.vy * dt);

@@ -6,7 +6,7 @@ import {
 
 export const PLAYER_COLORS = ['#4aa8ff', '#ffb02e', '#5fd38a', '#e57be8', '#ff7a5c', '#c9d14a'];
 const ENEMY_COLORS: Record<(typeof ENEMY_KINDS)[number], string> = {
-  walker: '#8c9a86', runner: '#c98d5a', weaver: '#9a86c9', tank: '#6f7f91', shielded: '#b5576b', hive: '#b08a3c', boss: '#c23b3b',
+  walker: '#8c9a86', runner: '#c98d5a', weaver: '#9a86c9', tank: '#6f7f91', swarm: '#7f6a86', shielded: '#b5576b', hive: '#b08a3c', boss: '#c23b3b',
 };
 const EFFECT_SECONDS = 0.18;
 
@@ -65,7 +65,7 @@ export class Renderer {
 
     this.drawGround(camera, to.boss !== undefined);
     this.drawZones(from, to, t);
-    this.drawPickups(to);
+    this.drawPickups(from, to, t);
     this.drawEnemies(from, to, t);
     this.drawMinibosses(from, to, t);
     if (to.boss) this.drawBoss(from, to, t);
@@ -147,11 +147,15 @@ export class Renderer {
     }
   }
 
-  private drawPickups(to: Snapshot): void {
+  private drawPickups(from: Snapshot, to: Snapshot, t: number): void {
     const { ctx } = this;
     ctx.fillStyle = '#58b7ff';
+    const before = indexById(from.gems, GEM_STRIDE);
     for (let i = 0; i < to.gems.length; i += GEM_STRIDE) {
-      this.polygon(to.gems[i]! / COORD_SCALE, to.gems[i + 1]! / COORD_SCALE, 0.2, 4, 0);
+      const o = before.get(to.gems[i]!) ?? -1;
+      const x = blend(from.gems[o + 1], to.gems[i + 1]!, o < 0 ? 1 : t);
+      const y = blend(from.gems[o + 2], to.gems[i + 2]!, o < 0 ? 1 : t);
+      this.polygon(x, y, 0.2, 4, 0);
       ctx.fill();
     }
     for (let i = 0; i < to.packs.length; i += PACK_STRIDE) {
@@ -177,7 +181,7 @@ export class Renderer {
       const x = blend(from.enemies[o + 2], to.enemies[i + 2]!, o < 0 ? 1 : t);
       const y = blend(from.enemies[o + 3], to.enemies[i + 3]!, o < 0 ? 1 : t);
       const r = ENEMIES[kind].radius;
-      if (kind === 'runner') this.polygon(x, y, r * 1.2, 3, -Math.PI / 2);
+      if (kind === 'runner' || kind === 'swarm') this.polygon(x, y, r * 1.2, 3, -Math.PI / 2);
       else if (kind === 'weaver') this.polygon(x, y, r * 1.2, 4, 0);
       else if (kind === 'tank') this.polygon(x, y, r * 1.2, 4, Math.PI / 4);
       else this.circle(x, y, r);

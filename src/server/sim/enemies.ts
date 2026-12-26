@@ -1,6 +1,8 @@
 import {
-  ENEMIES, MINIBOSS, MINIBOSS_WAVES, PACKS, SPAWN, WAVES, WEAVER, type EnemyKind, type WaveKind,
+  ENEMIES, ENEMY_HP_GROWTH, MINIBOSS, MINIBOSS_WAVES, PACKS, RUN, SPAWN, WAVES, WAVE_SECONDS, WEAVER,
+  type EnemyKind, type Wave, type WaveKind,
 } from '../../shared/config.ts';
+import { addGem } from './pickups.ts';
 import type { Enemy, Player } from './types.ts';
 import type { World } from './world.ts';
 
@@ -27,7 +29,10 @@ export function damageEnemy(w: World, e: Enemy, amount: number, fromX: number, f
   }
   e.hp -= amount;
   e.hit = true;
-  if (e.hp <= 0) dropLoot(w, e);
+  if (e.hp <= 0) {
+    w.kills++;
+    dropLoot(w, e);
+  }
   return true;
 }
 
@@ -38,13 +43,30 @@ function dropLoot(w: World, e: Enemy): void {
   }
   const xp = ENEMIES[e.kind].xp;
   if (!e.loot || xp === 0) return;
-  if (w.gems.length < SPAWN.maxGems) w.gems.push({ x: e.x, y: e.y, xp });
-  else w.gems[Math.floor(w.rng() * w.gems.length)]!.xp += xp;
+  addGem(w, e.x, e.y, xp);
   if (w.rng() < PACKS.dropChance) w.packs.push({ x: e.x, y: e.y, kind: 'small' });
 }
 
-export function waveAt(clock: number) {
-  return WAVES[Math.min(WAVES.length - 1, Math.floor(clock / 60))]!;
+export function waveAt(clock: number): Wave {
+  return WAVES[Math.min(WAVES.length - 1, Math.floor((clock + 1e-6) / WAVE_SECONDS))]!;
+}
+
+export function enemyHpScale(clock: number): number {
+  const { start, end } = ENEMY_HP_GROWTH;
+  return start + (end - start) * Math.min(1, clock / RUN.bossAt);
+}
+
+const teamShare = (players: number) => SPAWN.teamShare[Math.min(SPAWN.teamShare.length, Math.max(1, players)) - 1]!;
+
+/** How many enemies the wave keeps alive around each living player. */
+export function waveQuota(w: World, wave: Wave): number {
+  return Math.round(wave.minimum * teamShare(w.living().length));
+}
+
+const capPerPlayer = (w: World) => Math.round(SPAWN.capPerPlayer * teamShare(w.living().length));
+
+export function enemyCap(w: World): number {
+  return Math.min(SPAWN.capTotal, capPerPlayer(w) * w.living().length);
 }
 
 function pickKind(mix: Partial<Record<WaveKind, number>>, rng: () => number): WaveKind {
@@ -71,23 +93,58 @@ function ringPoint(w: World, p: Player): { x: number; y: number } {
   return w.clampToBounds(x, y);
 }
 
-const totalCap = (w: World) => Math.min(SPAWN.capTotal, SPAWN.capPerPlayer * w.living().length);
-
+/**
+ * The original's rule, per player: at every check, refill to the wave's minimum if below it,
+ * otherwise add one of each type in the wave.
+ */
 export function stepSpawns(w: World, dt: number): void {
-  const regular = w.enemies.filter(isRegular);
   const wave = waveAt(w.clock);
-  const cap = totalCap(w);
-  let total = regular.length;
+  const waveIndex = WAVES.indexOf(wave);
+  const cap = enemyCap(w);
+  const owned = new Map<string, number>();
+  let total = 0;
+  for (const e of w.enemies) {
+    if (!isRegular(e)) continue;
+    total++;
+    if (e.owner) owned.set(e.owner, (owned.get(e.owner) ?? 0) + 1);
+  }
 
-  for (const p of w.living()) {
-    const due = (w.spawnDebt.get(p.id) ?? 0) + (wave.perMinute / 60) * dt;
-    let whole = Math.floor(due + 1e-9);
-    w.spawnDebt.set(p.id, due - whole);
-    let owned = regular.reduce((n, e) => n + (e.owner === p.id ? 1 : 0), 0);
-    for (; whole > 0 && owned < SPAWN.capPerPlayer && total < cap; whole--, owned++, total++) {
-      const kind = pickKind(wave.mix, w.rng);
-      const at = ringPoint(w, p);
-      spawnEnemy(w, kind, at.x, at.y, ENEMIES[kind].hp * wave.hp, { owner: p.id });
+  const spawn = (p: Player, kind: WaveKind) => {
+    if (total >= cap) return;
+    const at = ringPoint(w, p);
+    spawnEnemy(w, kind, at.x, at.y, ENEMIES[kind].hp * enemyHpScale(w.clock), { owner: p.id });
+    total++;
+  };
+
+  w.spawnTimer -= dt;
+  if (w.spawnTimer <= 1e-9) {
+    w.spawnTimer = wave.interval;
+    const quota = waveQuota(w, wave);
+    const refill = Math.ceil(quota * SPAWN.refillShare);
+    for (const p of w.living()) {
+      const alive = owned.get(p.id) ?? 0;
+      if (alive < quota) {
+        for (let i = Math.min(refill, quota - alive); i > 0; i--) spawn(p, pickKind(wave.mix, w.rng));
+      } else if (alive < Math.min(capPerPlayer(w), quota * SPAWN.overflow)) {
+        for (const kind of Object.keys(wave.mix) as WaveKind[]) spawn(p, kind);
+      }
+    }
+  }
+
+  if (waveIndex !== w.waveIndex) {
+    w.waveIndex = waveIndex;
+    w.swarmTries = wave.swarm?.tries ?? 0;
+    w.swarmTimer = 1;
+  }
+  w.swarmTimer -= dt;
+  if (w.swarmTries > 0 && w.swarmTimer <= 1e-9) {
+    w.swarmTries--;
+    w.swarmTimer = (WAVE_SECONDS - 2) / wave.swarm!.tries;
+    for (const p of w.living()) {
+      if (w.rng() < wave.swarm!.chance && total + SPAWN.swarmSize <= cap) {
+        spawnSwarm(w, p);
+        total += SPAWN.swarmSize;
+      }
     }
   }
 
@@ -101,6 +158,16 @@ export function stepSpawns(w: World, dt: number): void {
     if (!target) break;
     const at = ringPoint(w, target);
     spawnEnemy(w, next.kind, at.x, at.y, next.hp);
+  }
+}
+
+/** A tight group that rushes across the player's position and never turns. */
+export function spawnSwarm(w: World, p: Player): void {
+  const from = ringPoint(w, p);
+  const heading = Math.atan2(p.y - from.y, p.x - from.x);
+  for (let i = 0; i < SPAWN.swarmSize; i++) {
+    const at = w.clampToBounds(from.x + (w.rng() - 0.5) * 4, from.y + (w.rng() - 0.5) * 4);
+    spawnEnemy(w, 'swarm', at.x, at.y, ENEMIES.swarm.hp * enemyHpScale(w.clock)).facing = heading;
   }
 }
 
@@ -122,6 +189,11 @@ export function stepEnemies(w: World, dt: number): void {
   for (const e of w.enemies) {
     e.age += dt;
     if (e.kind === 'boss') continue;
+    if (e.kind === 'swarm') {
+      e.x += Math.cos(e.facing) * ENEMIES.swarm.speed * dt;
+      e.y += Math.sin(e.facing) * ENEMIES.swarm.speed * dt;
+      continue;
+    }
     const target = w.nearestStanding(e.x, e.y);
     if (!target) continue;
     const dx = target.x - e.x;
@@ -144,6 +216,7 @@ export function stepEnemies(w: World, dt: number): void {
     if (e.kind === 'hive') hives.push(e);
     if (isRegular(e)) relocateStraggler(w, e, target, distance);
   }
+  w.enemies = w.enemies.filter((e) => e.kind !== 'swarm' || (e.age < SPAWN.swarmLife && w.insideBounds(e.x, e.y)));
   for (const hive of hives) stepHive(w, hive, dt);
   separate(w);
 }
@@ -152,23 +225,22 @@ function stepHive(w: World, hive: Enemy, dt: number): void {
   hive.spawnTimer -= dt;
   if (hive.spawnTimer > 1e-9) return;
   hive.spawnTimer += MINIBOSS.hiveInterval;
-  const room = totalCap(w) - w.enemies.filter(isRegular).length;
+  const room = enemyCap(w) - w.enemies.filter(isRegular).length;
   for (let i = 0; i < Math.min(MINIBOSS.hiveCount, room); i++) {
     const angle = w.rng() * Math.PI * 2;
     const r = ENEMIES.hive.radius + 0.5;
-    const hp = ENEMIES.walker.hp * waveAt(w.clock).hp;
+    const hp = ENEMIES.walker.hp * enemyHpScale(w.clock);
     spawnEnemy(w, 'walker', hive.x + Math.cos(angle) * r, hive.y + Math.sin(angle) * r, hp, { loot: false });
   }
 }
 
 /** Pushes overlapping enemies apart so that a crowd does not collapse into one point. */
 function separate(w: World): void {
-  const list = w.enemies;
-  for (let i = 0; i < list.length; i++) {
-    const a = list[i]!;
+  w.grid.rebuild(w.enemies);
+  for (const a of w.enemies) {
     const ca = ENEMIES[a.kind];
-    for (let j = i + 1; j < list.length; j++) {
-      const b = list[j]!;
+    for (const b of w.grid.within(a, ca.radius)) {
+      if (b.id <= a.id) continue;
       const dx = b.x - a.x;
       const dy = b.y - a.y;
       const cb = ENEMIES[b.kind];
@@ -186,5 +258,5 @@ function separate(w: World): void {
       b.y += ny * push * (1 - shareA);
     }
   }
-  for (const e of list) Object.assign(e, w.clampToBounds(e.x, e.y));
+  for (const e of w.enemies) Object.assign(e, w.clampToBounds(e.x, e.y));
 }

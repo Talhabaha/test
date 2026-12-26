@@ -37,7 +37,7 @@ export const ENEMY_STRIDE = 4;
 export const ENEMY_HIT_FLAG = 16;
 export const SHOT_STRIDE = 4;
 export const ZONE_STRIDE = 5;
-export const GEM_STRIDE = 2;
+export const GEM_STRIDE = 3;
 export const PACK_STRIDE = 3;
 export const PLAYER_STRIDE = 7;
 export const MINIBOSS_STRIDE = 6;
@@ -66,7 +66,7 @@ export interface Snapshot {
   shots: number[];
   /** id, 0 oil / 1 inferno, x, y, radius */
   zones: number[];
-  /** x, y */
+  /** id, x, y */
   gems: number[];
   /** x, y, 0 small / 1 large */
   packs: number[];

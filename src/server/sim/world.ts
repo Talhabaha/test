@@ -1,10 +1,12 @@
 import {
-  BOSS, CHARACTERS, DT, ENEMIES, EXPECTED_LEVEL_UPS, MAP_HALF_SIZE, MINIBOSS_WAVES, PACKS, PLAYER, RUN,
+  BOSS, CHARACTERS, DT, ENEMIES, EXPECTED_LEVEL_UPS, MAP_HALF_SIZE, MINIBOSS_WAVES, PLAYER, RUN,
   type CharacterId,
 } from '../../shared/config.ts';
 import { startBoss, stepBoss } from './boss.ts';
 import { stepEnemies, stepSpawns } from './enemies.ts';
-import { addXp, autoPick, drawCards, gainWeapon, stepLevelUp, tryLevelUp } from './progression.ts';
+import { EnemyGrid } from './grid.ts';
+import { stepPickups } from './pickups.ts';
+import { autoPick, drawCards, gainWeapon, stepLevelUp, tryLevelUp } from './progression.ts';
 import type { Boss, Choice, Effect, Enemy, Gem, Pack, Player, Shot, Zone } from './types.ts';
 import { stepShots, stepWeapons, stepZones } from './weapons.ts';
 
@@ -35,7 +37,12 @@ export class World {
   boss: Boss | null = null;
   bossTime = 0;
   minibossIndex = 0;
-  spawnDebt = new Map<string, number>();
+  spawnTimer = 0;
+  waveIndex = -1;
+  swarmTries = 0;
+  swarmTimer = 0;
+  kills = 0;
+  readonly grid = new EnemyGrid();
   nextId = 1;
   readonly rng: () => number;
   private readonly waves: boolean;
@@ -97,7 +104,6 @@ export class World {
   removePlayer(id: string): void {
     this.players.delete(id);
     this.choices.delete(id);
-    this.spawnDebt.delete(id);
     this.zones = this.zones.filter((z) => z.owner !== id);
   }
 
@@ -171,6 +177,7 @@ export class World {
 
     this.stepMovement();
     if (this.phase === 'run' && this.waves) stepSpawns(this, DT);
+    this.grid.rebuild(this.enemies);
     stepWeapons(this, DT);
     stepShots(this, DT);
     stepZones(this, DT);
@@ -178,7 +185,7 @@ export class World {
     stepEnemies(this, DT);
     stepBoss(this, DT);
     this.stepContact();
-    this.stepPickups();
+    stepPickups(this, DT);
     this.stepFallen();
 
     if (this.standing().length === 0) this.phase = 'lost';
@@ -196,34 +203,16 @@ export class World {
 
   /** Every 0.5 s the strongest touching enemy hurts the player; a crowd does not stack. */
   private stepContact(): void {
+    this.grid.rebuild(this.enemies);
     for (const p of this.standing()) {
       p.hurtTimer = Math.max(0, p.hurtTimer - DT);
       if (p.hurtTimer > 1e-9) continue;
       let damage = 0;
-      for (const e of this.enemies) {
-        const c = ENEMIES[e.kind];
-        if (c.contact > damage && Math.hypot(p.x - e.x, p.y - e.y) < PLAYER.radius + c.radius) damage = c.contact;
-      }
+      for (const e of this.grid.within(p, PLAYER.radius)) damage = Math.max(damage, ENEMIES[e.kind].contact);
       if (damage === 0) continue;
       p.hurtTimer = PLAYER.contactInterval;
       this.hurtPlayer(p, damage);
     }
-  }
-
-  private stepPickups(): void {
-    const standing = this.standing();
-    this.gems = this.gems.filter((g) => {
-      if (!standing.some((p) => Math.hypot(p.x - g.x, p.y - g.y) <= PLAYER.pickupRange)) return true;
-      addXp(this, g.xp);
-      return false;
-    });
-    this.packs = this.packs.filter((pack) => {
-      const { heal, radius } = PACKS[pack.kind];
-      const taker = standing.find((p) => p.hp < p.maxHp && Math.hypot(p.x - pack.x, p.y - pack.y) <= PLAYER.radius + radius);
-      if (!taker) return true;
-      taker.hp = Math.min(taker.maxHp, taker.hp + taker.maxHp * heal);
-      return false;
-    });
   }
 
   private stepFallen(): void {

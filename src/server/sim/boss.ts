@@ -1,5 +1,5 @@
 import { BOSS, ENEMIES, PLAYER, SPAWN } from '../../shared/config.ts';
-import { spawnEnemy, waveAt } from './enemies.ts';
+import { enemyHpScale, spawnEnemy } from './enemies.ts';
 import type { World } from './world.ts';
 
 export function startBoss(w: World): void {
@@ -92,7 +92,7 @@ export function stepBoss(w: World, dt: number): void {
     const count = Math.min(BOSS.summon.perPlayer * w.living().length, SPAWN.capTotal - w.enemies.length);
     for (let i = 0; i < count; i++) {
       const angle = w.rng() * Math.PI * 2;
-      const hp = ENEMIES.walker.hp * waveAt(w.clock).hp;
+      const hp = ENEMIES.walker.hp * enemyHpScale(w.clock);
       spawnEnemy(w, 'walker', Math.cos(angle) * BOSS.arenaRadius, Math.sin(angle) * BOSS.arenaRadius, hp, { loot: false });
     }
   }

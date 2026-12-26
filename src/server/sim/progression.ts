@@ -7,7 +7,7 @@ import type { World } from './world.ts';
 export function xpNeeded(w: World): number {
   let living = 0;
   for (const p of w.players.values()) if (p.status !== 'dead') living++;
-  return RUN.xpFactor * w.level * Math.max(1, living);
+  return Math.round(RUN.xpFactor * w.level ** RUN.xpExponent) * Math.max(1, living);
 }
 
 export function addXp(w: World, amount: number): void {
