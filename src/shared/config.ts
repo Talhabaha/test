@@ -9,7 +9,10 @@ export const DT = 1 / TICK_RATE;
 export const MAX_PLAYERS = 6;
 
 /** Half extents of the area a client can see; the server never sends more than this. [code] */
-export const VIEW = { halfWidth: 18, halfHeight: 10.125, cullMargin: 2.5 };
+export const VIEW = { long: 18, short: 10.125, cullMargin: 2.5 };
+/** What fits on a screen, as distances from its centre. A phone held upright sees the same area turned. */
+export const viewSize = (portrait: boolean) =>
+  portrait ? { halfWidth: VIEW.short, halfHeight: VIEW.long } : { halfWidth: VIEW.long, halfHeight: VIEW.short };
 
 export const MAP_HALF_SIZE = 80; // [code] square map, 160 x 160 u
 

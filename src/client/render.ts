@@ -1,5 +1,5 @@
 import {
-  BOSS, CHESTS, ENEMIES, ENEMY_KINDS, MAP_HALF_SIZE, PACKS, PLAYER, POWERS, POWER_IDS, POWER_RADIUS, VIEW, WEAPONS, type PowerId,
+  BOSS, CHESTS, ENEMIES, ENEMY_KINDS, MAP_HALF_SIZE, PACKS, PLAYER, POWERS, POWER_IDS, POWER_RADIUS, viewSize, WEAPONS, type PowerId,
 } from '../shared/config.ts';
 import {
   CHEST_STRIDE, COIN_STRIDE, COORD_SCALE, ENEMY_FROZEN_FLAG, ENEMY_HIT_FLAG, ENEMY_STRIDE, FLAME_STRIDE, GEM_STRIDE,
@@ -35,6 +35,7 @@ export class Renderer {
   private readonly ctx: CanvasRenderingContext2D;
   private readonly canvas: HTMLCanvasElement;
   private effects: LiveEffect[] = [];
+  private view = viewSize(false);
   private camera = { x: 0, y: 0 };
 
   constructor(canvas: HTMLCanvasElement) {
@@ -48,7 +49,8 @@ export class Renderer {
 
   draw(from: Snapshot, to: Snapshot, t: number, team: TeamMessage, dt: number): void {
     const { ctx, canvas } = this;
-    const dpr = devicePixelRatio || 1;
+    const dpr = Math.min(2, devicePixelRatio || 1); // sharper than that only costs phones frame rate
+    this.view = viewSize(innerHeight > innerWidth);
     const width = Math.round(innerWidth * dpr);
     const height = Math.round(innerHeight * dpr);
     if (canvas.width !== width || canvas.height !== height) {
@@ -56,7 +58,7 @@ export class Renderer {
       canvas.height = height;
     }
     // Never show more than the server sends, whatever the window shape.
-    const scale = Math.max(width / (VIEW.halfWidth * 2), height / (VIEW.halfHeight * 2));
+    const scale = Math.max(width / (this.view.halfWidth * 2), height / (this.view.halfHeight * 2));
 
     const playerAt = (i: number) => {
       const o = i * PLAYER_STRIDE;
@@ -116,10 +118,10 @@ export class Renderer {
     ctx.beginPath();
     const step = 4;
     const limit = (v: number) => Math.max(-MAP_HALF_SIZE, Math.min(MAP_HALF_SIZE, v));
-    const left = limit(camera.x - VIEW.halfWidth - step);
-    const right = limit(camera.x + VIEW.halfWidth + step);
-    const top = limit(camera.y - VIEW.halfHeight - step);
-    const bottom = limit(camera.y + VIEW.halfHeight + step);
+    const left = limit(camera.x - this.view.halfWidth - step);
+    const right = limit(camera.x + this.view.halfWidth + step);
+    const top = limit(camera.y - this.view.halfHeight - step);
+    const bottom = limit(camera.y + this.view.halfHeight + step);
     for (let x = Math.ceil(left / step) * step; x <= right; x += step) {
       ctx.moveTo(x, top);
       ctx.lineTo(x, bottom);

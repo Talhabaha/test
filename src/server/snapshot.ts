@@ -1,22 +1,32 @@
-import { ENEMY_KINDS, PLAYER, POWER_IDS, VIEW, WEAPONS } from '../shared/config.ts';
-import { COORD_SCALE, ENEMY_FROZEN_FLAG, ENEMY_HIT_FLAG, PLAYER_STATUS, SHOT_LOOKS, type Snapshot } from '../shared/protocol.ts';
+import { ENEMY_KINDS, ITEM_IDS, PLAYER, POWER_IDS, VIEW, viewSize, WEAPONS, type ItemId } from '../shared/config.ts';
+import { COORD_SCALE, ENEMY_FROZEN_FLAG, ENEMY_HIT_FLAG, PLAYER_STATUS, SHOT_LOOKS, type Snapshot, type TeamMessage } from '../shared/protocol.ts';
 import { statsOf } from './sim/items.ts';
 import { chestPrice } from './sim/pickups.ts';
 import { xpNeeded } from './sim/progression.ts';
+import type { Player } from './sim/types.ts';
 import { orbiters } from './sim/weapons.ts';
 import type { World } from './sim/world.ts';
 
 const q = (v: number) => Math.round(v * COORD_SCALE);
 
+/** A player's weapons and items as sent in TeamMessage. */
+export function loadout(p: Player | undefined): Pick<TeamMessage['players'][number], 'weapons' | 'items'> {
+  return {
+    weapons: p?.weapons.map((o) => [o.id, o.level]) ?? [],
+    items: ITEM_IDS.flatMap((id): [ItemId, number][] => (p?.items[id] ? [[id, p.items[id]]] : [])),
+  };
+}
+
 /** What one client is allowed to know: its surroundings, plus teammates, minibosses and the boss anywhere. */
-export function buildSnapshot(w: World, viewerId: string, tick: number): Snapshot {
+export function buildSnapshot(w: World, viewerId: string, tick: number, portrait = false): Snapshot {
+  const view = viewSize(portrait);
   const viewer = w.players.get(viewerId);
   const watched = viewer && viewer.status !== 'dead' ? viewer : (w.standing()[0] ?? viewer);
   const cx = watched?.x ?? 0;
   const cy = watched?.y ?? 0;
   const visible = (o: { x: number; y: number }, extra = 0) =>
-    Math.abs(o.x - cx) <= VIEW.halfWidth + VIEW.cullMargin + extra &&
-    Math.abs(o.y - cy) <= VIEW.halfHeight + VIEW.cullMargin + extra;
+    Math.abs(o.x - cx) <= view.halfWidth + VIEW.cullMargin + extra &&
+    Math.abs(o.y - cy) <= view.halfHeight + VIEW.cullMargin + extra;
 
   const snap: Snapshot = {
     phase: w.phase, tick, clock: Math.floor(w.clock * 10) / 10, level: w.level, xp: w.xp, xpNeeded: xpNeeded(w),

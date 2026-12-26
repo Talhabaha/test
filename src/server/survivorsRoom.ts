@@ -1,8 +1,8 @@
 import { Room, type Client } from '@colyseus/core';
-import { CHARACTER_IDS, ITEM_IDS, MAX_PLAYERS, TICK_RATE, type CharacterId } from '../shared/config.ts';
+import { CHARACTER_IDS, MAX_PLAYERS, TICK_RATE, type CharacterId } from '../shared/config.ts';
 import type { TeamMessage } from '../shared/protocol.ts';
 import { World } from './sim/world.ts';
-import { buildSnapshot } from './snapshot.ts';
+import { buildSnapshot, loadout } from './snapshot.ts';
 
 const RECONNECT_SECONDS = 30;
 
@@ -11,6 +11,7 @@ interface Member {
   name: string;
   character: CharacterId;
   connected: boolean;
+  portrait: boolean;
 }
 
 function cleanName(value: unknown): string {
@@ -47,6 +48,10 @@ export class SurvivorsRoom extends Room {
     this.onMessage('input', (client, message: unknown) => {
       if (Array.isArray(message)) this.world?.setInput(client.sessionId, Number(message[0]), Number(message[1]));
     });
+    this.onMessage('portrait', (client, message: unknown) => {
+      const member = this.members.get(client.sessionId);
+      if (member) member.portrait = message === true;
+    });
     this.onMessage('choose', (client, message: unknown) => {
       if (Number.isInteger(message)) this.world?.choose(client.sessionId, message as number);
     });
@@ -64,6 +69,7 @@ export class SurvivorsRoom extends Room {
       name: cleanName(options?.name),
       character: CHARACTER_IDS.find((id) => !taken.has(id)) ?? CHARACTER_IDS[0],
       connected: true,
+      portrait: false,
     });
     this.sendTeam();
   }
@@ -123,21 +129,16 @@ export class SurvivorsRoom extends Room {
     world.step();
     this.tick++;
     this.sendTeam();
-    for (const client of this.clients) client.send('snap', buildSnapshot(world, client.sessionId, this.tick));
+    for (const client of this.clients) client.send('snap', buildSnapshot(world, client.sessionId, this.tick, this.members.get(client.sessionId)?.portrait));
   }
 
   private team(): TeamMessage {
     return {
       hostId: this.hostId(),
       inGame: this.world !== null,
-      players: [...this.members.values()].map((m) => {
-        const player = this.world?.players.get(m.id);
-        return {
-          ...m,
-          weapons: player?.weapons.map((o) => [o.id, o.level]) ?? [],
-          items: ITEM_IDS.flatMap((id) => (player?.items[id] ? [[id, player.items[id]]] : [])),
-        };
-      }),
+      players: [...this.members.values()].map(({ id, name, character, connected }) => ({
+        id, name, character, connected, ...loadout(this.world?.players.get(id)),
+      })),
     };
   }
 

@@ -17,6 +17,7 @@ Sonra tarayıcıda `http://localhost:2567` adresini aç. Aynı ağdaki arkadaşl
 | --- | --- |
 | `npm start` | İstemciyi derler, oyunu başlatır |
 | `npm run start:boss` | Turu 9:45'ten, evrimleşmiş silahlarla başlatır |
+| `npm run build:solo` | Tek kişilik, sunucusuz sürümü tek dosyaya derler: `dist-solo/index.html` |
 | `npm test` | Kural ve oda testleri |
 | `npm run typecheck` | Tip kontrolü |
 | `npm run simulate -- --players=4 --runs=5` | Bot'larla tur oynatır, denge ve sunucu yükünü yazar |
@@ -28,4 +29,4 @@ Sonra tarayıcıda `http://localhost:2567` adresini aç. Aynı ağdaki arkadaşl
 - `src/shared/protocol.ts`: istemci ve sunucu mesajları
 - `src/server/sim/`: oyun kuralları (ağdan bağımsız)
 - `src/server/survivorsRoom.ts`, `snapshot.ts`: Colyseus odası, oyuncu başına görüş alanıyla sınırlı veri
-- `src/client/`: girdi, Canvas çizimi, arayüz
+- `src/client/`: girdi (klavye, dokunmatik joystick), Canvas çizimi, arayüz. `online.ts` sunucuya bağlanır, `solo.ts` aynı kuralları tarayıcıda çalıştırır.

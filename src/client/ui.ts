@@ -105,6 +105,8 @@ export function announceGains(snap: Snapshot): void {
 }
 
 let shownCards = '';
+let shownAt = 0;
+const TAP_GUARD_MS = 350; // a thumb landing to steer must not pick the card that just appeared there
 
 export function renderCards(snap: Snapshot, onPick: (index: number) => void): void {
   const { choice } = snap;
@@ -117,6 +119,7 @@ export function renderCards(snap: Snapshot, onPick: (index: number) => void): vo
   $('cards-left').textContent = choice.picked === null ? `${(snap.choiceLeft ?? 0).toFixed(1)} s` : 'seçildi, takım bekleniyor';
   const key = JSON.stringify([snap.level, choice]);
   if (key === shownCards) return; // rebuilding every tick would swallow clicks
+  if (!shownCards) shownAt = performance.now();
   shownCards = key;
   $('card-list').replaceChildren(
     ...choice.cards.map(([id, level], i) => {
@@ -131,7 +134,9 @@ export function renderCards(snap: Snapshot, onPick: (index: number) => void): vo
         element('span', WEAPONS[id].text),
         element('span', `Eşi: ${WEAPONS[partner].label}`),
       );
-      button.onclick = () => onPick(i);
+      button.onclick = () => {
+        if (performance.now() - shownAt > TAP_GUARD_MS) onPick(i);
+      };
       return button;
     }),
   );

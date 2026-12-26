@@ -9,6 +9,7 @@
   </head>
   <body>
     <canvas id="game"></canvas>
+    <div id="stick" hidden><div></div></div>
 
     <div id="hud" hidden>
       <div id="xp"><div id="xp-fill"></div><span id="xp-text"></span></div>
@@ -31,10 +32,10 @@
 
     <section id="menu" class="overlay">
       <h1>Co-op Survivors <small>test sürümü</small></h1>
-      <form id="join">
+      <div id="join">
         <label>Adın <input id="name" maxlength="16" autocomplete="off" /></label>
-        <button type="submit">Katıl</button>
-      </form>
+        <button type="button">Katıl</button>
+      </div>
       <p id="error" role="alert"></p>
     </section>
 
@@ -43,7 +44,7 @@
       <div id="characters"></div>
       <ul id="lobby-team"></ul>
       <button id="start" type="button">Başlat</button>
-      <p class="help">Hareket: WASD veya ok tuşları. Silahlar kendiliğinden ateş eder. Kart seçimi: 1, 2, 3 veya tıklama. Yerdeki arkadaşının yanında 3 saniye durursan kalkar. Yerdeki altını topla, sandığın üstüne gidince paran yetiyorsa açılır ve rastgele bir item verir. Düşmanlardan bazen güç düşer, üstüne gidince çalışır.</p>
+      <p class="help">Hareket: WASD veya ok tuşları; telefonda ekrana basılı tutup sürükle. Silahlar kendiliğinden ateş eder. Kart seçimi: 1, 2, 3 veya tıklama. Yerdeki arkadaşının yanında 3 saniye durursan kalkar. Yerdeki altını topla, sandığın üstüne gidince paran yetiyorsa açılır ve rastgele bir item verir. Düşmanlardan bazen güç düşer, üstüne gidince çalışır.</p>
     </section>
 
     <section id="end" class="overlay" hidden>

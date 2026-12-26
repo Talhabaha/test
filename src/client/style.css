@@ -9,8 +9,9 @@
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-body { margin: 0; overflow: hidden; background: #10151b; color: var(--text); }
-canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+html { overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
+body { margin: 0; overflow: hidden; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; background: #10151b; color: var(--text); }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 ul { list-style: none; margin: 0; padding: 0; }
 h1, h2, p { margin: 0; }
 small { color: var(--muted); font-size: 0.5em; font-weight: 400; }
@@ -54,3 +55,27 @@ button[aria-pressed='true'] { border-color: var(--accent); background: #3a3120; 
 #gains { position: absolute; left: 50%; top: 18%; translate: -50% 0; display: grid; gap: 4px; justify-items: center; font-weight: 600; }
 #gains li { padding: 4px 12px; background: var(--panel); border: 1px solid #ffd23f; border-radius: 6px; }
 #notice { position: absolute; left: 50%; top: 30%; translate: -50% 0; font-size: 20px; font-weight: 600; text-align: center; }
+
+#stick { position: fixed; width: 112px; height: 112px; margin: -56px 0 0 -56px; border: 2px solid #ffffff55; border-radius: 50%; background: #0004; pointer-events: none; }
+#stick div { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px; border-radius: 50%; background: #ffffff88; }
+
+/* Phones, upright and on their side */
+@media (max-width: 640px), (max-height: 480px) {
+  .overlay { padding: 14px; gap: 10px; }
+  h1 { font-size: 22px; }
+  #team { width: 118px; font-size: 12px; gap: 3px; }
+  #team .bar { height: 5px; }
+  #loadout, #gains { font-size: 12px; gap: 4px; }
+  #clock { font-size: 20px; }
+  #boss { top: 54px; }
+  #notice { font-size: 16px; width: 80vw; }
+  .help { font-size: 13px; }
+  #cards { bottom: 10px; }
+  #cards h2 { font-size: 15px; }
+  #card-list, #characters { gap: 8px; }
+  #card-list button, #characters button { min-height: 64px; padding: 8px 10px; }
+  #card-list span, #characters span { font-size: 13px; }
+}
+@media (max-width: 640px) {
+  #card-list, #characters { grid-template-columns: 1fr; }
+}

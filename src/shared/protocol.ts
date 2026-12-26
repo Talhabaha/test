@@ -10,6 +10,8 @@ export interface ClientMessages {
   start: null;
   /** Movement direction [x, y], sent only when it changes. */
   input: [number, number];
+  /** Whether this client's screen is taller than wide, which turns the area it is sent. */
+  portrait: boolean;
   /** Index of the chosen level-up card. */
   choose: number;
   /** Back to the lobby after a finished run. */

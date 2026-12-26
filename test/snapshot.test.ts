@@ -82,3 +82,11 @@ test('frozen enemies, powers, coins and fire breath are visible', () => {
   expect(snap.powers).toEqual([9 * COORD_SCALE, 0, POWER_IDS.indexOf('magnet')]);
   expect(snap.flames).toEqual([0, Math.round(player(w, 0).facing * 100)]);
 });
+
+test('an upright screen is sent a tall area instead of a wide one', () => {
+  const w = makeWorld(1);
+  const above = addEnemy(w, 'walker', 0, 18);
+  const beside = addEnemy(w, 'walker', 18, 0);
+  expect(buildSnapshot(w, 'p0', 0).enemies[0]).toBe(beside.id);
+  expect(buildSnapshot(w, 'p0', 0, true).enemies[0]).toBe(above.id);
+});

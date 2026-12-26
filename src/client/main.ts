@@ -1,28 +1,44 @@
-import { Client, type Room } from '@colyseus/sdk';
-import { ROOM_NAME, type ClientMessages, type Snapshot, type TeamMessage } from '../shared/protocol.ts';
+import type { ClientMessages, Snapshot, TeamMessage } from '../shared/protocol.ts';
 import { listenInput } from './input.ts';
 import { SnapshotBuffer } from './interpolation.ts';
+import { join, rejoin, type GameRoom } from './online.ts'; // the solo build swaps this for solo.ts
 import { Renderer } from './render.ts';
 import { $, announceGains, buildCharacterButtons, renderCards, renderEnd, renderHud, renderLobby, show } from './ui.ts';
 
 const TOKEN_KEY = 'reconnectionToken';
 const NAME_KEY = 'playerName';
 
-const endpoint = import.meta.env.DEV ? `http://${location.hostname}:2567` : location.origin;
-const client = new Client(endpoint);
+// Browsers may refuse storage, for example inside a sandboxed frame. The game works without it.
+function store(area: 'localStorage' | 'sessionStorage', key: string, value: string | null): void {
+  try {
+    if (value === null) window[area].removeItem(key);
+    else window[area].setItem(key, value);
+  } catch {
+    // Nothing is remembered then.
+  }
+}
+
+function stored(area: 'localStorage' | 'sessionStorage', key: string): string | null {
+  try {
+    return window[area].getItem(key);
+  } catch {
+    return null;
+  }
+}
+
 const renderer = new Renderer($<HTMLCanvasElement>('game'));
 const buffer = new SnapshotBuffer();
 
-let room: Room | null = null;
+let room: GameRoom | null = null;
 let team: TeamMessage | null = null;
 
 function send<K extends keyof ClientMessages>(type: K, payload: ClientMessages[K]): void {
   room?.send(type, payload);
 }
 
-function enter(joined: Room): void {
+function enter(joined: GameRoom): void {
   room = joined;
-  sessionStorage.setItem(TOKEN_KEY, joined.reconnectionToken);
+  store('sessionStorage', TOKEN_KEY, joined.reconnectionToken);
 
   joined.onMessage('team', (message: TeamMessage) => {
     team = message;
@@ -45,40 +61,49 @@ function enter(joined: Room): void {
   joined.onDrop(() => {
     $('notice').textContent = 'Bağlantı koptu, yeniden bağlanılıyor...';
   });
-  joined.onReconnect(() => sessionStorage.setItem(TOKEN_KEY, joined.reconnectionToken));
+  joined.onReconnect(() => store('sessionStorage', TOKEN_KEY, joined.reconnectionToken));
   joined.onLeave(() => {
     room = team = null;
     buffer.clear();
-    sessionStorage.removeItem(TOKEN_KEY);
+    store('sessionStorage', TOKEN_KEY, null);
     show('menu');
     $('error').textContent = 'Sunucuyla bağlantı kesildi.';
   });
   send('hello', null);
+  sendOrientation();
 }
 
-$<HTMLInputElement>('name').value = localStorage.getItem(NAME_KEY) ?? '';
-$('join').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const button = $('join').querySelector('button')!;
+function sendOrientation(): void {
+  send('portrait', innerHeight > innerWidth);
+}
+addEventListener('resize', sendOrientation);
+
+$<HTMLInputElement>('name').value = stored('localStorage', NAME_KEY) ?? '';
+const joinButton = $('join').querySelector('button')!;
+// Not a form: sandboxed frames may block submitting one.
+$('name').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') joinButton.click();
+});
+joinButton.onclick = async () => {
   const name = $<HTMLInputElement>('name').value;
-  localStorage.setItem(NAME_KEY, name);
+  store('localStorage', NAME_KEY, name);
   $('error').textContent = '';
-  button.disabled = true;
+  joinButton.disabled = true;
   try {
-    enter(await client.joinOrCreate(ROOM_NAME, { name }));
-    button.blur();
+    enter(await join(name));
+    joinButton.blur();
   } catch (error) {
     console.error(error);
     $('error').textContent = 'Sunucuya bağlanılamadı. Sunucunun çalıştığını kontrol et.';
   } finally {
-    button.disabled = false;
+    joinButton.disabled = false;
   }
-});
+};
 
 buildCharacterButtons((character) => send('profile', { character }));
 $('start').onclick = () => send('start', null);
 $('again').onclick = () => send('lobby', null);
-listenInput((x, y) => send('input', [x, y]), (index) => send('choose', index));
+listenInput($('game'), $('stick'), (x, y) => send('input', [x, y]), (index) => send('choose', index));
 
 let last = performance.now();
 function frame(now: number): void {
@@ -91,8 +116,8 @@ function frame(now: number): void {
 requestAnimationFrame(frame);
 
 // After a page refresh, take the old seat back if it is still held.
-const token = sessionStorage.getItem(TOKEN_KEY);
+const token = stored('sessionStorage', TOKEN_KEY);
 if (token) {
-  sessionStorage.removeItem(TOKEN_KEY);
-  client.reconnect(token).then(enter, () => {});
+  store('sessionStorage', TOKEN_KEY, null);
+  rejoin(token).then(enter, () => {});
 }

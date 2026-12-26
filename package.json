@@ -8,6 +8,7 @@
   },
   "scripts": {
     "start": "vite build && tsx src/server/index.ts",
+    "build:solo": "vite build --config vite.solo.config.ts",
     "start:boss": "vite build && tsx src/server/index.ts --start-at=585",
     "dev:server": "tsx watch src/server/index.ts",
     "dev:client": "vite",
