@@ -61,3 +61,12 @@ test.each([[60, 60], [90, 90], [120, 60]])('on a %i Hz screen it draws %i pictur
   for (let i = 0; i < hz * 2; i++) if (pacer.due(1000 + (i * 1000) / hz + (i % 2) * 0.3)) drawn++;
   expect(Math.abs(drawn / 2 - expected)).toBeLessThan(2);
 });
+
+test('goes below the chosen detail only when that is allowed', () => {
+  for (const [lower, detail] of [[false, 2], [true, 1]] as const) {
+    const pacer = new FramePacer(2);
+    pacer.choose(2, lower);
+    for (let now = 0; now < 4000; now += 33) pacer.due(now);
+    expect(pacer.detail).toBe(detail);
+  }
+});

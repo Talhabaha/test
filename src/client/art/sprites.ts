@@ -19,7 +19,8 @@ export interface Frame {
 }
 
 export const FACINGS = 8;
-const TINTS = { hit: ['#fffaf0', 0.85], frozen: ['#7fdcff', 0.55] } as const;
+/** Color laid over a figure; its last two digits say how strongly. */
+const TINTS = { hit: '#fffaf0d9', frozen: '#7fdcff8c' } as const;
 
 const frames = new Map<string, Frame>();
 for (const atlas of ['actors', 'town'] as const) {
@@ -64,33 +65,35 @@ function load(url: string): Promise<HTMLImageElement> {
   return image.decode().then(() => image);
 }
 
-function tinted(image: HTMLImageElement, [color, alpha]: readonly [string, number]): HTMLCanvasElement {
+function tinted(image: HTMLImageElement, color: string): HTMLCanvasElement {
   const copy = document.createElement('canvas');
   copy.width = image.width;
   copy.height = image.height;
   const ctx = copy.getContext('2d')!;
   ctx.drawImage(image, 0, 0);
   ctx.globalCompositeOperation = 'source-atop';
-  ctx.globalAlpha = alpha;
   ctx.fillStyle = color;
   ctx.fillRect(0, 0, copy.width, copy.height);
   return copy;
 }
 
 export class Sprites {
-  private constructor(
-    readonly ground: HTMLImageElement,
-    private readonly town: HTMLImageElement,
-    private readonly actors: Record<Variant, CanvasImageSource>,
-  ) {}
+  readonly tints = TINTS;
+  private readonly made = new Map<Variant, HTMLCanvasElement>();
+
+  private constructor(readonly ground: HTMLImageElement, readonly town: HTMLImageElement, readonly actors: HTMLImageElement) {}
 
   static async load(): Promise<Sprites> {
     const [actors, town, ground] = await Promise.all([load(actorsUrl), load(townUrl), load(groundUrl)]);
-    return new Sprites(ground, town, { normal: actors, hit: tinted(actors, TINTS.hit), frozen: tinted(actors, TINTS.frozen) });
+    return new Sprites(ground, town, actors);
   }
 
-  /** Draws with the ground point at x, y, in picture pixels. */
-  draw(ctx: CanvasRenderingContext2D, f: Frame, x: number, y: number, variant: Variant = 'normal'): void {
-    ctx.drawImage(f.atlas === 'town' ? this.town : this.actors[variant], f.x, f.y, f.w, f.h, x - f.ax, y - f.ay, f.w, f.h);
+  /** The atlas to copy a frame from, for painters that cannot tint. */
+  source(f: Frame, variant: Variant): CanvasImageSource {
+    if (f.atlas === 'town') return this.town;
+    if (variant === 'normal') return this.actors;
+    let copy = this.made.get(variant);
+    if (!copy) this.made.set(variant, (copy = tinted(this.actors, TINTS[variant])));
+    return copy;
   }
 }

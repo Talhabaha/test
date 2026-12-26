@@ -7,6 +7,7 @@ import { OwnMovement } from './ownMovement.ts';
 import { join, rejoin, type GameRoom } from './online.ts'; // the solo build swaps this for solo.ts
 import { FramePacer } from './pacer.ts';
 import { MAX_ZOOM, Renderer } from './render.ts';
+import { measure, report } from './timing.ts';
 import {
   $, announceGains, buildCharacterButtons, buildGraphicsButtons, GRAPHICS, renderGraphics, type Graphics,
   renderCards, renderEnd, renderHud, renderLobby, setText, show,
@@ -41,8 +42,9 @@ let ownIndex = -1;
 let ownSpeed: number = PLAYER.speed;
 const GRAPHICS_KEY = 'graphics';
 /** Canvas pixels per picture pixel. Only how sharp the picture is: everyone plays the same game. */
-const ZOOM_OF: Record<Graphics, number> = { low: 1, medium: 2, high: MAX_ZOOM };
-// Low looks nearly the same enlarged on a phone, for a ninth of the pixels to paint.
+const ZOOM_OF: Record<Graphics, number> = renderer.accelerated
+  ? { low: 2, medium: 3, high: MAX_ZOOM } // at 1 the world visibly moves in jumps of one coarse pixel
+  : { low: 1, medium: 2, high: MAX_ZOOM };
 let graphics: Graphics = matchMedia('(pointer: coarse)').matches ? 'low' : 'high';
 const pacer = new FramePacer(ZOOM_OF[graphics]);
 
@@ -71,10 +73,13 @@ function enter(joined: GameRoom): void {
     buffer.push(snap);
     followServer(snap, team, joined.sessionId);
     renderer.addEffects(snap.effects);
-    renderHud(snap, team, joined.sessionId);
-    announceGains(snap);
-    renderCards(snap, (index) => send('choose', index));
-    renderEnd(snap, team);
+    const shown = team;
+    measure('hud', () => {
+      renderHud(snap, shown, joined.sessionId);
+      announceGains(snap);
+      renderCards(snap, (index) => send('choose', index));
+      renderEnd(snap, shown);
+    });
   });
   joined.onDrop(() => {
     setText('notice', 'Bağlantı koptu, yeniden bağlanılıyor...');
@@ -134,7 +139,7 @@ joinButton.onclick = async () => {
 
 function chooseGraphics(choice: Graphics): void {
   graphics = choice;
-  pacer.choose(ZOOM_OF[choice]);
+  pacer.choose(ZOOM_OF[choice], choice === 'low');
   store('localStorage', GRAPHICS_KEY, choice);
   renderGraphics(choice);
 }
@@ -161,7 +166,8 @@ function frame(now: number): void {
     graphics = GRAPHICS.find((g) => ZOOM_OF[g] >= pacer.detail) ?? 'high';
     renderGraphics(graphics);
   }
-  setText('fps', pacer.fps ? `${Math.round(pacer.fps)} fps` : '');
+  const line = report(now);
+  if (line) setText('fps', line);
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   const view = buffer.sample(dt);
@@ -170,7 +176,8 @@ function frame(now: number): void {
   const walking = phase === 'run' || phase === 'boss';
   if (walking) own.step(dt, ownSpeed, boss !== undefined);
   const self = ownIndex < 0 ? null : { index: ownIndex, x: own.x, y: own.y, angle: walking ? own.angle : null };
-  renderer.draw(view.from, view.to, view.t, team, dt, self);
+  const players = team;
+  measure('draw', () => renderer.draw(view.from, view.to, view.t, players, dt, self));
 }
 requestAnimationFrame(frame);
 

@@ -3,6 +3,7 @@ import { buildSnapshot, loadout } from '../server/snapshot.ts';
 import { CHARACTER_IDS, DT, type CharacterId } from '../shared/config.ts';
 import type { ClientMessages, TeamMessage } from '../shared/protocol.ts';
 import type { GameRoom } from './online.ts';
+import { measure } from './timing.ts';
 
 const ID = 'solo';
 
@@ -71,10 +72,10 @@ class SoloRoom implements GameRoom {
   private step(): void {
     const { world } = this;
     if (!world || world.phase === 'won' || world.phase === 'lost') return;
-    world.step();
+    measure('rules', () => world.step());
     this.tick++;
     this.sendTeam();
-    this.emit('snap', buildSnapshot(world, ID, this.tick, this.portrait));
+    this.emit('snap', measure('rules', () => buildSnapshot(world, ID, this.tick, this.portrait)));
   }
 
   private sendTeam(): void {

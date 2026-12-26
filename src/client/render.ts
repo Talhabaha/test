@@ -6,17 +6,19 @@ import {
   MINIBOSS_STRIDE, PACK_STRIDE, PLAYER_STRIDE, POWER_STRIDE, SHOT_LOOKS, SHOT_STRIDE, ZONE_STRIDE, type Snapshot, type TeamMessage,
 } from '../shared/protocol.ts';
 import { townHash } from '../shared/town.ts';
+import { GlPainter } from './art/glPainter.ts';
+import { CanvasPainter, INK, type Corners, type Painter, type Shape } from './art/painter.ts';
 import { buildScenery, drawGround, type Rect, type Standing } from './art/scenery.ts';
 import * as shapes from './art/shapes.ts';
 import { facingOf, frame, PPU, Sprites, turnOf, turns, walking, type Frame, type Variant } from './art/sprites.ts';
 
 export const PLAYER_COLORS = ['#4aa8ff', '#ffb02e', '#5fd38a', '#e57be8', '#ff7a5c', '#c9d14a'];
 const POWER_COLORS: Record<PowerId, string> = { freeze: '#7fdcff', magnet: '#ff6b8b', clear: '#fff3b0', flame: '#ff8a3a' };
-const INK = '#262036';
 const EFFECT_SECONDS = 0.22;
 const BURST_SECONDS = 0.5;
 /** Canvas pixels per picture pixel. The browser enlarges the canvas to the screen, so less is only a little coarser. */
 export const MAX_ZOOM = 4;
+const PLAYER_KEYS = -1000; // players' headings go down from here, away from the enemies' ids
 const STEPS = [0, 1, 2, 1]; // walking pictures: left foot, standing, right foot, standing
 const STEP_MS = 120;
 const TURNS = 16; // directions a slash is drawn in
@@ -59,23 +61,31 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const blend = (a: number | undefined, b: number, t: number) =>
   a === undefined || Math.abs(b - a) > 3 * COORD_SCALE ? b / COORD_SCALE : lerp(a, b, t) / COORD_SCALE;
 
+const indexes = new WeakMap<number[], Map<number, number>>();
+/** Where each id stands in a list. Kept, because several pictures are drawn from the same two snapshots. */
 function indexById(list: number[], stride: number): Map<number, number> {
-  const map = new Map<number, number>();
-  for (let i = 0; i < list.length; i += stride) map.set(list[i]!, i);
+  let map = indexes.get(list);
+  if (!map) {
+    map = new Map();
+    for (let i = 0; i < list.length; i += stride) map.set(list[i]!, i);
+    indexes.set(list, map);
+  }
   return map;
 }
 
 /** Draws the world as pixel art: the pictures come from art/, one world unit is PPU picture pixels. */
 export class Renderer {
-  private readonly ctx: CanvasRenderingContext2D;
   private readonly canvas: HTMLCanvasElement;
-  private sprites: Sprites | null = null;
-  private pattern: CanvasPattern | null = null;
+  /** Whether the graphics chip draws. Then sharpness costs phones little. */
+  readonly accelerated: boolean;
+  /** Missing until the pictures are loaded. */
+  private painter!: Painter;
+  private ready = false;
   private readonly scenery: Standing[] = buildScenery();
   private readonly fades = new Map<Standing, number>();
   private effects: LiveEffect[] = [];
-  private headings = new Map<string, Heading>();
-  private seen = new Map<string, Heading>();
+  private headings = new Map<number, Heading>();
+  private seen = new Map<number, Heading>();
   private figures: Figure[] = [];
   /** Whoever the camera follows; must stay visible in a crowd. */
   private watched: Figure | null = null;
@@ -93,14 +103,23 @@ export class Renderer {
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
-    this.ctx = canvas.getContext('2d', { alpha: false })!;
+    const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
+    this.accelerated = gl !== null;
+    const make = (sprites: Sprites) => {
+      this.painter = gl ? new GlPainter(gl, sprites) : new CanvasPainter(canvas.getContext('2d', { alpha: false })!, sprites);
+      this.ready = true;
+    };
     Sprites.load().then(
       (sprites) => {
-        this.sprites = sprites;
-        this.pattern = this.ctx.createPattern(sprites.ground, 'repeat');
+        make(sprites);
+        // Phones take the graphics memory away from pages in the background.
+        canvas.addEventListener('webglcontextlost', (e) => {
+          e.preventDefault();
+          this.ready = false;
+        });
+        canvas.addEventListener('webglcontextrestored', () => make(sprites));
       },
-      (error: unknown) => console.error('Pictures could not be loaded', error),
-    );
+    ).catch((error: unknown) => console.error('The game cannot be drawn', error));
   }
 
   addEffects(effects: Snapshot['effects']): void {
@@ -108,9 +127,9 @@ export class Renderer {
   }
 
   draw(from: Snapshot, to: Snapshot, t: number, team: TeamMessage, dt: number, self: Self | null = null): void {
-    const { ctx, canvas } = this;
+    const { canvas, painter } = this;
     this.view = viewSize(innerHeight > innerWidth);
-    const dpr = Math.min(2, devicePixelRatio || 1); // sharper than that only costs phones frame rate
+    const dpr = Math.min(this.accelerated ? 3 : 2, devicePixelRatio || 1);
     // Never show more than the server sends, whatever the window shape.
     const unit = Math.max(innerWidth / (this.view.halfWidth * 2), innerHeight / (this.view.halfHeight * 2));
     // Whole zoom steps keep every picture pixel the same size; the browser then fits the canvas to the window.
@@ -124,7 +143,7 @@ export class Renderer {
       // Enlarged pixels stay crisp; a canvas close to the screen's own size is fitted smoothly.
       canvas.style.imageRendering = width < innerWidth * (devicePixelRatio || 1) * 0.75 ? 'pixelated' : 'auto';
     }
-    if (!this.sprites || !this.pattern) return;
+    if (!this.ready) return;
     this.now = performance.now();
     this.dt = dt;
 
@@ -143,10 +162,8 @@ export class Renderer {
     const top = Math.round(camera.y * scale - height / 2) / zoom;
     this.see = { left, top, right: left + width / zoom, bottom: top + height / zoom };
 
-    ctx.setTransform(zoom, 0, 0, zoom, -left * zoom, -top * zoom);
-    ctx.imageSmoothingEnabled = false;
-    ctx.globalAlpha = 1;
-    drawGround(ctx, this.pattern, this.see, to.boss !== undefined, this.now);
+    painter.begin(zoom, left, top);
+    drawGround(painter, this.see, to.boss !== undefined, this.now);
 
     this.figures = [];
     this.watched = null;
@@ -163,11 +180,12 @@ export class Renderer {
     this.drawShots(from, to, t);
     this.drawEffects(dt);
     this.drawLabels(from, to, t, team, playerAt);
+    this.drawArrows(to, camera, width / innerWidth / zoom, playerAt);
+    painter.end();
+    const old = this.headings;
     this.headings = this.seen;
-    this.seen = new Map();
-
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    this.drawArrows(to, camera, scale, width, height, width / innerWidth, playerAt);
+    this.seen = old;
+    old.clear();
   }
 
   /** World units to picture pixels, on the grid of device pixels. */
@@ -179,29 +197,25 @@ export class Renderer {
     this.figures.push({ frame: f, x: this.px(x), y: this.px(y), line, variant, alpha });
   }
 
-  private put(picture: HTMLCanvasElement, x: number, y: number): void {
-    shapes.place(this.ctx, picture, this.px(x), this.px(y));
+  private put(picture: Shape, x: number, y: number): void {
+    this.painter.picture(picture, this.px(x), this.px(y));
   }
 
   private drawFigures(): void {
-    const { ctx, see } = this;
+    const { painter, see } = this;
     this.figures.sort((a, b) => a.line - b.line);
     for (const f of this.figures) {
       const left = f.x - f.frame.ax;
       const top = f.y - f.frame.ay;
       if (left > see.right || top > see.bottom || left + f.frame.w < see.left || top + f.frame.h < see.top) continue;
-      ctx.globalAlpha = f.alpha;
-      this.sprites!.draw(ctx, f.frame, f.x, f.y, f.variant);
+      painter.sprite(f.frame, f.x, f.y, f.variant, f.alpha);
     }
-    if (this.watched) {
-      ctx.globalAlpha = 0.45; // changes nothing where the figure is uncovered
-      this.sprites!.draw(ctx, this.watched.frame, this.watched.x, this.watched.y);
-    }
-    ctx.globalAlpha = 1;
+    // Changes nothing where the figure is uncovered.
+    if (this.watched) painter.sprite(this.watched.frame, this.watched.x, this.watched.y, 'normal', 0.45);
   }
 
   /** Which way something looks, from where it has been going lately. */
-  private heading(key: string, dx: number, dy: number): Heading {
+  private heading(key: number, dx: number, dy: number): Heading {
     const h = this.headings.get(key) ?? { vx: 0, vy: 0, facing: 0 };
     const keep = Math.exp(-this.dt * 9);
     h.vx = h.vx * keep + dx * (1 - keep);
@@ -332,7 +346,7 @@ export class Renderer {
       const x = blend(from.enemies[o + 2], to.enemies[i + 2]!, o < 0 ? 1 : t);
       const y = blend(from.enemies[o + 3], to.enemies[i + 3]!, o < 0 ? 1 : t);
       const frozen = (flags & ENEMY_FROZEN_FLAG) !== 0;
-      const { facing } = o < 0 ? this.heading(`e${id}`, 0, 0) : this.heading(`e${id}`, to.enemies[i + 2]! - from.enemies[o + 2]!, to.enemies[i + 3]! - from.enemies[o + 3]!);
+      const { facing } = o < 0 ? this.heading(id, 0, 0) : this.heading(id, to.enemies[i + 2]! - from.enemies[o + 2]!, to.enemies[i + 3]! - from.enemies[o + 3]!);
       const radius = ENEMIES[kind].radius;
       this.put(shapes.shadow(radius * PPU * 1.15), x, y);
       let look = facing;
@@ -349,18 +363,15 @@ export class Renderer {
 
   /** Marks on the ground which half of the shield carrier blocks hits. */
   private drawShieldSide(x: number, y: number, r: number, angle: number): void {
-    const { ctx } = this;
     for (const [color, size] of [[INK, 4], ['#fffaf0', 2]] as const) {
-      ctx.fillStyle = color;
       for (let k = -12; k <= 12; k++) {
         const a = angle + (k / 12) * (Math.PI / 2);
-        ctx.fillRect(Math.round(this.px(x) + Math.cos(a) * r * PPU - size / 2), Math.round(this.px(y) + Math.sin(a) * r * PPU - size / 2), size, size);
+        this.painter.rect(Math.round(this.px(x) + Math.cos(a) * r * PPU - size / 2), Math.round(this.px(y) + Math.sin(a) * r * PPU - size / 2), size, size, color);
       }
     }
   }
 
   private addBoss(from: Snapshot, to: Snapshot, t: number): void {
-    const { ctx } = this;
     const b = to.boss!;
     const x = blend(from.boss?.x, b.x, t);
     const y = blend(from.boss?.y, b.y, t);
@@ -368,15 +379,13 @@ export class Renderer {
     if (b.state === 'windup') {
       const length = BOSS.charge.speed * BOSS.charge.duration * PPU;
       const half = ENEMIES.boss.radius * PPU;
-      ctx.save();
-      ctx.translate(this.px(x), this.px(y));
-      ctx.rotate(angle);
-      ctx.fillStyle = '#e2574c88';
-      ctx.fillRect(0, -half, length + half, half * 2);
-      ctx.strokeStyle = '#fffaf0';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(0, -half, length + half, half * 2);
-      ctx.restore();
+      const [cx, cy, cos, sin] = [this.px(x), this.px(y), Math.cos(angle), Math.sin(angle)];
+      const strip = (x1: number, y1: number, x2: number, y2: number, color: string) =>
+        this.painter.quad([[x1, y1], [x2, y1], [x2, y2], [x1, y2]].flatMap(([u = 0, v = 0]) => [cx + u * cos - v * sin, cy + u * sin + v * cos]) as unknown as Corners, color);
+      const end = length + half;
+      strip(0, -half, end, half, '#e2574c88');
+      for (const v of [-half, half]) strip(-1, v - 1, end + 1, v + 1, '#fffaf0');
+      for (const u of [0, end]) strip(u - 1, -half + 1, u + 1, half - 1, '#fffaf0');
     }
     this.put(shapes.shadow(ENEMIES.boss.radius * PPU * 1.3), x, y);
     const pace = b.state === 'charge' ? 70 : 220;
@@ -389,13 +398,13 @@ export class Renderer {
     const o = i * PLAYER_STRIDE;
     const status = to.players[o + 4]!;
     const color = i % PLAYER_COLORS.length;
-    const last = this.headings.get(`at${i}`) ?? { vx: at.x, vy: at.y, facing: 0 };
+    const last = this.headings.get(PLAYER_KEYS - i * 2) ?? { vx: at.x, vy: at.y, facing: 0 };
     const own = this.self?.index === i ? this.self : null;
     const moved = own ? own.angle !== null : Math.hypot(at.x - last.vx, at.y - last.vy) / Math.max(0.001, this.dt) > 0.5;
-    const heading = this.heading(`p${i}`, (at.x - last.vx) * 200, (at.y - last.vy) * 200);
+    const heading = this.heading(PLAYER_KEYS - i * 2 - 1, (at.x - last.vx) * 200, (at.y - last.vy) * 200);
     if (own && own.angle !== null) heading.facing = facingOf(own.angle); // turns with the input, not after it
     const { facing } = heading;
-    this.seen.set(`at${i}`, { vx: at.x, vy: at.y, facing: 0 });
+    this.seen.set(PLAYER_KEYS - i * 2, { vx: at.x, vy: at.y, facing: 0 });
     this.put(shapes.shadow(9), at.x, at.y + 0.2);
     if (status === 0) {
       this.put(shapes.footRing(14, PLAYER_COLORS[color]!), at.x, at.y + 0.2);
@@ -405,7 +414,6 @@ export class Renderer {
   }
 
   private drawShots(from: Snapshot, to: Snapshot, t: number): void {
-    const { ctx } = this;
     const before = indexById(from.shots, SHOT_STRIDE);
     for (let i = 0; i < to.shots.length; i += SHOT_STRIDE) {
       const o = before.get(to.shots[i]!) ?? -1;
@@ -424,13 +432,12 @@ export class Renderer {
         if (look === 'knife' && o >= 0) angle = Math.atan2(to.shots[i + 3]! - from.shots[o + 3]!, to.shots[i + 2]! - from.shots[o + 2]!);
         const list = turns(look);
         const picture = list[turnOf(angle, list.length)]!;
-        this.sprites!.draw(ctx, picture, this.px(x), this.px(y));
+        this.painter.sprite(picture, this.px(x), this.px(y));
       }
     }
   }
 
   private drawEffects(dt: number): void {
-    const { ctx } = this;
     const secondsOf = (e: LiveEffect) => (e.effect[0] === 'burst' ? BURST_SECONDS : EFFECT_SECONDS);
     this.effects = this.effects.filter((e) => (e.age += dt) < secondsOf(e));
     for (const live of this.effects) {
@@ -445,17 +452,13 @@ export class Renderer {
         const swing = angle - half + progress * 2 * half;
         this.drawChain(x, y, swing, b * 0.72);
       } else if (kind === 'burst') {
-        ctx.beginPath();
-        ctx.arc(this.px(x), this.px(y), a * PPU * progress, 0, Math.PI * 2);
         for (const [color, width] of [[INK, 14], [POWER_COLORS[POWER_IDS[raw[3]!]!], 10], ['#fffaf0', 4]] as const) {
-          ctx.strokeStyle = color;
-          ctx.lineWidth = width;
-          ctx.stroke();
+          this.painter.ring(this.px(x), this.px(y), a * PPU * progress, width, color);
         }
       } else {
         const [x1, y1, x2, y2] = kind === 'jump' ? [x, y, a, b] : [x + 1, y - 9, x, y];
         const seed = Math.floor(x * 7 + y * 13) + Math.floor(progress * 3);
-        shapes.zigzag(ctx, x1 * PPU, y1 * PPU, x2 * PPU, y2 * PPU, seed, kind === 'jump' ? 1 : progress < 0.6 ? 3 : 1);
+        shapes.zigzag(this.painter, x1 * PPU, y1 * PPU, x2 * PPU, y2 * PPU, seed, kind === 'jump' ? 1 : progress < 0.6 ? 3 : 1);
         this.put(shapes.orb(kind === 'jump' ? 4 : 7, '#ffe58a', '#f2b632'), x2, y2);
       }
     }
@@ -463,23 +466,19 @@ export class Renderer {
 
   /** The guardian's anchor on its chain. */
   private drawChain(x: number, y: number, angle: number, length: number): void {
-    const { ctx } = this;
     const links = Math.floor(length / 0.26);
     for (let k = 2; k < links; k++) {
       const lx = Math.round(this.px(x) + Math.cos(angle) * k * 0.26 * PPU);
       const ly = Math.round(this.px(y) + Math.sin(angle) * k * 0.26 * PPU);
-      ctx.fillStyle = INK;
-      ctx.fillRect(lx - 2, ly - 2, 4, 4);
-      ctx.fillStyle = k % 2 ? '#8fa3bd' : '#5f7490';
-      ctx.fillRect(lx - 1, ly - 1, 2, 2);
+      this.painter.rect(lx - 2, ly - 2, 4, 4, INK);
+      this.painter.rect(lx - 1, ly - 1, 2, 2, k % 2 ? '#8fa3bd' : '#5f7490');
     }
     const list = turns('anchor');
-    this.sprites!.draw(ctx, list[turnOf(angle, list.length)]!, this.px(x + Math.cos(angle) * length), this.px(y + Math.sin(angle) * length));
+    this.painter.sprite(list[turnOf(angle, list.length)]!, this.px(x + Math.cos(angle) * length), this.px(y + Math.sin(angle) * length));
   }
 
   /** Names, bars and prices, above everything that could cover them. */
   private drawLabels(from: Snapshot, to: Snapshot, t: number, team: TeamMessage, playerAt: (i: number) => Point): void {
-    const { ctx } = this;
     for (let i = 0; i < to.chests.length; i += CHEST_STRIDE) {
       const x = to.chests[i]! / COORD_SCALE;
       const y = to.chests[i + 1]! / COORD_SCALE;
@@ -491,12 +490,12 @@ export class Renderer {
     for (let i = 0; i < to.powers.length; i += POWER_STRIDE) {
       this.text(POWERS[POWER_IDS[to.powers[i + 2]!]!].label, to.powers[i]! / COORD_SCALE, to.powers[i + 1]! / COORD_SCALE - 1.1, 0.55);
     }
-    const kinds = new Map<number, number>();
-    for (let i = 0; i < to.enemies.length; i += ENEMY_STRIDE) kinds.set(to.enemies[i]!, to.enemies[i + 1]!);
+    const enemies = indexById(to.enemies, ENEMY_STRIDE);
     const before = indexById(from.minibosses, MINIBOSS_STRIDE);
     for (let i = 0; i < to.minibosses.length; i += MINIBOSS_STRIDE) {
-      const flags = kinds.get(to.minibosses[i]!);
-      if (flags === undefined) continue; // off screen
+      const enemy = enemies.get(to.minibosses[i]!);
+      if (enemy === undefined) continue; // off screen
+      const flags = to.enemies[enemy + 1]!;
       const o = before.get(to.minibosses[i]!) ?? -1;
       const x = blend(from.minibosses[o + 1], to.minibosses[i + 1]!, o < 0 ? 1 : t);
       const y = blend(from.minibosses[o + 2], to.minibosses[i + 2]!, o < 0 ? 1 : t);
@@ -510,87 +509,46 @@ export class Renderer {
       if (status === 0) this.bar(at.x, at.y + 0.75, 1.5, hp / maxHp, '#58b368');
       if (status === 1) {
         for (const [color, width, share] of [['#fffaf0aa', 2, 1], ['#58b368', 4, revive / 100]] as const) {
-          ctx.beginPath();
-          ctx.arc(this.px(at.x), this.px(at.y), PLAYER.reviveRange * PPU, -Math.PI / 2, -Math.PI / 2 + share * Math.PI * 2);
-          ctx.strokeStyle = color;
-          ctx.lineWidth = width;
-          ctx.stroke();
+          this.painter.ring(this.px(at.x), this.px(at.y), PLAYER.reviveRange * PPU, width, color, share);
         }
         this.text(`${Math.ceil(bleed / 10)} s`, at.x, at.y + 1.3, 0.6);
       }
-      ctx.globalAlpha = status === 2 ? 0.4 : 1;
-      if (i !== to.view || status !== 0) this.text(p.name, at.x, at.y - (status === 0 ? 2.2 : 0.9), 0.55);
-      ctx.globalAlpha = 1;
+      if (i !== to.view || status !== 0) this.text(p.name, at.x, at.y - (status === 0 ? 2.2 : 0.9), 0.55, status === 2 ? 0.4 : 1);
     });
   }
 
   private bar(x: number, y: number, width: number, ratio: number, color: string): void {
-    const { ctx } = this;
     const left = this.px(x - width / 2);
     const top = this.px(y);
     const w = Math.round(width * PPU);
-    ctx.fillStyle = INK;
-    ctx.fillRect(left - 1, top - 1, w + 2, 5);
-    ctx.fillStyle = color;
-    ctx.fillRect(left, top, Math.round(w * Math.max(0, Math.min(1, ratio))), 3);
+    this.painter.rect(left - 1, top - 1, w + 2, 5, INK);
+    this.painter.rect(left, top, Math.round(w * Math.max(0, Math.min(1, ratio))), 3, color);
   }
 
-  /** Text is drawn in device pixels, because tiny font sizes in picture pixels render badly. */
-  private text(value: string, x: number, y: number, size: number): void {
-    const { ctx, zoom } = this;
-    ctx.save();
-    ctx.translate(this.px(x), this.px(y));
-    ctx.scale(1 / zoom, 1 / zoom);
-    ctx.font = `600 ${Math.round(size * PPU * zoom)}px system-ui, sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#ffffff';
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = size * PPU * zoom * 0.25;
-    ctx.lineJoin = 'round';
-    ctx.strokeText(value, 0, 0);
-    ctx.fillText(value, 0, 0);
-    ctx.restore();
+  private text(value: string, x: number, y: number, size: number, alpha = 1): void {
+    this.painter.text(value, this.px(x), this.px(y), size * PPU, alpha);
   }
 
-  private polygon(x: number, y: number, r: number, sides: number, turn: number): void {
-    const { ctx } = this;
-    ctx.beginPath();
-    for (let i = 0; i < sides; i++) {
-      const a = turn + (i / sides) * Math.PI * 2;
-      ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
-    }
-    ctx.closePath();
-  }
-
-  /** Edge arrows to teammates, minibosses, chests worth walking to and the boss when they are off screen. */
-  private drawArrows(
-    to: Snapshot, camera: Point, scale: number, width: number, height: number, dpr: number,
-    playerAt: (i: number) => Point,
-  ): void {
-    const { ctx } = this;
-    const margin = 44 * dpr;
+  /** Edge arrows to teammates, minibosses, chests worth walking to and the boss when they are off screen. css is a page pixel. */
+  private drawArrows(to: Snapshot, camera: Point, css: number, playerAt: (i: number) => Point): void {
+    const { painter, see } = this;
+    const halfW = (see.right - see.left) / 2 - 44 * css;
+    const halfH = (see.bottom - see.top) / 2 - 44 * css;
+    const triangle = (x: number, y: number, r: number, turn: number, color: string) => {
+      const [ax, ay, bx, by, cx, cy] = [0, 1, 2].flatMap((k) => [x + Math.cos(turn + (k / 3) * Math.PI * 2) * r, y + Math.sin(turn + (k / 3) * Math.PI * 2) * r]) as [number, number, number, number, number, number];
+      painter.quad([ax, ay, bx, by, cx, cy, cx, cy], color);
+    };
     const arrow = (x: number, y: number, color: string, label: string) => {
-      const dx = (x - camera.x) * scale;
-      const dy = (y - camera.y) * scale;
-      const halfW = width / 2 - margin;
-      const halfH = height / 2 - margin;
+      const dx = (x - camera.x) * PPU;
+      const dy = (y - camera.y) * PPU;
       const over = Math.max(Math.abs(dx) / halfW, Math.abs(dy) / halfH);
       if (over <= 1) return;
-      const px = width / 2 + dx / over;
-      const py = height / 2 + dy / over;
-      this.polygon(px, py, 12 * dpr, 3, Math.atan2(dy, dx));
-      ctx.fillStyle = color;
-      ctx.fill();
-      ctx.strokeStyle = INK;
-      ctx.lineWidth = 2 * dpr;
-      ctx.stroke();
-      ctx.font = `600 ${13 * dpr}px system-ui, sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.fillStyle = '#ffffff';
-      ctx.lineWidth = 3 * dpr;
-      ctx.lineJoin = 'round';
-      ctx.strokeText(label, px, py + 28 * dpr);
-      ctx.fillText(label, px, py + 28 * dpr);
+      const px = (see.left + see.right) / 2 + dx / over;
+      const py = (see.top + see.bottom) / 2 + dy / over;
+      const turn = Math.atan2(dy, dx);
+      triangle(px, py, 14 * css, turn, INK);
+      triangle(px, py, 10 * css, turn, color);
+      painter.text(label, px, py + 28 * css, 13 * css);
     };
     for (let i = 0; i * PLAYER_STRIDE < to.players.length; i++) {
       const status = to.players[i * PLAYER_STRIDE + 4];

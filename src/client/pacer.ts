@@ -1,7 +1,7 @@
 const MIN_FRAME_MS = 10; // skips every other refresh of a 120 Hz screen, none of a 60 or 90 Hz one
 const WINDOW_MS = 1000;
 const PAUSE_MS = 400; // longer gaps are a hidden page or a stall, not slow drawing
-const SLOW_FPS = 45;
+const SLOW_FPS = 52;
 const GAIN = 1.15; // lowering the detail must bring at least this much
 const RETRY_MS = 20000;
 
@@ -26,10 +26,10 @@ export class FramePacer {
     this.detail = detail;
   }
 
-  /** Sets the detail the player asked for and stops changing it. */
-  choose(detail: number): void {
+  /** Sets the detail the player asked for. Unless it may go lower still, it stays there. */
+  choose(detail: number, lower = false): void {
     this.detail = detail;
-    this.fixed = true;
+    this.fixed = !lower;
   }
 
   /** Call on every screen refresh; used is the detail the last picture had, if less than allowed. */

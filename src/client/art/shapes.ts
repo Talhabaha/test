@@ -1,48 +1,39 @@
 /** Hard-edged pixel pictures whose size depends on the game: pools, rings, slashes. Drawn once per size, then reused. */
+import { INK, packed, type Painter, type Shape } from './painter.ts';
+
 export type Paint = string | null;
 
-const INK = '#262036';
 const MAX_KEPT = 300;
-const kept = new Map<string, HTMLCanvasElement>();
-
-const parsed = new Map<string, number[]>();
-/** Bytes of #rrggbb or #rrggbbaa. */
-function bytesOf(color: string): number[] {
-  let bytes = parsed.get(color);
-  if (!bytes) {
-    bytes = [1, 3, 5, 7].map((k) => (k < color.length ? parseInt(color.slice(k, k + 2), 16) : 255));
-    parsed.set(color, bytes);
-  }
-  return bytes;
-}
+const kept = new Map<string, Shape>();
 
 /** Asks for the color of every pixel; the middle of the picture is 0, 0. */
-function stamp(key: string, halfWidth: number, halfHeight: number, paint: (x: number, y: number) => Paint, outline = false): HTMLCanvasElement {
+function stamp(key: string, halfWidth: number, halfHeight: number, paint: (x: number, y: number) => Paint, outline = false): Shape {
   const old = kept.get(key);
   if (old) return old;
   if (kept.size >= MAX_KEPT) kept.delete(kept.keys().next().value!);
   const hw = Math.ceil(halfWidth) + 1;
   const hh = Math.ceil(halfHeight) + 1;
-  const canvas = document.createElement('canvas');
-  canvas.width = hw * 2;
-  canvas.height = hh * 2;
-  const { width, height } = canvas;
-  const colors = new Array<Paint>(width * height);
-  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) colors[y * width + x] = paint(x - hw + 0.5, y - hh + 0.5);
-  const ctx = canvas.getContext('2d')!;
-  const image = ctx.createImageData(width, height);
-  colors.forEach((own, i) => {
+  const width = hw * 2;
+  const height = hh * 2;
+  // Bare pixels, not a canvas: new shapes appear in the middle of a fight, and making a canvas can cost a phone a frame.
+  const pixels = new Uint32Array(width * height);
+  for (let y = 0, i = 0; y < height; y++) {
+    for (let x = 0; x < width; x++, i++) {
+      const color = paint(x - hw + 0.5, y - hh + 0.5);
+      if (color) pixels[i] = packed(color);
+    }
+  }
+  if (outline) {
+    const own = pixels.slice();
+    const ink = packed(INK);
     // The outermost pixels stay empty, so neighbors never wrap around to the next row.
-    const color = own ?? (outline && (colors[i - 1] ?? colors[i + 1] ?? colors[i - width] ?? colors[i + width]) ? INK : null);
-    if (color) image.data.set(bytesOf(color), i * 4);
-  });
-  ctx.putImageData(image, 0, 0);
-  kept.set(key, canvas);
-  return canvas;
-}
-
-export function place(ctx: CanvasRenderingContext2D, picture: HTMLCanvasElement, x: number, y: number): void {
-  ctx.drawImage(picture, x - picture.width / 2, y - picture.height / 2);
+    for (let i = 0; i < own.length; i++) {
+      if (!own[i] && (own[i - 1] || own[i + 1] || own[i - width] || own[i + width])) pixels[i] = ink;
+    }
+  }
+  const shape: Shape = { width, height, pixels };
+  kept.set(key, shape);
+  return shape;
 }
 
 export const shadow = (r: number) =>
@@ -90,17 +81,23 @@ export const hoop = (r: number) =>
   }, true);
 
 /** Crescent of a swing; thins out over its steps 0, 1, 2. */
-export const slash = (r: number, turn: number, turns: number, half: number, step: number) =>
-  stamp(`slash${Math.round(r / 2)}/${turn}/${step}`, r, r, (x, y) => {
-    const d = Math.sqrt(x * x + y * y) / r;
-    if (d > 1 || d < 0.64) return null; // most of the picture is empty
-    const angle = Math.atan2(y, x) - (turn / turns) * Math.PI * 2;
-    const u = Math.atan2(Math.sin(angle), Math.cos(angle)) / half;
-    if (Math.abs(u) >= 1) return null;
-    const depth = (1 - u * u) * [0.36, 0.26, 0.12][step]!;
-    const inside = (1 - d) / depth;
+export const slash = (r: number, turn: number, turns: number, half: number, step: number) => {
+  const middle = (turn / turns) * Math.PI * 2;
+  const mx = Math.cos(middle);
+  const my = Math.sin(middle);
+  const reach = Math.cos(half);
+  const thick = [0.36, 0.26, 0.12][step]!;
+  return stamp(`slash${Math.round(r / 2)}/${turn}/${step}`, r, r, (x, y) => {
+    const far = Math.sqrt(x * x + y * y);
+    const d = far / r;
+    if (d > 1 || d < 1 - thick) return null; // most of the picture is empty
+    const along = (x * mx + y * my) / far;
+    if (along <= reach) return null;
+    const u = Math.acos(Math.min(1, along)) / half;
+    const inside = (1 - d) / ((1 - u * u) * thick);
     return inside > 1 ? null : inside < 0.3 ? '#fffaf0' : inside < 0.62 ? '#a9d2f2' : '#4a8fd0';
   }, true);
+};
 
 export const compass = (r: number) =>
   stamp('compass', r, r, (x, y) => {
@@ -158,7 +155,7 @@ export const bubble = (id: string, color: string) =>
   }, true);
 
 /** Lightning between two points, in steps of whole pixels. */
-export function zigzag(ctx: CanvasRenderingContext2D, x1: number, y1: number, x2: number, y2: number, seed: number, width: number): void {
+export function zigzag(painter: Painter, x1: number, y1: number, x2: number, y2: number, seed: number, width: number): void {
   const length = Math.hypot(x2 - x1, y2 - y1);
   const bends = Math.max(2, Math.round(length / 18));
   const points: [number, number][] = [];
@@ -168,14 +165,13 @@ export function zigzag(ctx: CanvasRenderingContext2D, x1: number, y1: number, x2
     points.push([x1 + (x2 - x1) * t - ((y2 - y1) / (length || 1)) * side, y1 + (y2 - y1) * t + ((x2 - x1) / (length || 1)) * side]);
   }
   for (const [color, extra] of [[INK, 4], ['#f2b632', 2], ['#fff4c4', 0]] as const) {
-    ctx.fillStyle = color;
     const size = width + extra;
     for (let i = 1; i < points.length; i++) {
       const [ax, ay] = points[i - 1]!;
       const [bx, by] = points[i]!;
       const steps = Math.ceil(Math.max(Math.abs(bx - ax), Math.abs(by - ay)));
       for (let s = 0; s <= steps; s++) {
-        ctx.fillRect(Math.round(ax + ((bx - ax) * s) / (steps || 1) - size / 2), Math.round(ay + ((by - ay) * s) / (steps || 1) - size / 2), size, size);
+        painter.rect(Math.round(ax + ((bx - ax) * s) / (steps || 1) - size / 2), Math.round(ay + ((by - ay) * s) / (steps || 1) - size / 2), size, size, color);
       }
     }
   }

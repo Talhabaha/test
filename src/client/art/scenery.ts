@@ -1,6 +1,7 @@
 import { BOSS, MAP_HALF_SIZE, PLAYER } from '../../shared/config.ts';
 import { HOUSE_SIZE, TOWN, townHash } from '../../shared/town.ts';
-import { compass, place } from './shapes.ts';
+import { PAVING, type Painter } from './painter.ts';
+import { compass } from './shapes.ts';
 import { frame, PPU, type Frame } from './sprites.ts';
 
 /** Something that stands on the ground; line is the y that decides what covers what. */
@@ -71,23 +72,17 @@ export interface Rect {
   bottom: number;
 }
 
-export function drawGround(ctx: CanvasRenderingContext2D, pattern: CanvasPattern, see: Rect, arena: boolean, now: number): void {
+export function drawGround(painter: Painter, see: Rect, arena: boolean, now: number): void {
   const edge = EDGE * PPU;
   const inside = see.right <= edge && see.bottom <= edge;
-  if (arena || !inside) drawWater(ctx, see, now);
+  if (arena || !inside) drawWater(painter, see, now);
   if (arena) {
     const r = (BOSS.arenaRadius + PLAYER.radius) * PPU;
-    const disc = (y: number, radius: number, color: string | CanvasPattern) => {
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      ctx.arc(0, y, radius, 0, Math.PI * 2);
-      ctx.fill();
-    };
-    disc(QUAY * PPU + 2, r + 8, WALL_DARK);
-    disc(QUAY * PPU, r + 8, WALL);
-    disc(0, r + 8, COPING);
-    disc(0, r + 1, WALL_DARK);
-    disc(0, r, pattern);
+    painter.disc(0, QUAY * PPU + 2, r + 8, WALL_DARK);
+    painter.disc(0, QUAY * PPU, r + 8, WALL);
+    painter.disc(0, 0, r + 8, COPING);
+    painter.disc(0, 0, r + 1, WALL_DARK);
+    painter.disc(0, 0, r, PAVING);
     return;
   }
   // The ground goes on under the houses behind the north and west edge.
@@ -95,38 +90,31 @@ export function drawGround(ctx: CanvasRenderingContext2D, pattern: CanvasPattern
   const right = Math.min(edge, see.right);
   const bottom = Math.min(edge, see.bottom);
   if (see.bottom > edge) {
-    ctx.fillStyle = WALL;
-    ctx.fillRect(left, edge, right - left + 6, QUAY * PPU);
-    ctx.fillStyle = WALL_DARK;
-    ctx.fillRect(left, edge + QUAY * PPU, right - left + 6, 2);
-    for (let i = Math.floor(left / 24); i * 24 < right; i++) ctx.fillRect(i * 24 + (i % 3) * 5, edge + 9 + (Math.abs(i) % 2) * 5, 9, 2);
+    painter.rect(left, edge, right - left + 6, QUAY * PPU, WALL);
+    painter.rect(left, edge + QUAY * PPU, right - left + 6, 2, WALL_DARK);
+    for (let i = Math.floor(left / 24); i * 24 < right; i++) painter.rect(i * 24 + (i % 3) * 5, edge + 9 + (Math.abs(i) % 2) * 5, 9, 2, WALL_DARK);
   }
-  ctx.fillStyle = pattern;
-  ctx.fillRect(left, top, right - left, bottom - top);
-  drawMosaic(ctx, see);
-  ctx.fillStyle = COPING;
-  if (see.bottom > edge) ctx.fillRect(left, edge - 2, right - left + 6, 7);
-  if (see.right > edge) ctx.fillRect(edge - 1, top, 7, Math.min(see.bottom, edge + 5) - top);
+  if (right > left && bottom > top) painter.rect(left, top, right - left, bottom - top, PAVING);
+  drawMosaic(painter, see);
+  if (see.bottom > edge) painter.rect(left, edge - 2, right - left + 6, 7, COPING);
+  if (see.right > edge) painter.rect(edge - 1, top, 7, Math.min(see.bottom, edge + 5) - top, COPING);
 }
 
 /** Compass laid into the paving where the players start. */
-function drawMosaic(ctx: CanvasRenderingContext2D, see: Rect): void {
-  const picture = compass(5 * PPU);
-  const half = picture.width / 2;
-  if (see.left < half && see.right > -half && see.top < half && see.bottom > -half) place(ctx, picture, 0, 0);
+function drawMosaic(painter: Painter, see: Rect): void {
+  const half = 5 * PPU + 1;
+  if (see.left < half && see.right > -half && see.top < half && see.bottom > -half) painter.picture(compass(5 * PPU), 0, 0);
 }
 
-function drawWater(ctx: CanvasRenderingContext2D, see: Rect, now: number): void {
-  ctx.fillStyle = WATER;
-  ctx.fillRect(see.left, see.top, see.right - see.left, see.bottom - see.top);
+function drawWater(painter: Painter, see: Rect, now: number): void {
+  painter.rect(see.left, see.top, see.right - see.left, see.bottom - see.top, WATER);
   const cell = 40;
   for (let y = Math.floor(see.top / cell); y * cell < see.bottom; y++) {
     for (let x = Math.floor(see.left / cell) - 1; x * cell < see.right; x++) {
       const id = Math.imul(x, 7919) ^ Math.imul(y, 104729);
       const phase = Math.sin(now / 900 + townHash(id, 3) * 6.28);
       const length = Math.round(8 + townHash(id, 4) * 14 + phase * 4);
-      ctx.fillStyle = FOAM[id & 1]!;
-      ctx.fillRect(x * cell + Math.floor(townHash(id, 5) * 24 + phase * 2), y * cell + Math.floor(townHash(id, 6) * 36), length, 1);
+      painter.rect(x * cell + Math.floor(townHash(id, 5) * 24 + phase * 2), y * cell + Math.floor(townHash(id, 6) * 36), length, 1, FOAM[id & 1]!);
     }
   }
 }
