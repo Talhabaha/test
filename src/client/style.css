@@ -11,7 +11,7 @@
 [hidden] { display: none !important; }
 html { overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
 body { margin: 0; overflow: hidden; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; background: #10151b; color: var(--text); }
-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+#game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 ul { list-style: none; margin: 0; padding: 0; }
 h1, h2, p { margin: 0; }
 small { color: var(--muted); font-size: 0.5em; font-weight: 400; }
@@ -51,10 +51,12 @@ button[aria-pressed='true'] { border-color: var(--accent); background: #3a3120; 
 #team .out { opacity: 0.55; }
 #loadout { position: absolute; right: 12px; top: 32px; text-align: right; font-size: 14px; display: grid; gap: 8px; }
 #weapons, #items { display: grid; gap: 2px; }
-#items { color: var(--muted); }
+#items { color: #fffaf0; }
+#items li { display: flex; gap: 6px; align-items: center; justify-content: flex-end; }
+.picture { height: 22px; image-rendering: pixelated; }
 #gold { color: #ffd23f; font-weight: 600; }
 #gains { position: absolute; left: 50%; top: 18%; translate: -50% 0; display: grid; gap: 4px; justify-items: center; font-weight: 600; }
-#gains li { padding: 4px 12px; background: var(--panel); border: 1px solid #ffd23f; border-radius: 6px; }
+#gains li { display: flex; gap: 8px; align-items: center; padding: 4px 12px; background: var(--panel); border: 1px solid #ffd23f; border-radius: 6px; }
 #graphics { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 #graphics button { flex: 1; }
 #graphics-quick { position: absolute; right: 8px; bottom: 8px; padding: 10px 12px; font-size: 12px; background: #262036cc; pointer-events: auto; }

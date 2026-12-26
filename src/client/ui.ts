@@ -1,5 +1,6 @@
 import { BASE_WEAPON_IDS, CHARACTERS, CHARACTER_IDS, EVOLUTIONS, ITEMS, WEAPONS, type CharacterId } from '../shared/config.ts';
 import { PLAYER_STRIDE, type Snapshot, type TeamMessage } from '../shared/protocol.ts';
+import { pictureElement } from './art/sprites.ts';
 import { PLAYER_COLORS } from './render.ts';
 
 export const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -127,7 +128,12 @@ export function renderHud(snap: Snapshot, team: TeamMessage, selfId: string): vo
   ));
 
   whenChanged('items', items, () => $('items').replaceChildren(
-    ...items.map(([id, level]) => element('li', `${ITEMS[id].label} ${level}/${ITEMS[id].max}`)),
+    ...items.map(([id, level]) => {
+      const row = element('li', `${level}/${ITEMS[id].max}`);
+      row.title = ITEMS[id].label;
+      row.append(pictureElement(`item/${id}`));
+      return row;
+    }),
   ));
   setText('gold', snap.self && !snap.boss ? `${snap.self.gold} altın, sıradaki sandık ${snap.self.price}` : '');
 
@@ -145,7 +151,8 @@ export function renderHud(snap: Snapshot, team: TeamMessage, selfId: string): vo
 /** Short notices for items just received. Called once per snapshot, since each gain is sent once. */
 export function announceGains(snap: Snapshot): void {
   for (const [id, level] of snap.self?.gains ?? []) {
-    const notice = element('li', `${ITEMS[id].label} ${level}/${ITEMS[id].max}: ${ITEMS[id].text}`);
+    const notice = element('li', '');
+    notice.append(pictureElement(`item/${id}`), `${ITEMS[id].label} ${level}/${ITEMS[id].max}: ${ITEMS[id].text}`);
     $('gains').append(notice);
     setTimeout(() => notice.remove(), 3500);
   }

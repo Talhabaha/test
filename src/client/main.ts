@@ -73,6 +73,7 @@ function enter(joined: GameRoom): void {
     buffer.push(snap);
     followServer(snap, team, joined.sessionId);
     renderer.addEffects(snap.effects);
+    if (snap.self) renderer.addGains(snap.self.gains);
     const shown = team;
     measure('hud', () => {
       renderHud(snap, shown, joined.sessionId);

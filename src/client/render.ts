@@ -1,9 +1,9 @@
 import {
-  BOSS, CHESTS, ENEMIES, ENEMY_KINDS, PLAYER, POWERS, POWER_IDS, viewSize, WEAPONS, type EnemyKind, type PowerId,
+  BOSS, CHARACTERS, CHESTS, ENEMIES, ENEMY_KINDS, ITEMS, PLAYER, POWERS, POWER_IDS, viewSize, WEAPONS, type EnemyKind, type ItemId, type PowerId,
 } from '../shared/config.ts';
 import {
   CHEST_STRIDE, COIN_STRIDE, COORD_SCALE, ENEMY_FROZEN_FLAG, ENEMY_HIT_FLAG, ENEMY_STRIDE, FLAME_STRIDE, GEM_STRIDE,
-  MINIBOSS_STRIDE, PACK_STRIDE, PLAYER_STRIDE, POWER_STRIDE, SHOT_LOOKS, SHOT_STRIDE, ZONE_STRIDE, type Snapshot, type TeamMessage,
+  MINIBOSS_STRIDE, PACK_STRIDE, PLAYER_STRIDE, POWER_STRIDE, SHOT_LOOKS, SHOT_STRIDE, THROWN_STRIDE, ZONE_STRIDE, type Snapshot, type TeamMessage,
 } from '../shared/protocol.ts';
 import { townHash } from '../shared/town.ts';
 import { GlPainter } from './art/glPainter.ts';
@@ -14,10 +14,14 @@ import { facingOf, frame, PPU, Sprites, turnOf, turns, walking, type Frame, type
 
 export const PLAYER_COLORS = ['#4aa8ff', '#ffb02e', '#5fd38a', '#e57be8', '#ff7a5c', '#c9d14a'];
 const POWER_COLORS: Record<PowerId, string> = { freeze: '#7fdcff', magnet: '#ff6b8b', clear: '#fff3b0', flame: '#ff8a3a' };
-const EFFECT_SECONDS = 0.22;
-const BURST_SECONDS = 0.5;
+type EffectKind = Snapshot['effects'][number][0];
+const EFFECT_SECONDS: Record<EffectKind, number> = { arc: 0.24, bolt: 0.26, jump: 0.22, burst: 0.5, kill: 0.26, land: 0.5, chest: 2.6 };
+const FLASH_MS = 100;
+const FLASH_PAUSE_MS = 160; // under constant fire a figure blinks instead of staying white
+const GAIN_SECONDS = 2.6;
 /** Canvas pixels per picture pixel. The browser enlarges the canvas to the screen, so less is only a little coarser. */
 export const MAX_ZOOM = 4;
+const BOSS_KEY = -999;
 const PLAYER_KEYS = -1000; // players' headings go down from here, away from the enemies' ids
 const STEPS = [0, 1, 2, 1]; // walking pictures: left foot, standing, right foot, standing
 const STEP_MS = 120;
@@ -31,6 +35,8 @@ interface Point {
 interface LiveEffect {
   effect: Snapshot['effects'][number];
   age: number;
+  /** Whose swing it is, once found; it moves along with that player. */
+  owner?: number;
 }
 
 /** Smoothed movement, so that figures pushed around in a crowd do not flicker between directions. */
@@ -38,6 +44,8 @@ interface Heading {
   vx: number;
   vy: number;
   facing: number;
+  /** When it last turned white from a hit. */
+  flashed: number;
 }
 
 /** This device's own character, moved here without waiting for the server. angle is null while it stands. */
@@ -46,9 +54,17 @@ export interface Self extends Point {
   angle: number | null;
 }
 
-/** A figure waiting to be drawn, in picture pixels. */
+/** An item on its way out of a chest. */
+interface Gain extends Point {
+  item: ItemId;
+  level: number;
+  age: number;
+}
+
+/** A figure waiting to be drawn, in picture pixels: a picture from an atlas, or a shape with its middle at x, y. */
 interface Figure {
-  frame: Frame;
+  frame: Frame | null;
+  shape: Shape | null;
   x: number;
   y: number;
   line: number;
@@ -84,6 +100,12 @@ export class Renderer {
   private readonly scenery: Standing[] = buildScenery();
   private readonly fades = new Map<Standing, number>();
   private effects: LiveEffect[] = [];
+  private gains: Gain[] = [];
+  private team: TeamMessage | null = null;
+  private readonly prepared = new Set<string>();
+  private readonly embers: [x: number, y: number, color: string][] = [];
+  /** Oil on the ground that is still spreading, by when it was first seen. */
+  private spills = new Map<number, number>();
   private headings = new Map<number, Heading>();
   private seen = new Map<number, Heading>();
   private figures: Figure[] = [];
@@ -108,6 +130,8 @@ export class Renderer {
     const make = (sprites: Sprites) => {
       this.painter = gl ? new GlPainter(gl, sprites) : new CanvasPainter(canvas.getContext('2d', { alpha: false })!, sprites);
       this.ready = true;
+      shapes.prepare(shapes.common());
+      const early = setInterval(() => (shapes.work(4) ? undefined : clearInterval(early)), 16);
     };
     Sprites.load().then(
       (sprites) => {
@@ -123,10 +147,12 @@ export class Renderer {
   }
 
   addEffects(effects: Snapshot['effects']): void {
-    for (const effect of effects) {
-      if (effect[0] === 'kill' || effect[0] === 'land' || effect[0] === 'chest') continue; // no picture yet
-      this.effects.push({ effect, age: 0 });
-    }
+    for (const effect of effects) this.effects.push({ effect, age: 0 });
+  }
+
+  /** Items this player got from chests; they rise out of them one after another. */
+  addGains(gains: NonNullable<Snapshot['self']>['gains']): void {
+    gains.forEach(([item, level, x, y], i) => this.gains.push({ item, level, x: x / COORD_SCALE, y: y / COORD_SCALE, age: -0.18 - i * 0.7 }));
   }
 
   draw(from: Snapshot, to: Snapshot, t: number, team: TeamMessage, dt: number, self: Self | null = null): void {
@@ -147,6 +173,7 @@ export class Renderer {
       canvas.style.imageRendering = width < innerWidth * (devicePixelRatio || 1) * 0.75 ? 'pixelated' : 'auto';
     }
     if (!this.ready) return;
+    this.prepareShapes(team);
     this.now = performance.now();
     this.dt = dt;
 
@@ -178,11 +205,14 @@ export class Renderer {
       if (to.players[i * PLAYER_STRIDE] !== undefined) this.addPlayer(playerAt(i), to, i, p.character);
     });
     this.addFlames(to, playerAt);
+    this.addThrown(from, to, t);
+    this.addFallen(dt);
     if (!to.boss) this.addScenery(camera);
     this.drawFigures();
     this.drawShots(from, to, t);
-    this.drawEffects(dt);
+    this.drawEffects(to, playerAt);
     this.drawLabels(from, to, t, team, playerAt);
+    this.drawGains(dt);
     this.drawArrows(to, camera, width / innerWidth / zoom, playerAt);
     painter.end();
     const old = this.headings;
@@ -191,13 +221,42 @@ export class Renderer {
     old.clear();
   }
 
+  /** Big weapon shapes take a few milliseconds each, so they are made one per picture as soon as a weapon or its size changes. */
+  private prepareShapes(team: TeamMessage): void {
+    if (team !== this.team) {
+      this.team = team;
+      for (const p of team.players) {
+        const area = CHARACTERS[p.character].area * (1 + (p.items.find(([id]) => id === 'area')?.[1] ?? 0) * ITEMS.area.step);
+        for (const [id] of p.weapons) {
+          const weapon = WEAPONS[id];
+          const size = id === 'chain' || id === 'stormwhip' ? WEAPONS[id].range : 'radius' in weapon ? weapon.radius : 0;
+          const r = Math.round(size * area * COORD_SCALE) / COORD_SCALE * PPU;
+          const key = `${id}${r}`;
+          if (this.prepared.has(key)) continue;
+          this.prepared.add(key);
+          if (id === 'chain' || id === 'stormwhip') shapes.prepare(shapes.forWeapon('swing', r, TURNS, WEAPONS.chain.arc / 2, id === 'stormwhip'));
+          else if (id === 'aura') shapes.prepare(shapes.forWeapon('light', r));
+          else if (id === 'oil') shapes.prepare(shapes.forWeapon('oil', r));
+          else if (id === 'inferno') shapes.prepare(shapes.forWeapon('blaze', r));
+          else if (id === 'orbit') shapes.prepare(shapes.forWeapon('buoy', r));
+        }
+      }
+    }
+    shapes.work(0);
+  }
+
   /** World units to picture pixels, on the grid of device pixels. */
   private px(v: number): number {
     return Math.round(v * PPU * this.zoom) / this.zoom;
   }
 
   private add(f: Frame, x: number, y: number, variant: Variant = 'normal', line = y, alpha = 1): void {
-    this.figures.push({ frame: f, x: this.px(x), y: this.px(y), line, variant, alpha });
+    this.figures.push({ frame: f, shape: null, x: this.px(x), y: this.px(y), line, variant, alpha });
+  }
+
+  /** A shape that stands between the figures instead of lying under them. */
+  private stand(shape: Shape, x: number, y: number): void {
+    this.figures.push({ frame: null, shape, x: this.px(x), y: this.px(y), line: y, variant: 'normal', alpha: 1 });
   }
 
   private put(picture: Shape, x: number, y: number): void {
@@ -208,18 +267,24 @@ export class Renderer {
     const { painter, see } = this;
     this.figures.sort((a, b) => a.line - b.line);
     for (const f of this.figures) {
+      if (!f.frame) {
+        const { width, height } = f.shape!;
+        if (f.x - width > see.right || f.y - height > see.bottom || f.x + width < see.left || f.y + height < see.top) continue;
+        painter.picture(f.shape!, f.x, f.y);
+        continue;
+      }
       const left = f.x - f.frame.ax;
       const top = f.y - f.frame.ay;
       if (left > see.right || top > see.bottom || left + f.frame.w < see.left || top + f.frame.h < see.top) continue;
       painter.sprite(f.frame, f.x, f.y, f.variant, f.alpha);
     }
     // Changes nothing where the figure is uncovered.
-    if (this.watched) painter.sprite(this.watched.frame, this.watched.x, this.watched.y, 'normal', 0.45);
+    if (this.watched) painter.sprite(this.watched.frame!, this.watched.x, this.watched.y, 'normal', 0.45);
   }
 
   /** Which way something looks, from where it has been going lately. */
   private heading(key: number, dx: number, dy: number): Heading {
-    const h = this.headings.get(key) ?? { vx: 0, vy: 0, facing: 0 };
+    const h = this.headings.get(key) ?? { vx: 0, vy: 0, facing: 0, flashed: -Infinity };
     const keep = Math.exp(-this.dt * 9);
     h.vx = h.vx * keep + dx * (1 - keep);
     h.vy = h.vy * keep + dy * (1 - keep);
@@ -231,6 +296,12 @@ export class Renderer {
     }
     this.seen.set(key, h);
     return h;
+  }
+
+  /** Whether something that is being hit is white right now. */
+  private flashing(h: Heading, hit: boolean): boolean {
+    if (hit && this.now - h.flashed > FLASH_MS + FLASH_PAUSE_MS) h.flashed = this.now;
+    return this.now - h.flashed < FLASH_MS;
   }
 
   private step(seed: number): number {
@@ -253,7 +324,7 @@ export class Renderer {
         alpha += Math.max(-this.dt * 5, Math.min(this.dt * 5, (covered ? 0.4 : 1) - alpha));
         this.fades.set(s, alpha);
       }
-      this.figures.push({ frame: s.frame, x, y, line: s.line, variant: 'normal', alpha });
+      this.figures.push({ frame: s.frame, shape: null, x, y, line: s.line, variant: 'normal', alpha });
     }
   }
 
@@ -265,6 +336,8 @@ export class Renderer {
 
   private drawZones(from: Snapshot, to: Snapshot, t: number): void {
     const before = indexById(from.zones, ZONE_STRIDE);
+    const spills = new Map<number, number>();
+    this.embers.length = 0;
     for (let i = 0; i < to.zones.length; i += ZONE_STRIDE) {
       const o = before.get(to.zones[i]!) ?? -1;
       const carried = this.carried(to.zones[i]!, 1);
@@ -272,22 +345,42 @@ export class Renderer {
       const y = blend(from.zones[o + 3], to.zones[i + 3]!, t) + carried.y;
       const radius = to.zones[i + 4]! / COORD_SCALE;
       const kind = to.zones[i + 1]!;
-      if (kind === 0) this.put(shapes.pool(radius * PPU), x, y);
-      else if (kind === 2) this.put(shapes.aura(radius * PPU, Math.floor(this.now / 90) % 4), x, y);
-      else {
-        this.put(shapes.embers(radius * PPU), x, y);
-        const count = Math.round(radius * radius * 2);
-        for (let k = 0; k < count; k++) {
-          const angle = k * 2.4;
-          const distance = radius * 0.88 * Math.sqrt((k + 0.5) / count);
-          this.addFlame(x + Math.cos(angle) * distance, y + Math.sin(angle) * distance, k);
-        }
+      if (kind === 2) {
+        this.put(shapes.lamplight(radius * PPU, Math.floor(this.now / 70) % shapes.BEAMS), x, y);
+        continue;
       }
+      const id = to.zones[i]!;
+      const left = to.zones[i + 5]! / 10;
+      const since = this.spills.get(id) ?? this.now;
+      spills.set(id, since);
+      // Runs out quickly after the splash and draws back in at the end.
+      const step = Math.max(1, Math.min(shapes.SPREAD, 1 + Math.floor((this.now - since) / 45), Math.ceil((left / 0.4) * shapes.SPREAD)));
+      if (kind === 0) this.put(shapes.puddle(radius * PPU, step, id % 3), x, y);
+      else this.addFire(x, y, radius, step, id);
+    }
+    this.spills = spills;
+  }
+
+  /** Burning oil: a few tongues of different sizes stand in it, so that enemies walk between them. */
+  private addFire(x: number, y: number, radius: number, step: number, seed: number): void {
+    this.put(shapes.blaze(radius * PPU, step, Math.floor(this.now / 160) & 3), x, y);
+    const reach = radius * (step / shapes.SPREAD) * 0.8;
+    const count = Math.round(radius * radius * 1.5);
+    for (let k = 0; k < count; k++) {
+      const angle = k * 2.4 + seed;
+      const out = Math.sqrt((k + 0.4) / count);
+      const size = Math.min(step - 2, out < 0.45 ? 2 : out < 0.8 ? 1 : 0);
+      this.stand(this.flameOf(Math.max(0, size), k + seed), x + Math.cos(angle) * reach * out, y + Math.sin(angle) * reach * out * 0.92);
+    }
+    for (let k = 0; k < 7; k++) { // embers
+      const life = (this.now / 900 + townHash(k + seed, 41)) % 1;
+      const ex = this.px(x + (townHash(k + seed, 42) - 0.5) * radius * 1.4 + Math.sin(life * 6 + k) * 0.2);
+      this.embers.push([ex, this.px(y + (townHash(k + seed, 43) - 0.5) * radius - life * 2.4), life < 0.5 ? '#ffd05a' : '#f08a3c']);
     }
   }
 
-  private addFlame(x: number, y: number, seed: number): void {
-    this.put(shapes.flame(Math.floor(this.now / 110 + seed * 1.3) & 3), x, y);
+  private flameOf(size: number, seed: number): Shape {
+    return shapes.fire(size, Math.floor(this.now / 70 + seed * 2.7) % shapes.FIRE_STEPS);
   }
 
   private addPickups(from: Snapshot, to: Snapshot, t: number): void {
@@ -333,7 +426,56 @@ export class Renderer {
       for (let k = 0; k < 26; k++) {
         const out = ((townHash(k, 30) + this.now / 500) % 1) * 0.92 + 0.08; // every flame flies outward again and again
         const side = angle + (townHash(k, 31) - 0.5) * POWERS.flame.arc;
-        this.addFlame(x + Math.cos(side) * POWERS.flame.range * out, y + Math.sin(side) * POWERS.flame.range * out, k);
+        this.stand(this.flameOf(out < 0.3 ? 0 : out < 0.75 ? 1 : 2, k), x + Math.cos(side) * POWERS.flame.range * out, y + Math.sin(side) * POWERS.flame.range * out);
+      }
+    }
+  }
+
+  /** Bottles and barrels on their way, turning over in an arc. */
+  private addThrown(from: Snapshot, to: Snapshot, t: number): void {
+    const before = indexById(from.thrown, THROWN_STRIDE);
+    for (let i = 0; i < to.thrown.length; i += THROWN_STRIDE) {
+      const [id, kind, x1, y1, x2, y2, done] = to.thrown.slice(i, i + THROWN_STRIDE) as [number, number, number, number, number, number, number];
+      const o = before.get(id);
+      const part = lerp(o === undefined ? 0 : from.thrown[o + 6]!, done, t) / 100;
+      const x = lerp(x1, x2, part) / COORD_SCALE;
+      const y = lerp(y1, y2, part) / COORD_SCALE;
+      const height = Math.sin(part * Math.PI) * 2.4 + (1 - part) * 0.8;
+      const list = turns(kind === 0 ? 'bottle' : 'keg');
+      this.put(shapes.shadow(kind === 0 ? 5 : 8), x, y);
+      const spin = (x2 < x1 ? -1 : 1) * part * Math.PI * (kind === 0 ? 5 : 3) - Math.PI / 2;
+      this.add(list[turnOf(spin, list.length)]!, x, y - height, 'normal', y + 1);
+      if (kind === 1) for (let k = 1; k < 5; k++) {
+        const past = Math.max(0, part - k * 0.05);
+        const up = Math.sin(past * Math.PI) * 2.4 + (1 - past) * 0.8;
+        this.embers.push([this.px(lerp(x1, x2, past) / COORD_SCALE), this.px(lerp(y1, y2, past) / COORD_SCALE - up) - k, k < 3 ? '#ffd05a' : '#f08a3c']);
+      }
+    }
+  }
+
+  /** Ages all effects, and adds those that stand between the figures: enemies just killed and opened chests. */
+  private addFallen(dt: number): void {
+    this.effects = this.effects.filter((e) => (e.age += dt) < EFFECT_SECONDS[e.effect[0]]);
+    for (const { effect, age } of this.effects) {
+      const x = effect[1]! / COORD_SCALE;
+      const y = effect[2]! / COORD_SCALE;
+      if (effect[0] === 'kill') {
+        const kind = ENEMY_KINDS[effect[3]!]!;
+        if (kind === 'boss') continue;
+        const angle = effect[4]! / 100;
+        const progress = age / EFFECT_SECONDS.kill;
+        const out = (1 - (1 - progress) ** 2) * 0.9;
+        const fx = x + Math.cos(angle) * out;
+        const fy = y + Math.sin(angle) * out;
+        const { radius } = ENEMIES[kind];
+        if (progress < 0.6) this.add(walking(kind, facingOf(angle + Math.PI), 1), fx, fy + radius * 0.4 - Math.sin(progress * 5) * 0.25, 'hit', fy, 1 - progress);
+        if (progress > 0.35) this.stand(shapes.puff(radius * PPU * 1.1, Math.min(3, Math.floor((progress - 0.35) * 6)), '#fffaf0'), fx, fy);
+      } else if (effect[0] === 'chest') {
+        const free = effect[3] === 1;
+        const name = free ? 'chestFree' : 'chest';
+        const alpha = Math.min(1, (EFFECT_SECONDS.chest - age) / 0.4);
+        this.put(shapes.shadow(12), x, y);
+        this.add(frame(age < 0.07 ? name : `${name}Open/${age < 0.16 ? 0 : 1}`), x, y + 0.2, 'normal', y, alpha);
       }
     }
   }
@@ -349,7 +491,10 @@ export class Renderer {
       const x = blend(from.enemies[o + 2], to.enemies[i + 2]!, o < 0 ? 1 : t);
       const y = blend(from.enemies[o + 3], to.enemies[i + 3]!, o < 0 ? 1 : t);
       const frozen = (flags & ENEMY_FROZEN_FLAG) !== 0;
-      const { facing } = o < 0 ? this.heading(id, 0, 0) : this.heading(id, to.enemies[i + 2]! - from.enemies[o + 2]!, to.enemies[i + 3]! - from.enemies[o + 3]!);
+      const hit = (flags & ENEMY_HIT_FLAG) !== 0;
+      // While a hit throws it back, it goes on looking where it was going.
+      const heading = o < 0 || hit ? this.heading(id, 0, 0) : this.heading(id, to.enemies[i + 2]! - from.enemies[o + 2]!, to.enemies[i + 3]! - from.enemies[o + 3]!);
+      const { facing } = heading;
       const radius = ENEMIES[kind].radius;
       this.put(shapes.shadow(radius * PPU * 1.15), x, y);
       let look = facing;
@@ -359,7 +504,7 @@ export class Renderer {
         look = facingOf(angle);
         this.drawShieldSide(x, y, radius + 0.35, angle);
       }
-      const variant = flags & ENEMY_HIT_FLAG ? 'hit' : frozen ? 'frozen' : 'normal';
+      const variant = this.flashing(heading, hit) ? 'hit' : frozen ? 'frozen' : 'normal';
       this.add(walking(kind, look, frozen ? 1 : this.step(id)), x, y + radius * 0.4, variant);
     }
   }
@@ -390,24 +535,50 @@ export class Renderer {
       for (const v of [-half, half]) strip(-1, v - 1, end + 1, v + 1, '#fffaf0');
       for (const u of [0, end]) strip(u - 1, -half + 1, u + 1, half - 1, '#fffaf0');
     }
-    this.put(shapes.shadow(ENEMIES.boss.radius * PPU * 1.3), x, y);
+    const air = b.state === 'leap' && b.leap ? lerp(from.boss?.state === 'leap' ? (from.boss.leap?.air ?? 0) : 0, b.leap.air, t) / 100 : 0;
+    const height = Math.sin(air * Math.PI) * 6;
+    if (b.leap) this.drawLanding(b.leap, lerp(from.boss?.leap?.warning ?? 0, b.leap.warning, t) / 100);
+    this.put(shapes.shadow(ENEMIES.boss.radius * PPU * (1.3 - height * 0.08)), x, y);
     const pace = b.state === 'charge' ? 70 : 220;
-    const frameIndex = b.state === 'windup' ? 0 : Math.floor(this.now / pace) & 1;
-    const shake = b.state === 'windup' ? Math.sin(this.now / 18) * 0.06 : 0;
-    this.add(walking('boss', facingOf(angle), frameIndex), x + shake, y + 0.8, b.state === 'windup' && Math.floor(this.now / 90) % 3 === 0 ? 'hit' : 'normal');
+    const waits = b.state === 'windup' || b.state === 'crouch';
+    const frameIndex = waits || b.state === 'leap' ? 0 : Math.floor(this.now / pace) & 1;
+    const shake = waits ? Math.sin(this.now / 18) * 0.06 : 0;
+    const heading = this.heading(BOSS_KEY, 0, 0);
+    const white = this.flashing(heading, b.hit) || (b.state === 'windup' && Math.floor(this.now / 90) % 3 === 0);
+    const low = b.state === 'crouch' ? 0.35 : 0;
+    this.add(walking('boss', facingOf(angle), frameIndex), x + shake, y + 0.8 + low - height, white ? 'hit' : 'normal', height > 0 ? Infinity : y);
+  }
+
+  /** Where the boss will come down: the circle fills up until it does. */
+  private drawLanding(leap: { x: number; y: number; radius: number }, gone: number): void {
+    const { painter } = this;
+    const x = this.px(leap.x / COORD_SCALE);
+    const y = this.px(leap.y / COORD_SCALE);
+    const r = (leap.radius / COORD_SCALE) * PPU;
+    painter.disc(x, y, r, '#e2574c50');
+    painter.disc(x, y, r * gone, '#e2574c80');
+    painter.ring(x, y, r, 5, INK);
+    painter.ring(x, y, r, 3, Math.floor(this.now / 90) & 1 ? '#fffaf0' : '#ff6a5c');
+    for (let k = 0; k < 4; k++) { // marks closing in on the middle
+      const angle = (k * Math.PI) / 2 + Math.PI / 4;
+      const out = r * (1.25 - gone * 0.6);
+      for (const [size, color] of [[8, INK], [5, '#fffaf0']] as const) {
+        painter.rect(Math.round(x + Math.cos(angle) * out - size / 2), Math.round(y + Math.sin(angle) * out - size / 2), size, size, color);
+      }
+    }
   }
 
   private addPlayer(at: Point, to: Snapshot, i: number, character: string): void {
     const o = i * PLAYER_STRIDE;
     const status = to.players[o + 4]!;
     const color = i % PLAYER_COLORS.length;
-    const last = this.headings.get(PLAYER_KEYS - i * 2) ?? { vx: at.x, vy: at.y, facing: 0 };
+    const last = this.headings.get(PLAYER_KEYS - i * 2) ?? { vx: at.x, vy: at.y, facing: 0, flashed: 0 };
     const own = this.self?.index === i ? this.self : null;
     const moved = own ? own.angle !== null : Math.hypot(at.x - last.vx, at.y - last.vy) / Math.max(0.001, this.dt) > 0.5;
     const heading = this.heading(PLAYER_KEYS - i * 2 - 1, (at.x - last.vx) * 200, (at.y - last.vy) * 200);
     if (own && own.angle !== null) heading.facing = facingOf(own.angle); // turns with the input, not after it
     const { facing } = heading;
-    this.seen.set(PLAYER_KEYS - i * 2, { vx: at.x, vy: at.y, facing: 0 });
+    this.seen.set(PLAYER_KEYS - i * 2, { vx: at.x, vy: at.y, facing: 0, flashed: 0 });
     this.put(shapes.shadow(9), at.x, at.y + 0.2);
     if (status === 0) {
       this.put(shapes.footRing(14, PLAYER_COLORS[color]!), at.x, at.y + 0.2);
@@ -417,6 +588,7 @@ export class Renderer {
   }
 
   private drawShots(from: Snapshot, to: Snapshot, t: number): void {
+    for (const [x, y, color] of this.embers) this.painter.rect(x, y, 2, 2, color);
     const before = indexById(from.shots, SHOT_STRIDE);
     for (let i = 0; i < to.shots.length; i += SHOT_STRIDE) {
       const o = before.get(to.shots[i]!) ?? -1;
@@ -428,53 +600,154 @@ export class Renderer {
       if (look === 'hostile') {
         this.put(shapes.shadow(r), x, y + 0.35);
         this.put(shapes.orb(r, '#e8402f', '#a92a3a'), x, y);
-      } else if (look === 'spark') this.put(shapes.orb(Math.max(3, r), '#ff9a3c', '#d9483a'), x, y);
-      else if (look === 'ring') this.put(shapes.hoop(r), x, y);
-      else {
-        let angle = this.now / 90;
-        if (look === 'knife' && o >= 0) angle = Math.atan2(to.shots[i + 3]! - from.shots[o + 3]!, to.shots[i + 2]! - from.shots[o + 2]!);
-        const list = turns(look === 'goldaxe' ? 'axe' : look);
-        const picture = list[turnOf(angle, list.length)]!;
-        this.painter.sprite(picture, this.px(x), this.px(y));
+      } else if (look === 'ring') this.put(shapes.buoy(r, Math.floor(this.now / 45) % shapes.BUOY_STEPS), x, y);
+      else if (look === 'blade') {
+        const list = turns('helm');
+        this.painter.sprite(list[Math.floor(this.now / 40) % list.length]!, this.px(x), this.px(y));
+      } else if (look === 'spark' || look === 'knife') {
+        if (o < 0) continue; // its direction shows only with the second message, 50 ms later
+        const angle = Math.atan2(to.shots[i + 3]! - from.shots[o + 3]!, to.shots[i + 2]! - from.shots[o + 2]!);
+        this.drawTrail(x, y, angle, look === 'spark');
+        const list = turns(look === 'spark' ? 'flare' : 'harpoon');
+        this.painter.sprite(list[turnOf(angle, list.length)]!, this.px(x), this.px(y));
+      } else {
+        const list = turns(look);
+        this.painter.sprite(list[turnOf(this.now / 80 + to.shots[i]!, list.length)]!, this.px(x), this.px(y));
       }
     }
   }
 
-  private drawEffects(dt: number): void {
-    const secondsOf = (e: LiveEffect) => (e.effect[0] === 'burst' ? BURST_SECONDS : EFFECT_SECONDS);
-    this.effects = this.effects.filter((e) => (e.age += dt) < secondsOf(e));
+  /** Smoke and sparks behind a flare, or a streak behind a harpoon. */
+  private drawTrail(x: number, y: number, angle: number, burning: boolean): void {
+    const [px, py, cos, sin] = [this.px(x), this.px(y), Math.cos(angle), Math.sin(angle)];
+    for (let k = 1; k <= 5; k++) {
+      const back = 5 + k * (burning ? 4 : 5);
+      const sway = burning ? Math.sin(this.now / 40 + k * 2) * k * 0.4 : 0;
+      const size = burning ? (k < 3 ? 3 : 2) : 1;
+      const color = burning ? ['#fff0a0', '#ffc258', '#f08a3c', '#9a8f9acc', '#9a8f9a80'][k - 1]! : k < 3 ? '#fffaf0cc' : '#fffaf070';
+      this.painter.rect(Math.round(px - cos * back - sin * sway - size / 2), Math.round(py - sin * back + cos * sway - size / 2), size, size, color);
+    }
+  }
+
+  private drawEffects(to: Snapshot, playerAt: (i: number) => Point): void {
     for (const live of this.effects) {
       const { effect, age } = live;
       const [kind, ...raw] = effect;
+      if (kind === 'kill' || kind === 'chest') continue; // drawn among the figures
       const [x = 0, y = 0, a = 0, b = 0] = raw.map((v) => v / COORD_SCALE);
-      const progress = age / secondsOf(live);
+      const progress = age / EFFECT_SECONDS[kind];
+      const third = Math.min(2, Math.floor(progress * 3));
       if (kind === 'arc') {
         const angle = raw[2]! / 100;
         const half = WEAPONS.chain.arc / 2;
-        this.put(shapes.slash(b * PPU, turnOf(angle, TURNS), TURNS, half, Math.min(2, Math.floor(progress * 3))), x, y);
+        const charged = raw[4] === 1;
+        const { x: px, y: py } = playerAt((live.owner ??= this.closest(to, raw[0]!, raw[1]!)));
+        this.put(shapes.spray(b * PPU, turnOf(angle, TURNS), TURNS, half, third, charged), px, py);
         const swing = angle - half + progress * 2 * half;
-        this.drawChain(x, y, swing, b * 0.72);
+        this.drawChain(px, py, swing, b * 0.78, charged);
       } else if (kind === 'burst') {
         for (const [color, width] of [[INK, 14], [POWER_COLORS[POWER_IDS[raw[3]!]!], 10], ['#fffaf0', 4]] as const) {
           this.painter.ring(this.px(x), this.px(y), a * PPU * progress, width, color);
         }
-      } else {
-        const [x1, y1, x2, y2] = kind === 'jump' ? [x, y, a, b] : [x + 1, y - 9, x, y];
+      } else if (kind === 'land') this.drawSplash(x, y, a, raw[3]!, progress);
+      else {
         const seed = Math.floor(x * 7 + y * 13) + Math.floor(progress * 3);
-        shapes.zigzag(this.painter, x1 * PPU, y1 * PPU, x2 * PPU, y2 * PPU, seed, kind === 'jump' ? 1 : progress < 0.6 ? 3 : 1);
-        this.put(shapes.orb(kind === 'jump' ? 4 : 7, '#ffe58a', '#f2b632'), x2, y2);
+        if (kind === 'jump') shapes.zigzag(this.painter, x * PPU, y * PPU, a * PPU, b * PPU, seed, 1);
+        else {
+          this.put(shapes.cloud(progress < 0.3), x, y - 5.6);
+          shapes.zigzag(this.painter, (x + 0.2) * PPU, (y - 5.1) * PPU, x * PPU, y * PPU, seed, progress < 0.6 ? 3 : 1);
+        }
+        const [hx, hy] = kind === 'jump' ? [a, b] : [x, y];
+        this.put(shapes.orb(kind === 'jump' ? 4 : 6, '#ffe58a', '#f2b632'), hx, hy);
+        this.spread(hx, hy, 6, 0.3 + progress * 1.1, seed, 2, ['#fffaf0', '#ffe58a']);
       }
     }
   }
 
+  /** Index of the player nearest to a point in message units. */
+  private closest(to: Snapshot, x: number, y: number): number {
+    let best = 0;
+    let least = Infinity;
+    for (let i = 0; i * PLAYER_STRIDE < to.players.length; i++) {
+      const d = Math.hypot(to.players[i * PLAYER_STRIDE]! - x, to.players[i * PLAYER_STRIDE + 1]! - y);
+      if (d < least) [best, least] = [i, d];
+    }
+    return best;
+  }
+
+  /** Small squares flying apart from a point. */
+  private spread(x: number, y: number, count: number, reach: number, seed: number, size: number, colors: readonly string[]): void {
+    for (let k = 0; k < count; k++) {
+      const angle = (k / count) * Math.PI * 2 + townHash(seed + k, 51);
+      const out = reach * (0.6 + 0.4 * townHash(seed + k, 52));
+      this.painter.rect(this.px(x + Math.cos(angle) * out), this.px(y + Math.sin(angle) * out * 0.8), size, size, colors[k % colors.length]!);
+    }
+  }
+
+  /** A bottle breaks, a barrel bursts into flames, or the boss comes down. */
+  private drawSplash(x: number, y: number, radius: number, what: number, progress: number): void {
+    const seed = Math.floor(x * 31 + y * 17);
+    const out = 1 - (1 - progress) ** 2;
+    const step = Math.min(3, Math.floor(progress * 4));
+    const hop = Math.sin(progress * Math.PI) * 0.7;
+    if (what === 0) {
+      if (progress < 0.7) this.spread(x, y - hop, 12, radius * 0.8 * out + 0.2, seed, progress < 0.4 ? 3 : 2, ['#352b44', '#5c4a78', '#8fcf97']);
+      return;
+    }
+    const pictures = what === 1 ? 6 : 12;
+    for (let k = 0; k < pictures; k++) {
+      const angle = (k / pictures) * Math.PI * 2 + 0.3;
+      const color = what === 1 ? (step < 1 ? '#ffd05a' : step < 2 ? '#f08a3c' : '#5a4a5ecc') : k % 2 ? '#e8dcc4' : '#c9b99f';
+      const far = radius * (what === 1 ? 0.55 : 0.95) * out;
+      this.put(shapes.puff(what === 1 ? 12 : 13, step, color), x + Math.cos(angle) * far, y + Math.sin(angle) * far * 0.85 - (what === 1 ? progress : 0));
+    }
+    this.spread(x, y - hop, 14, radius * 1.1 * out, seed, 3, what === 1 ? ['#7c4a2a', '#ffd05a', '#4d4a5c'] : ['#8f7f68', '#c9b99f']);
+    if (what === 2 && progress < 0.5) {
+      this.painter.ring(this.px(x), this.px(y), radius * PPU * (0.7 + out * 0.6), 6, INK);
+      this.painter.ring(this.px(x), this.px(y), radius * PPU * (0.7 + out * 0.6), 3, '#fffaf0');
+    }
+  }
+
+  /** What came out of a chest: the item rises over it in a turning light, with its name and effect. */
+  private drawGains(dt: number): void {
+    const { painter } = this;
+    this.gains = this.gains.filter((g) => (g.age += dt) < GAIN_SECONDS);
+    // Taken from the end, so that of several items from one chest only the newest is written out.
+    const top = this.gains.findLast((g) => g.age >= 0);
+    for (const g of this.gains) {
+      if (g.age < 0) continue;
+      const rise = Math.min(1, g.age / 0.45);
+      const up = 0.4 + (1 - (1 - rise) ** 3) * 1.9 + (rise === 1 ? Math.sin(g.age * 4) * 0.06 : 0);
+      const picture = frame(`item/${g.item}`);
+      const alpha = Math.min(1, (GAIN_SECONDS - g.age) / 0.3, g === top ? 1 : 0.35);
+      const x = this.px(g.x);
+      const y = this.px(g.y - up);
+      if (g === top) {
+        const long = 26 * rise * alpha;
+        for (let k = 0; k < 8; k++) {
+          const angle = (k / 8) * Math.PI * 2 + g.age * 0.9;
+          const [c1, s1, c2, s2] = [Math.cos(angle - 0.17), Math.sin(angle - 0.17), Math.cos(angle + 0.17), Math.sin(angle + 0.17)];
+          painter.quad([x, y, x + c1 * long, y + s1 * long, x + c2 * long, y + s2 * long, x, y], '#ffe58a80');
+        }
+        painter.disc(x, y, 13 * rise, '#fff6cc90');
+        const { label, text, max } = ITEMS[g.item];
+        if (rise > 0.6) {
+          this.text(`${label} ${g.level}/${max}`, g.x, g.y - up - 2, 0.66, alpha);
+          this.text(text, g.x, g.y - up - 1.25, 0.55, alpha);
+        }
+      }
+      painter.sprite(picture, x - Math.round(picture.w / 2) + picture.ax, y - Math.round(picture.h / 2) + picture.ay, g.age < 0.1 ? 'hit' : 'normal', alpha);
+    }
+  }
+
   /** The guardian's anchor on its chain. */
-  private drawChain(x: number, y: number, angle: number, length: number): void {
+  private drawChain(x: number, y: number, angle: number, length: number, charged: boolean): void {
     const links = Math.floor(length / 0.26);
     for (let k = 2; k < links; k++) {
       const lx = Math.round(this.px(x) + Math.cos(angle) * k * 0.26 * PPU);
       const ly = Math.round(this.px(y) + Math.sin(angle) * k * 0.26 * PPU);
       this.painter.rect(lx - 2, ly - 2, 4, 4, INK);
-      this.painter.rect(lx - 1, ly - 1, 2, 2, k % 2 ? '#8fa3bd' : '#5f7490');
+      this.painter.rect(lx - 1, ly - 1, 2, 2, charged ? (k + Math.floor(this.now / 40)) % 3 ? '#ffe58a' : '#fffaf0' : k % 2 ? '#8fa3bd' : '#5f7490');
     }
     const list = turns('anchor');
     this.painter.sprite(list[turnOf(angle, list.length)]!, this.px(x + Math.cos(angle) * length), this.px(y + Math.sin(angle) * length));

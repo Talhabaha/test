@@ -3,7 +3,7 @@ import { INK, packed, type Painter, type Shape } from './painter.ts';
 
 export type Paint = string | null;
 
-const MAX_KEPT = 300;
+const MAX_KEPT = 900;
 const kept = new Map<string, Shape>();
 
 /** Asks for the color of every pixel; the middle of the picture is 0, 0. */
@@ -36,6 +36,39 @@ function stamp(key: string, halfWidth: number, halfHeight: number, paint: (x: nu
   return shape;
 }
 
+type Job = () => unknown;
+const waiting: Job[] = [];
+
+/** Has shapes made before they are needed; first ones first. */
+export function prepare(jobs: Job[]): void {
+  waiting.push(...jobs);
+}
+
+/** Makes waiting shapes until the time is used up, at least one. Says whether more are waiting. */
+export function work(ms: number): boolean {
+  const until = performance.now() + ms;
+  do waiting.shift()?.();
+  while (waiting.length > 0 && performance.now() < until);
+  return waiting.length > 0;
+}
+
+const each = <T>(n: number, make: (i: number) => T): T[] => Array.from({ length: n }, (_, i) => make(i));
+
+/** Shapes that every run needs. */
+export const common = (): Job[] => [
+  ...each(3 * FIRE_STEPS, (i) => () => fire(Math.floor(i / FIRE_STEPS), i % FIRE_STEPS)),
+  () => compass(5 * 16), () => cloud(false), () => cloud(true), gem,
+];
+
+/** Shapes of one weapon at one size, r in pixels. */
+export const forWeapon = (kind: 'swing' | 'light' | 'oil' | 'blaze' | 'buoy', r: number, turns = 0, half = 0, charged = false): Job[] => {
+  if (kind === 'swing') return each(turns * 3, (i) => () => spray(r, i % turns, turns, half, Math.floor(i / turns), charged));
+  if (kind === 'light') return each(BEAMS, (i) => () => lamplight(r, i));
+  if (kind === 'oil') return each(3 * SPREAD, (i) => () => puddle(r, (i % SPREAD) + 1, Math.floor(i / SPREAD)));
+  if (kind === 'blaze') return each(4 * SPREAD, (i) => () => blaze(r, (i % SPREAD) + 1, Math.floor(i / SPREAD)));
+  return each(BUOY_STEPS, (i) => () => buoy(r, i));
+};
+
 export const shadow = (r: number) =>
   stamp(`shadow${Math.round(r)}`, r, r * 0.5, (x, y) => (Math.hypot(x, y * 2) <= r ? '#4a3f5855' : null));
 
@@ -45,27 +78,84 @@ export const footRing = (r: number, color: string) =>
     return d > r || d < r - 3.2 ? null : d < r - 1.6 ? '#fffaf0' : color;
   });
 
-export const pool = (r: number) =>
-  stamp(`pool${Math.round(r / 2)}`, r, r, (x, y) => {
-    const d = Math.hypot(x, y) / (r * (0.95 + 0.05 * Math.sin(Math.atan2(y, x) * 5 + r)));
-    if (d > 1) return null;
-    const gleam = Math.abs(x + r * 0.35) < r * 0.22 && Math.abs(y + r * 0.45) < 1.5;
-    return d > 1 - 1.5 / r ? INK : gleam ? '#b3a6ee' : d > 0.84 ? '#4a3f8cdd' : '#352c66dd';
+/** Repeatable value from 0 to 1 for a grid cell. */
+const noise = (x: number, y: number, seed: number) => {
+  const s = Math.sin(x * 127.1 + y * 311.7 + seed * 74.7) * 43758.5453;
+  return s - Math.floor(s);
+};
+
+/** Outline of spilled oil, as a share of r: lobes, never a perfect circle. */
+const spill = (angle: number, seed: number) =>
+  0.84 + 0.07 * Math.sin(angle * 3 + seed) + 0.06 * Math.sin(angle * 5 - seed * 2) + 0.03 * Math.sin(angle * 9 + seed * 3);
+
+export const SPREAD = 4;
+/** Spilled oil with the bottle's shards. It spreads over the steps 1 to SPREAD. */
+export const puddle = (r: number, step: number, look: number) =>
+  stamp(`puddle${Math.round(r / 2)}/${step}/${look}`, r, r, (x, y) => {
+    const size = r * (0.4 + (0.6 * step) / SPREAD);
+    const d = Math.hypot(x, y) / size;
+    const edge = spill(Math.atan2(y, x), look * 2);
+    if (d > edge) return d < 1 && noise(Math.floor(x / 3), Math.floor(y / 3), look) > 0.93 ? '#2b2436' : null; // splashes
+    if (Math.abs(x) < 9 && Math.abs(y) < 6 && noise(Math.floor(x / 2), Math.floor(y / 2), look + 9) > 0.84) return '#7fb884';
+    if (d > edge - 1.6 / size) return INK;
+    const band = Math.sin((x * 0.8 + y * 1.7) * 0.13 + Math.sin(x * 0.11 + look) * 1.6);
+    if (d < edge * 0.86 && band > 0.93) return '#8d79b8';
+    if (d < edge * 0.86 && band > 0.82) return '#5c4a78';
+    if (Math.hypot(x + size * 0.34, (y + size * 0.42) * 1.8) < size * 0.16) return '#d9cfe8';
+    return '#352b44f0';
   });
 
-export const embers = (r: number) =>
-  stamp(`embers${Math.round(r / 2)}`, r, r, (x, y) => {
+/** Burning oil: scorched at the rim, glowing where it is hottest. */
+export const blaze = (r: number, step: number, glow: number) =>
+  stamp(`blaze${Math.round(r / 2)}/${step}/${glow}`, r, r, (x, y) => {
+    const size = r * (0.4 + (0.6 * step) / SPREAD);
+    const d = Math.hypot(x, y) / size;
+    const edge = spill(Math.atan2(y, x), 1);
+    if (d > edge) return null;
+    if (d > edge - 1.6 / size) return INK;
+    const heat = (1 - d / edge) * 0.75 + 0.3 * Math.sin(x * 0.17 + glow * 1.6) * Math.sin(y * 0.23 - glow * 1.6) + (noise(Math.floor(x / 2), Math.floor(y / 2), 3) - 0.5) * 0.16;
+    return heat > 0.62 ? '#ffc258' : heat > 0.4 ? '#f08a3c' : heat > 0.22 ? '#c9452f' : heat > 0.1 ? '#7a2f35' : '#3a2636f2';
+  });
+
+const FIRES = [[5, 13], [7, 20], [10, 29]] as const;
+export const FIRE_STEPS = 8;
+/** Burning tongues in three sizes, 0 to 2. The base is at the picture's middle. */
+export const fire = (size: number, step: number) => {
+  const [wide, tall] = FIRES[size]!;
+  const turn = (step / FIRE_STEPS) * Math.PI * 2;
+  /** How far inside a tongue a pixel is, 0 at its edge and 1 in the middle. */
+  const tongue = (x: number, up: number, at: number, w: number, h: number, phase: number) => {
+    const t = up / (h * (0.86 + 0.14 * Math.sin(turn + phase)));
+    if (t < 0 || t > 1) return 0;
+    const middle = at + Math.sin(t * 4.5 - turn + phase) * w * 0.42 * t;
+    return 1 - Math.abs(x - middle) / (w * (1 - t) ** 0.75 * (0.6 + 0.4 * Math.min(1, t * 5)));
+  };
+  return stamp(`fire${size}/${step}`, wide + 3, tall + 1, (x, y) => {
+    const up = 1.5 - y;
+    if (up < 0) return null;
+    const heat = Math.max(
+      tongue(x, up, 0, wide * 0.72, tall, 0),
+      tongue(x, up, -wide * 0.55, wide * 0.42, tall * 0.55, 2.1),
+      tongue(x, up, wide * 0.55, wide * 0.42, tall * 0.66, 4.2),
+    ) - (up / tall) * 0.22;
+    if (heat <= 0) return null;
+    return heat > 0.66 ? '#fff4c4' : heat > 0.42 ? '#ffd05a' : heat > 0.18 ? '#f08a3c' : '#d9483a';
+  });
+};
+
+export const BEAMS = 24;
+/** Light of a turning lighthouse lamp on the ground: two beams, which look the same after half a turn. */
+export const lamplight = (r: number, step: number) =>
+  stamp(`lamp${Math.round(r)}/${step}`, r, r, (x, y) => {
     const d = Math.hypot(x, y) / r;
-    return d > 1 ? null : d > 0.93 ? '#d9483a' : d > 0.72 ? '#f08a3ccc' : '#ffc258bb';
-  });
-
-/** Gold ring with gaps that move with the step, over a faint glow. */
-export const aura = (r: number, step: number) =>
-  stamp(`aura${Math.round(r)}/${step}`, r, r, (x, y) => {
-    const d = Math.hypot(x, y);
-    if (d > r) return null;
-    const dash = (Math.atan2(y, x) / (Math.PI * 2)) * 16 + step / 4;
-    return d > r - 2 ? (dash - Math.floor(dash) < 0.7 ? '#e39a1c' : null) : d > r - 3 ? '#fff4c4aa' : '#ffd05a30';
+    if (d > 1) return null;
+    if (d > 1 - 2 / r) return '#ffd668cc';
+    const angle = Math.atan2(y, x) - (step / BEAMS) * Math.PI;
+    const off = Math.abs(Math.asin(Math.sin(angle)));
+    const checker = (Math.floor(x) + Math.floor(y)) & 1;
+    if (off < 0.2) return '#fff6cc99';
+    if (off < 0.34) return checker ? '#fff6cc80' : '#ffdf8a59';
+    return d > 0.86 && checker ? '#ffd66855' : '#ffdf8a38';
   });
 
 export const orb = (r: number, body: string, shade: string) =>
@@ -74,20 +164,30 @@ export const orb = (r: number, body: string, shade: string) =>
     return d > r ? null : Math.hypot(x + r * 0.3, y + r * 0.35) < r * 0.36 ? '#fff8e4' : x + y > r * 0.55 ? shade : body;
   }, true);
 
-export const hoop = (r: number) =>
-  stamp(`hoop${Math.round(r)}`, r, r, (x, y) => {
-    const d = Math.hypot(x, y);
-    return d > r || d < r - 4 ? null : x + y < -r * 0.5 ? '#fff0b0' : x + y > r * 0.6 ? '#c07f1e' : '#f2b632';
+export const BUOY_STEPS = 6;
+/** Life buoy seen from above; its four bands turn over the steps. */
+export const buoy = (r: number, step: number) =>
+  stamp(`buoy${Math.round(r)}/${step}`, r, r, (x, y) => {
+    const d = Math.hypot(x, y) / r;
+    if (d > 1 || d < 0.42) return null;
+    const part = ((Math.atan2(y, x) / (Math.PI / 2) - step / BUOY_STEPS) % 1 + 1) % 1;
+    const light = (x + y) / r;
+    if (part < 0.36) return light > 0.45 ? '#cfc6d6' : '#fffaf0';
+    return light > 0.45 ? '#a8383f' : light < -0.6 && d < 0.85 ? '#ff8a76' : '#e2574c';
   }, true);
 
-/** Crescent of a swing; thins out over its steps 0, 1, 2. */
-export const slash = (r: number, turn: number, turns: number, half: number, step: number) => {
+const SPRAY = ['#ffffff', '#cdeeee', '#7fc4cf'] as const;
+const CHARGE = ['#fffaf0', '#ffe58a', '#f2a832'] as const;
+/** Sea spray thrown up by a swing; breaks into drops over its steps 0, 1, 2. charged is the lightning version. */
+export const spray = (r: number, turn: number, turns: number, half: number, step: number, charged: boolean) => {
   const middle = (turn / turns) * Math.PI * 2;
   const mx = Math.cos(middle);
   const my = Math.sin(middle);
   const reach = Math.cos(half);
-  const thick = [0.36, 0.26, 0.12][step]!;
-  return stamp(`slash${Math.round(r / 2)}/${turn}/${step}`, r, r, (x, y) => {
+  const thick = [0.3, 0.26, 0.2][step]!;
+  const holes = [0.12, 0.42, 0.74][step]!;
+  const [crest, body, deep] = charged ? CHARGE : SPRAY;
+  return stamp(`spray${Math.round(r / 2)}/${turn}/${step}/${charged}`, r, r, (x, y) => {
     const far = Math.sqrt(x * x + y * y);
     const d = far / r;
     if (d > 1 || d < 1 - thick) return null; // most of the picture is empty
@@ -95,9 +195,31 @@ export const slash = (r: number, turn: number, turns: number, half: number, step
     if (along <= reach) return null;
     const u = Math.acos(Math.min(1, along)) / half;
     const inside = (1 - d) / ((1 - u * u) * thick);
-    return inside > 1 ? null : inside < 0.3 ? '#fffaf0' : inside < 0.62 ? '#a9d2f2' : '#4a8fd0';
-  }, true);
+    if (inside > 1 || noise(Math.floor(x / 2), Math.floor(y / 2), step) < holes * (0.35 + inside)) return null;
+    return inside < 0.3 ? crest : inside < 0.65 ? body : deep;
+  });
 };
+
+const PUFFS = [[-11, 1, 6], [-4, -3, 8], [5, -2, 7], [12, 2, 5], [0, 3, 7]] as const;
+/** Storm cloud that a lightning bolt comes from. */
+export const cloud = (charged: boolean) =>
+  stamp(`cloud${charged}`, 18, 11, (x, y) => {
+    let best = -1;
+    let top = 0;
+    for (const [cx, cy, r] of PUFFS) {
+      const inside = 1 - Math.hypot(x - cx, (y - cy) * 1.15) / r;
+      if (inside > best) [best, top] = [inside, (y - cy) / r];
+    }
+    if (best < 0) return null;
+    return charged ? (top < -0.2 ? '#fffaf0' : '#d5dcf0') : top < -0.35 ? '#a9b4cc' : top < 0.25 ? '#7b86a4' : '#565f80';
+  }, true);
+
+/** Dust or smoke, thinning out over the steps 0 to 3. */
+export const puff = (r: number, step: number, color: string) =>
+  stamp(`puff${Math.round(r)}/${step}${color}`, r, r, (x, y) => {
+    const d = Math.hypot(x, y) / r;
+    return d > 0.7 + step * 0.1 || (step > 2 && d < 0.3) || noise(Math.floor(x / 2), Math.floor(y / 2), step) < step * 0.2 ? null : color;
+  });
 
 export const compass = (r: number) =>
   stamp('compass', r, r, (x, y) => {
@@ -114,21 +236,6 @@ export const compass = (r: number) =>
     if (point(0, 0.7, 0.13)) return bright ? '#d68a72' : '#b96f60';
     if (point(Math.PI / 4, 0.5, 0.1)) return bright ? '#9fbcc4' : '#83a4b0';
     return '#e6dbc6';
-  });
-
-const FLAME = [
-  '......r.......', '......rr......', '.....rrr...r..', '..r..rorr.rr..', '..rr.roorrrr..', '..rrrroorror..', '.rroroooooorr.',
-  '.rooooyyoooor.', 'rroooyyyyooorr', 'rooyyyyyyyyoor', 'rooyywwwwyyoor', '.rooywwwwyoor.', '..rrooyyoorr..',
-];
-const FLAME_COLORS: Record<string, string> = { r: '#d9483a', o: '#f08a3c', y: '#ffd05a', w: '#fff4c4' };
-
-/** Four pictures of one flame: mirrored and cut lower at the top, so it flickers. The base is at the picture's middle. */
-export const flame = (step: number) =>
-  stamp(`flame${step}`, 7, 13, (x, y) => {
-    const row = Math.floor(y + 13);
-    const column = Math.floor(step % 2 ? 7 - x : x + 7);
-    const cell = row < (step > 1 ? 2 : 0) ? undefined : FLAME[row]?.[column];
-    return (cell && FLAME_COLORS[cell]) ?? null;
   });
 
 const GEM = ['...w...', '..wcc..', '.wcccb.', 'wcccbbd', 'ccccbbd', '.ccbbd.', '..cbd..', '...d...'];

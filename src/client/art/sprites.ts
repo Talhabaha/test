@@ -20,7 +20,7 @@ export interface Frame {
 
 export const FACINGS = 8;
 /** Color laid over a figure; its last two digits say how strongly. */
-const TINTS = { hit: '#fffaf0d9', frozen: '#7fdcff8c' } as const;
+const TINTS = { hit: '#fffdf8f0', frozen: '#7fdcff8c' } as const;
 
 const frames = new Map<string, Frame>();
 for (const atlas of ['actors', 'town'] as const) {
@@ -59,6 +59,20 @@ export const facingOf = (angle: number): number =>
 /** Index of the picture closest to an angle, for things drawn in a full turn of n steps. */
 export const turnOf = (angle: number, n: number): number => ((Math.round((angle / (Math.PI * 2)) * n) % n) + n) % n;
 
+let actorsImage: Promise<HTMLImageElement> | null = null;
+const loadActors = () => (actorsImage ??= load(actorsUrl));
+
+/** A picture of the game for the page around it. Stays empty until the pictures are loaded. */
+export function pictureElement(name: string): HTMLCanvasElement {
+  const f = frame(name);
+  const canvas = document.createElement('canvas');
+  canvas.className = 'picture';
+  canvas.width = f.w;
+  canvas.height = f.h;
+  loadActors().then((image) => canvas.getContext('2d')!.drawImage(image, f.x, f.y, f.w, f.h, 0, 0, f.w, f.h), () => {});
+  return canvas;
+}
+
 function load(url: string): Promise<HTMLImageElement> {
   const image = new Image();
   image.src = url;
@@ -84,7 +98,7 @@ export class Sprites {
   private constructor(readonly ground: HTMLImageElement, readonly town: HTMLImageElement, readonly actors: HTMLImageElement) {}
 
   static async load(): Promise<Sprites> {
-    const [actors, town, ground] = await Promise.all([load(actorsUrl), load(townUrl), load(groundUrl)]);
+    const [actors, town, ground] = await Promise.all([loadActors(), load(townUrl), load(groundUrl)]);
     return new Sprites(ground, town, actors);
   }
 
