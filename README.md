@@ -1,0 +1,43 @@
+# Arena
+
+Tarayıcıda oynanan, gerçek zamanlı, en fazla 8 kişilik gladyatör arenası. TypeScript, Node.js, Colyseus ve HTML5 Canvas kullanır.
+
+## Çalıştırma
+
+Node.js 22.12 veya üstü gerekir.
+
+```
+npm install
+npm run dev
+```
+
+`http://localhost:5173` adresini iki ayrı pencerede aç. Tur, ikinci oyuncu katılınca başlar.
+
+Tek port üzerinden derlenmiş sürüm: `npm run build`, ardından `npm start` (`http://localhost:2567`, `PORT` ile değişir).
+
+## Kontroller
+
+| Girdi | Eylem |
+|---|---|
+| WASD | Hareket |
+| Sol tık | Vuruş |
+| Sağ tık (basılı) | Kalkan; yalnızca baktığı yönden gelen vuruşu bloklar, hareketi yavaşlatır |
+| Shift | Roll; 1,5 saniyede bir, sırasında hasar alınabilir |
+
+Herkesin 5 canı vardır; ayakta son kalan kazanır. Tur 2 dakika sürer. Süre dolarsa sudden death başlar: ayaktakilerin canı 1'e iner, güvenli çember 30 saniyede kapanır ve dışında kalan elenir. Son kalanlar aynı anda elenirse tur berabere biter. Elenen veya tur ortasında katılan oyuncu sonraki turu bekler. Yeni tur 8 saniyelik sonuç ekranından sonra başlar.
+
+## Yapı
+
+- `src/shared/constants.ts`: denge ayarları ve ağ mesajı tipi
+- `src/server/simulation.ts`: fizik ve kurallar, ağdan bağımsız
+- `src/server/ArenaRoom.ts`: Colyseus odası
+- `src/client/`: yalnızca girdi ve çizim
+
+İstemci yalnızca hareket yönü, nişan açısı ve tuş durumu gönderir. Konum, hasar ve kazanan sunucuda hesaplanır.
+
+## Testler
+
+```
+npm run typecheck
+npm test
+```
