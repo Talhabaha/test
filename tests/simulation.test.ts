@@ -226,27 +226,42 @@ describe("collisions", () => {
 describe("round lifecycle", () => {
   it("enters sudden death on timeout and keeps everyone's health", () => {
     a.hp = 3;
+    Object.assign(a, { x: 550, y: 400 });
+    Object.assign(b, { x: 650, y: 400 });
     const late = addPlayer(state, "c", "Can");
     run(C.ROUND_SECONDS - 0.1);
     expect(state.phase).toBe("playing");
     run(0.2);
     expect([state.phase, a.hp, b.hp, late.hp]).toEqual(["suddenDeath", 3, C.MAX_HP, 0]);
   });
-  it("eliminates whoever the shrinking circle leaves outside", () => {
-    run(C.ROUND_SECONDS);
-    Object.assign(a, { x: C.ARENA_WIDTH / 2, y: C.ARENA_HEIGHT / 2 });
-    Object.assign(b, { x: 30, y: 30 });
-    step(state, DT);
-    expect(b.action).not.toBe("dead"); // the circle starts outside the corners
-    run(2);
-    expect([b.action, state.phase, state.winner]).toEqual(["dead", "ended", "Ada"]);
-  });
-  /** Both players stand still inside the final circle when sudden death starts. */
+  /** Both players stand still inside the final circle for the whole round. */
   function surviveCircle() {
-    run(C.ROUND_SECONDS);
     Object.assign(a, { x: 550, y: 400 });
     Object.assign(b, { x: 650, y: 400 });
+    run(C.ROUND_SECONDS);
   }
+  it("starts shrinking the circle at SHRINK_START and finishes when the drain starts", () => {
+    Object.assign(a, { x: 550, y: 400 });
+    Object.assign(b, { x: 650, y: 400 });
+    run(C.SHRINK_START - 0.1);
+    expect(state.safeRadius).toBeCloseTo(C.SAFE_RADIUS_START, 2);
+    run(0.2);
+    expect(state.safeRadius).toBeLessThan(C.SAFE_RADIUS_START - 1);
+    run(C.SHRINK_SECONDS - 0.3);
+    expect(state.safeRadius).toBeGreaterThan(C.SAFE_RADIUS_END);
+    expect([state.phase, a.hp]).toEqual(["suddenDeath", C.MAX_HP]);
+    run(0.3);
+    expect(state.safeRadius).toBeCloseTo(C.SAFE_RADIUS_END);
+    expect(a.hp).toBe(C.MAX_HP - 1);
+  });
+  it("eliminates whoever the shrinking circle leaves outside, even before sudden death", () => {
+    Object.assign(a, { x: C.ARENA_WIDTH / 2, y: C.ARENA_HEIGHT / 2 });
+    Object.assign(b, { x: 30, y: 30 });
+    run(C.SHRINK_START);
+    expect(b.action).not.toBe("dead");
+    run(4);
+    expect([b.action, state.phase, state.winner]).toEqual(["dead", "ended", "Ada"]);
+  });
   it("drains one hit point per second only after SUDDEN_DEATH_SECONDS", () => {
     surviveCircle();
     run(C.SUDDEN_DEATH_SECONDS - 0.1);
@@ -270,7 +285,7 @@ describe("round lifecycle", () => {
   });
   it("freezes play on the result screen, then restarts everyone at full health", () => {
     const late = addPlayer(state, "c", "Can");
-    run(C.ROUND_SECONDS + 0.1);
+    run(1);
     faceOff();
     b.hp = 1;
     input(a, { attack: true });

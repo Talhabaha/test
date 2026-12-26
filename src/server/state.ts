@@ -35,7 +35,7 @@ export const ArenaState = schema(
     mode: t.string<Mode>().default("ffa"),
     phase: t.string<Phase>().default("waiting"),
     secondsLeft: t.uint8().default(0),
-    safeRadius: t.float32().default(SAFE_RADIUS_START), // px, shrinks in sudden death
+    safeRadius: t.float32().default(SAFE_RADIUS_START), // px, shrinks late in the round
     players: t.map(Player),
     winner: t.string().default(""), // set when phase is "ended"; empty means a draw
     timeLeft: t.number().noSync().default(0),

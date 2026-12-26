@@ -66,7 +66,9 @@ export function step(state: ArenaState, dt: number): void {
     resolveCollisions(alive);
     for (const p of alive) keepInside(p);
 
-    if (state.phase === "suddenDeath") shrinkSafeZone(state, alive, dt);
+    const shrinking = state.phase === "suddenDeath" ||
+      (state.phase === "playing" && state.timeLeft < C.ROUND_SECONDS - C.SHRINK_START);
+    if (shrinking) shrinkSafeZone(state, alive, dt);
     if (fighting && standing(state).length <= 1) endRound(state);
   }
   for (const p of players) p.attackPressed = p.rollPressed = false;
@@ -108,7 +110,7 @@ function drainHealth(state: ArenaState): void {
 }
 
 function shrinkSafeZone(state: ArenaState, alive: Player[], dt: number): void {
-  const speed = (C.SAFE_RADIUS_START - C.SAFE_RADIUS_END) / C.SUDDEN_DEATH_SECONDS;
+  const speed = (C.SAFE_RADIUS_START - C.SAFE_RADIUS_END) / C.SHRINK_SECONDS;
   state.safeRadius = Math.max(C.SAFE_RADIUS_END, state.safeRadius - speed * dt);
   for (const p of alive) {
     const distance = Math.hypot(p.x - C.ARENA_WIDTH / 2, p.y - C.ARENA_HEIGHT / 2);

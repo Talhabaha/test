@@ -55,7 +55,7 @@ export function render(
   ctx.lineWidth = 8;
   ctx.strokeRect(0, 0, C.ARENA_WIDTH, C.ARENA_HEIGHT);
 
-  if (state.phase === "suddenDeath") {
+  if (state.safeRadius < C.SAFE_RADIUS_START - 1) {
     // Everything outside the safe circle is deadly.
     ctx.beginPath();
     ctx.rect(0, 0, C.ARENA_WIDTH, C.ARENA_HEIGHT);
@@ -134,6 +134,8 @@ function drawHud(ctx: CanvasRenderingContext2D, state: ArenaState, ownId: string
       text(ctx, "Arena dışındasın, sonraki turda dövüşeceksin", centerX, y, 22, "#ff9b9b");
     } else if (state.phase === "suddenDeath") {
       text(ctx, draining ? "SUDDEN DEATH: herkes saniyede 1 can kaybediyor" : "SUDDEN DEATH: çemberin içinde kal", centerX, y, 24, "#ff9b9b", "center", 700);
+    } else if (state.safeRadius < C.SAFE_RADIUS_START - 1) {
+      text(ctx, "Alan daralıyor, çemberin içinde kal", centerX, y, 22, "#ff9b9b");
     }
     return;
   }
