@@ -41,7 +41,7 @@ export function addPlayer(state: ArenaState, id: string, rawName: unknown): Play
   while (used.has(slot)) slot++;
   const name = typeof rawName === "string" ? rawName.trim().slice(0, C.NAME_MAX_LENGTH) : "";
   const player = new Player({ slot, name: name || `Oyuncu ${slot + 1}` });
-  resetPlayer(player, spawnPoint(slot));
+  resetPlayer(player, spawnPoint(state.mode, slot));
   if (state.phase !== "waiting") eliminate(player); // spectates until the next round
   state.players.set(id, player);
   return player;
@@ -61,36 +61,36 @@ export function step(state: ArenaState, dt: number): void {
     const fighting = state.phase === "playing" || state.phase === "suddenDeath";
     if (fighting) resolveAttacks(attackers, players);
 
-    const alive = players.filter((p) => p.action !== "dead");
+    const alive = standing(state);
     for (const p of alive) move(p, dt);
     resolveCollisions(alive);
     for (const p of alive) keepInside(p);
 
     if (state.phase === "suddenDeath") shrinkSafeZone(state, alive, dt);
-    if (fighting && alive.filter((p) => p.action !== "dead").length <= 1) endRound(state);
+    if (fighting && standing(state).length <= 1) endRound(state);
   }
   for (const p of players) p.attackPressed = p.rollPressed = false;
 }
 
 function updatePhase(state: ArenaState, dt: number): void {
-  if (state.players.size < C.MIN_PLAYERS) {
-    if (state.phase !== "waiting") {
-      state.phase = "waiting";
-      state.timeLeft = 0;
-      state.safeRadius = C.SAFE_RADIUS_START;
-      for (const p of state.players.values()) resetPlayer(p, p);
-    }
-  } else if (state.phase === "waiting") {
-    startRound(state);
+  const enoughPlayers = state.players.size >= C.MIN_PLAYERS;
+  if (state.phase === "waiting") {
+    if (enoughPlayers) startRound(state);
   } else {
     state.timeLeft = countDown(state.timeLeft, dt);
     if (state.timeLeft === 0) {
       if (state.phase === "playing") startSuddenDeath(state);
       else if (state.phase === "suddenDeath") drainHealth(state);
-      else startRound(state);
+      else if (enoughPlayers) startRound(state);
+      else waitForPlayers(state);
     }
   }
   state.secondsLeft = Math.ceil(state.timeLeft);
+}
+
+function waitForPlayers(state: ArenaState): void {
+  state.phase = "waiting";
+  resetArena(state);
 }
 
 function startSuddenDeath(state: ArenaState): void {
@@ -116,10 +116,11 @@ function shrinkSafeZone(state: ArenaState, alive: Player[], dt: number): void {
   }
 }
 
+const standing = (state: ArenaState) => [...state.players.values()].filter((p) => p.action !== "dead");
+
 /** The last one standing wins; nobody left standing is a draw. */
 function endRound(state: ArenaState): void {
-  const alive = [...state.players.values()].filter((p) => p.action !== "dead");
-  state.winner = alive.length === 1 ? alive[0]!.name : "";
+  state.winner = standing(state)[0]?.name ?? "";
   state.phase = "ended";
   state.timeLeft = C.RESULT_SECONDS;
   state.secondsLeft = C.RESULT_SECONDS;
@@ -132,15 +133,19 @@ function eliminate(p: Player): void {
 
 function startRound(state: ArenaState): void {
   state.phase = "playing";
+  resetArena(state);
   state.timeLeft = C.ROUND_SECONDS;
-  state.safeRadius = C.SAFE_RADIUS_START;
-  for (const p of state.players.values()) {
-    resetPlayer(p, spawnPoint(p.slot));
-  }
 }
 
-function spawnPoint(slot: number): Point {
-  const angle = (2 * Math.PI * slot) / C.MAX_PLAYERS;
+function resetArena(state: ArenaState): void {
+  state.timeLeft = 0;
+  state.safeRadius = C.SAFE_RADIUS_START;
+  for (const p of state.players.values()) resetPlayer(p, spawnPoint(state.mode, p.slot));
+}
+
+/** Slots are spread evenly around an ellipse. */
+function spawnPoint(mode: C.Mode, slot: number): Point {
+  const angle = Math.PI + (2 * Math.PI * slot) / C.MODES[mode].maxPlayers;
   return {
     x: C.ARENA_WIDTH / 2 + Math.cos(angle) * C.ARENA_WIDTH * 0.35,
     y: C.ARENA_HEIGHT / 2 + Math.sin(angle) * C.ARENA_HEIGHT * 0.35,

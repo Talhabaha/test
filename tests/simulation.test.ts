@@ -284,13 +284,12 @@ describe("round lifecycle", () => {
     expect([state.phase, state.safeRadius]).toEqual(["playing", expect.closeTo(C.SAFE_RADIUS_START, 2)]);
     for (const p of [a, b, late]) expect([p.action, p.hp]).toEqual(["idle", C.MAX_HP]);
   });
-  it("falls back to waiting when too few players remain", () => {
-    Object.assign(a, { action: "dead", hp: 0 });
+  it("gives the round to whoever stays when the rival leaves, then waits for players", () => {
     removePlayer(state, "b");
     step(state, DT);
-    expect([a.action, a.hp]).toEqual(["idle", C.MAX_HP]);
-    expect(state.phase).toBe("waiting");
-    expect(state.secondsLeft).toBe(0);
+    expect([state.phase, state.winner]).toEqual(["ended", "Ada"]);
+    run(C.RESULT_SECONDS + 0.1);
+    expect([state.phase, state.secondsLeft, a.hp]).toEqual(["waiting", 0, C.MAX_HP]);
   });
   it("reuses a freed slot and cleans up names", () => {
     removePlayer(state, "a");
@@ -298,5 +297,19 @@ describe("round lifecycle", () => {
     expect(c.slot).toBe(0);
     expect(c.name).toBe("x".repeat(C.NAME_MAX_LENGTH));
     expect(addPlayer(state, "d", { evil: 1 }).name).toBe("Oyuncu 3");
+  });
+});
+
+describe("modes", () => {
+  it.each(Object.entries(C.MODES))("%s starts with the second player and gives everyone their own spawn", (mode, { maxPlayers }) => {
+    state = new ArenaState({ mode: mode as C.Mode });
+    addPlayer(state, "p0", "");
+    step(state, DT);
+    expect(state.phase).toBe("waiting");
+    for (let i = 1; i < maxPlayers; i++) addPlayer(state, `p${i}`, "");
+    const spawns = [...state.players.values()].map((p) => `${Math.round(p.x)},${Math.round(p.y)}`);
+    expect(new Set(spawns).size).toBe(maxPlayers);
+    step(state, DT);
+    expect(state.phase).toBe("playing");
   });
 });

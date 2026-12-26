@@ -1,10 +1,10 @@
 import { schema, t, type SchemaType } from "@colyseus/schema";
-import { MAX_HP, SAFE_RADIUS_START, type Action, type Phase } from "../shared/constants.ts";
+import { MAX_HP, SAFE_RADIUS_START, type Action, type Mode, type Phase } from "../shared/constants.ts";
 
 export const Player = schema(
   {
     name: t.string().default(""),
-    slot: t.uint8().default(0), // 0..MAX_PLAYERS-1, selects color and spawn point
+    slot: t.uint8().default(0), // 0..maxPlayers-1, selects color and spawn point
     x: t.float32().default(0),
     y: t.float32().default(0),
     aim: t.float32().default(0),
@@ -32,6 +32,7 @@ export type Player = SchemaType<typeof Player>;
 
 export const ArenaState = schema(
   {
+    mode: t.string<Mode>().default("ffa"),
     phase: t.string<Phase>().default("waiting"),
     secondsLeft: t.uint8().default(0),
     safeRadius: t.float32().default(SAFE_RADIUS_START), // px, shrinks in sudden death

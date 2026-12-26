@@ -1,5 +1,5 @@
 import { ColyseusSDK, type Room } from "@colyseus/sdk";
-import { NAME_MAX_LENGTH, ROOM_NAME, SERVER_PORT } from "../shared/constants.ts";
+import { MODES, NAME_MAX_LENGTH, SERVER_PORT } from "../shared/constants.ts";
 import type { ArenaState } from "../server/state.ts";
 import { trackInput } from "./input.ts";
 import { Interpolator, type Pose } from "./interpolation.ts";
@@ -13,6 +13,15 @@ const button = form.querySelector("button")!;
 const error = document.querySelector<HTMLElement>("#error")!;
 nameInput.maxLength = NAME_MAX_LENGTH;
 
+const modeList = document.querySelector<HTMLElement>("#modes")!;
+Object.entries(MODES).forEach(([mode, { label }], index) => {
+  const option = document.createElement("label");
+  const radio = document.createElement("input");
+  Object.assign(radio, { type: "radio", name: "mode", value: mode, checked: index === 0 });
+  option.append(radio, label);
+  modeList.append(option);
+});
+
 // Vite serves the page in development; the game server serves it in production.
 const endpoint = import.meta.env.DEV ? `http://${location.hostname}:${SERVER_PORT}` : location.origin;
 const sdk = new ColyseusSDK(endpoint);
@@ -22,7 +31,8 @@ form.addEventListener("submit", async (event) => {
   button.disabled = true;
   error.textContent = "";
   try {
-    play(await sdk.joinOrCreate<ArenaState>(ROOM_NAME, { name: nameInput.value }));
+    const mode = String(new FormData(form).get("mode"));
+    play(await sdk.joinOrCreate<ArenaState>(mode, { name: nameInput.value }));
     form.hidden = true;
     nameInput.blur();
   } catch (cause) {

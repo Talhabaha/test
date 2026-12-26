@@ -2,7 +2,9 @@ import * as C from "../shared/constants.ts";
 import type { ArenaState, Player } from "../server/state.ts";
 import type { Pose } from "./interpolation.ts";
 
-const COLORS = ["#ff6b6b", "#4dabf7", "#69db7c", "#da77f2", "#ffa94d", "#38d9a9", "#f783ac", "#a5b4fc"];
+const COLORS = [ // by slot
+  "#ff6b6b", "#4dabf7", "#69db7c", "#da77f2", "#ffa94d", "#38d9a9",
+];
 const INK = "#2a1d0f";
 const FONT = "system-ui, sans-serif";
 const HUD_HEIGHT = 56; // px, strip above the arena
@@ -66,14 +68,13 @@ export function render(
   }
 
   for (const [id, player] of state.players.entries()) {
-    if (player.action !== "dead") drawPlayer(ctx, player, positionOf(id) ?? player, id === ownId);
+    if (player.action !== "dead") drawPlayer(ctx, player, COLORS[player.slot]!, positionOf(id) ?? player, id === ownId);
   }
 
   drawHud(ctx, state, ownId);
 }
 
-function drawPlayer(ctx: CanvasRenderingContext2D, player: Player, { x, y, aim }: Pose, own: boolean): void {
-  const color = COLORS[player.slot % COLORS.length]!;
+function drawPlayer(ctx: CanvasRenderingContext2D, player: Player, color: string, { x, y, aim }: Pose, own: boolean): void {
   const r = C.PLAYER_RADIUS;
 
   if (player.action === "attack") {
@@ -119,7 +120,7 @@ function drawHud(ctx: CanvasRenderingContext2D, state: ArenaState, ownId: string
   const centerX = C.ARENA_WIDTH / 2;
 
   if (state.phase === "waiting") {
-    text(ctx, "Rakip bekleniyor. İkinci gladyatör katılınca tur başlar.", centerX, y, 22, "#e8ecf4");
+    text(ctx, `${C.MODES[state.mode].label}: rakip bekleniyor`, centerX, y, 22, "#e8ecf4");
     return;
   }
   if (state.phase !== "ended") {

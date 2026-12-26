@@ -5,11 +5,12 @@ import { ArenaState } from "./state.ts";
 
 export class ArenaRoom extends Room<{ state: ArenaState }> {
   override state = new ArenaState();
-  override maxClients = C.MAX_PLAYERS;
   override patchRate = C.PATCH_RATE_MS;
   override maxMessagesPerSecond = C.MAX_MESSAGES_PER_SECOND;
 
   override onCreate(): void {
+    this.state.mode = this.roomName as C.Mode; // rooms are registered under their mode
+    this.maxClients = C.MODES[this.state.mode].maxPlayers;
     this.onMessage("input", (client: Client, raw: unknown) => {
       const player = this.state.players.get(client.sessionId);
       const input = parseInput(raw);

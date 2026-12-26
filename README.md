@@ -1,6 +1,6 @@
 # Arena
 
-Tarayıcıda oynanan, gerçek zamanlı, en fazla 8 kişilik gladyatör arenası. TypeScript, Node.js, Colyseus ve HTML5 Canvas kullanır.
+Tarayıcıda oynanan, gerçek zamanlı, gladyatör arenası. TypeScript, Node.js, Colyseus ve HTML5 Canvas kullanır.
 
 ## Çalıştırma
 
@@ -11,9 +11,18 @@ npm install
 npm run dev
 ```
 
-`http://localhost:5173` adresini iki ayrı pencerede aç. Tur, ikinci oyuncu katılınca başlar.
+`http://localhost:5173` adresini iki ayrı pencerede aç. İkisinde de aynı modu seç; tur, ikinci oyuncu katılınca başlar.
 
 Tek port üzerinden derlenmiş sürüm: `npm run build`, ardından `npm start` (`http://localhost:2567`, `PORT` ile değişir).
+
+## Modlar
+
+| Mod | Oyuncu |
+|---|---|
+| 1v1 | 2 |
+| Free for all | 2-6 |
+
+İki modda da tur ikinci oyuncu katılınca başlar.
 
 ## Kontroller
 

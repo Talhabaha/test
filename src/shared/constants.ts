@@ -1,7 +1,11 @@
-export const ROOM_NAME = "arena";
 export const SERVER_PORT = 2567;
 
-export const MAX_PLAYERS = 8;
+/** Each mode is its own room type. A round starts with MIN_PLAYERS. */
+export const MODES = {
+  "1v1": { label: "1v1", maxPlayers: 2 },
+  ffa: { label: "Free for all", maxPlayers: 6 },
+} as const;
+export type Mode = keyof typeof MODES;
 export const MIN_PLAYERS = 2;
 export const NAME_MAX_LENGTH = 16;
 

@@ -19,6 +19,11 @@
       dd { margin: 0; color: #aab4c8; }
       input, button { font: inherit; padding: 10px 12px; border-radius: 8px; border: 1px solid #46516b; }
       input { background: #12161f; color: inherit; }
+      fieldset { margin: 0; padding: 0; border: 0; }
+      legend { padding: 0; font-size: 14px; font-weight: 600; }
+      #modes { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; }
+      #modes label { display: flex; align-items: center; gap: 8px; padding: 4px 0; cursor: pointer; }
+      #modes input { margin: 0; }
       button { background: #ffd23f; border-color: #ffd23f; color: #1a1a1a; font-weight: 600; cursor: pointer; }
       button:disabled { opacity: 0.6; cursor: wait; }
       :focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; }
@@ -38,6 +43,10 @@
       </dl>
       <p>5 canın var. Ayakta son kalan gladyatör kazanır.</p>
       <input id="name" aria-label="Gladyatör adı" placeholder="Gladyatör adı" autocomplete="off" autofocus />
+      <fieldset>
+        <legend>Mod</legend>
+        <div id="modes"></div>
+      </fieldset>
       <button>Arenaya gir</button>
       <p id="error" role="alert"></p>
     </form>
