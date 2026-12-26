@@ -36,8 +36,8 @@ button[aria-pressed='true'] { border-color: var(--accent); background: #3a3120; 
 #cards-left { color: var(--accent); font-variant-numeric: tabular-nums; }
 #lobby-team { display: grid; gap: 4px; }
 
-#hud { position: fixed; inset: 0; pointer-events: none; text-shadow: 0 1px 2px #000; }
-#xp { position: absolute; inset: 0 0 auto; height: 20px; background: #0009; }
+#hud { position: fixed; inset: 0; pointer-events: none; text-shadow: 0 0 2px #262036, 0 0 2px #262036, 0 1px 3px #262036, 0 0 6px #262036aa; }
+#xp { position: absolute; inset: 0 0 auto; height: 20px; background: #262036dd; }
 #xp-fill { height: 100%; background: #2f7fd1; width: 0; }
 #xp-text { position: absolute; inset: 0; text-align: center; font-size: 13px; line-height: 20px; }
 #clock { position: absolute; top: 26px; left: 50%; translate: -50% 0; font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; }

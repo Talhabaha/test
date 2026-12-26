@@ -2,6 +2,7 @@ import {
   BOSS, CHARACTERS, DT, ENEMIES, EXPECTED_ITEMS, EXPECTED_LEVEL_UPS, GOLD, MAP_HALF_SIZE, MINIBOSS_WAVES, PLAYER, RUN,
   type CharacterId,
 } from '../../shared/config.ts';
+import { pushOut } from '../../shared/town.ts';
 import { startBoss, stepBoss } from './boss.ts';
 import { stepEnemies, stepSpawns } from './enemies.ts';
 import { EnemyGrid } from './grid.ts';
@@ -155,6 +156,11 @@ export class World {
     return { x: limit(x), y: limit(y) };
   }
 
+  /** Where a circle that overlaps a house has to go. The boss arena has no houses. */
+  wallAt(x: number, y: number, radius: number): ReturnType<typeof pushOut> {
+    return this.boss ? null : pushOut(x, y, radius);
+  }
+
   bossDamageScale(): number {
     const { after, every, step } = BOSS.enrage;
     return 1 + step * Math.max(0, Math.floor((this.bossTime - after + 1e-6) / every));
@@ -214,7 +220,10 @@ export class World {
       if (p.inputX === 0 && p.inputY === 0) continue;
       p.facing = Math.atan2(p.inputY, p.inputX);
       const step = PLAYER.speed * statsOf(p).speed * DT;
-      Object.assign(p, this.clampToBounds(p.x + p.inputX * step, p.y + p.inputY * step));
+      const x = p.x + p.inputX * step;
+      const y = p.y + p.inputY * step;
+      const wall = this.wallAt(x, y, PLAYER.radius);
+      Object.assign(p, this.clampToBounds(wall?.x ?? x, wall?.y ?? y));
     }
   }
 

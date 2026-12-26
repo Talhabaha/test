@@ -25,7 +25,7 @@ export function placeChests(w: World): void {
     for (let attempt = 0; attempt < 30; attempt++) {
       x = (w.rng() * 2 - 1) * (MAP_HALF_SIZE - 3);
       y = (w.rng() * 2 - 1) * (MAP_HALF_SIZE - 3);
-      if (Math.hypot(x, y) >= CHESTS.minFromCentre && w.chests.every((c) => Math.hypot(c.x - x, c.y - y) >= CHESTS.minSpacing)) break;
+      if (!w.wallAt(x, y, CHESTS.openRange) && Math.hypot(x, y) >= CHESTS.minFromCentre && w.chests.every((c) => Math.hypot(c.x - x, c.y - y) >= CHESTS.minSpacing)) break;
     }
     w.chests.push({ x, y, eligible: null });
   }
@@ -42,7 +42,7 @@ export function stepGoldSpawns(w: World, dt: number): void {
       const angle = w.rng() * Math.PI * 2;
       const r = GOLD.minDistance + w.rng() * (GOLD.maxDistance - GOLD.minDistance);
       at = { x: p.x + Math.cos(angle) * r, y: p.y + Math.sin(angle) * r };
-      if (w.insideBounds(at.x, at.y)) break;
+      if (w.insideBounds(at.x, at.y) && !w.wallAt(at.x, at.y, 1)) break;
     }
     at = w.clampToBounds(at.x, at.y);
     addCoin(w, at.x, at.y);

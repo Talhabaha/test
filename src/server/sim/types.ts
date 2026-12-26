@@ -65,6 +65,8 @@ export interface Enemy {
   spawnTimer: number;
   /** Seconds left standing still. */
   frozen: number;
+  /** Way around a house block while touching one: 1, -1, or 0 when free. */
+  slide: number;
   /** Minibosses only: who earned a share of the chest. */
   damagedBy: Set<string>;
 }

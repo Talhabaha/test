@@ -70,6 +70,14 @@ function steer(w: World, p: Player, home: { x: number; y: number }): void {
   else if (w.boss) pull(w.boss.enemy, 1);
   else if (miniboss) pull({ x: miniboss.x - Math.cos(miniboss.facing) * 3, y: miniboss.y - Math.sin(miniboss.facing) * 3 }, 1);
   else pull(home, 1);
+  // Bots see houses too: they turn along a wall instead of pressing into it.
+  const wall = w.wallAt(p.x, p.y, 1.5);
+  if (wall) {
+    const into = Math.min(0, x * wall.nx + y * wall.ny);
+    const along = Math.sign(-x * wall.ny + y * wall.nx) || 1;
+    x -= wall.nx * into + wall.ny * along * -into;
+    y -= wall.ny * into - wall.nx * along * -into;
+  }
   if (Math.abs(p.x) > MAP_HALF_SIZE - 5 || Math.abs(p.y) > MAP_HALF_SIZE - 5) pull({ x: 0, y: 0 }, 5);
   w.setInput(p.id, x, y);
 }

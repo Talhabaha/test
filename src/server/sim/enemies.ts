@@ -16,7 +16,7 @@ export function spawnEnemy(
   const enemy: Enemy = {
     id: w.nextId++, kind, x, y, hp, maxHp: hp, age: 0, facing: 0,
     loot: opts.loot ?? true, owner: opts.owner ?? null, hit: false, spawnTimer: MINIBOSS.hiveInterval,
-    frozen: 0, damagedBy: new Set(),
+    frozen: 0, slide: 0, damagedBy: new Set(),
   };
   w.enemies.push(enemy);
   return enemy;
@@ -186,6 +186,23 @@ function relocateStraggler(w: World, e: Enemy, nearest: Player, distance: number
   e.y = at.y;
 }
 
+/** Enemies have no path finding: one that walks into a house follows the wall until its way is free. */
+function walkAround(w: World, e: Enemy, dirX: number, dirY: number, step: number): void {
+  const wall = w.wallAt(e.x, e.y, ENEMIES[e.kind].radius);
+  if (!wall) {
+    e.slide = 0;
+    return;
+  }
+  e.x = wall.x;
+  e.y = wall.y;
+  if (dirX * wall.nx + dirY * wall.ny > -0.2) return; // already walking past it
+  const along = -dirX * wall.ny + dirY * wall.nx;
+  // The side is kept while touching, otherwise an enemy right behind the house would turn back and forth.
+  if (e.slide === 0) e.slide = Math.abs(along) > 0.3 ? Math.sign(along) : e.id % 2 === 0 ? 1 : -1;
+  e.x -= wall.ny * e.slide * step;
+  e.y += wall.nx * e.slide * step;
+}
+
 function turnToward(current: number, target: number, maxStep: number): number {
   const diff = Math.atan2(Math.sin(target - current), Math.cos(target - current));
   return current + Math.max(-maxStep, Math.min(maxStep, diff));
@@ -224,6 +241,7 @@ export function stepEnemies(w: World, dt: number): void {
         e.y += (dx / distance) * side;
       }
     }
+    walkAround(w, e, dx / (distance || 1), dy / (distance || 1), speed * dt);
     if (e.kind === 'hive') hives.push(e);
     if (isRegular(e)) relocateStraggler(w, e, target, distance);
   }
@@ -269,5 +287,8 @@ function separate(w: World): void {
       b.y += ny * push * (1 - shareA);
     }
   }
-  for (const e of w.enemies) Object.assign(e, w.clampToBounds(e.x, e.y));
+  for (const e of w.enemies) {
+    const wall = e.kind === 'swarm' || e.kind === 'boss' ? null : w.wallAt(e.x, e.y, ENEMIES[e.kind].radius); // swarms fly over
+    Object.assign(e, w.clampToBounds(wall?.x ?? e.x, wall?.y ?? e.y));
+  }
 }
