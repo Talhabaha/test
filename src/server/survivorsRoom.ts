@@ -1,5 +1,5 @@
 import { Room, type Client } from '@colyseus/core';
-import { CHARACTER_IDS, MAX_PLAYERS, TICK_RATE, type CharacterId } from '../shared/config.ts';
+import { CHARACTER_IDS, ITEM_IDS, MAX_PLAYERS, TICK_RATE, type CharacterId } from '../shared/config.ts';
 import type { TeamMessage } from '../shared/protocol.ts';
 import { World } from './sim/world.ts';
 import { buildSnapshot } from './snapshot.ts';
@@ -130,9 +130,14 @@ export class SurvivorsRoom extends Room {
     return {
       hostId: this.hostId(),
       inGame: this.world !== null,
-      players: [...this.members.values()].map((m) => ({
-        ...m, weapons: this.world?.players.get(m.id)?.weapons.map((o) => [o.id, o.level]) ?? [],
-      })),
+      players: [...this.members.values()].map((m) => {
+        const player = this.world?.players.get(m.id);
+        return {
+          ...m,
+          weapons: player?.weapons.map((o) => [o.id, o.level]) ?? [],
+          items: ITEM_IDS.flatMap((id) => (player?.items[id] ? [[id, player.items[id]]] : [])),
+        };
+      }),
     };
   }
 

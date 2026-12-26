@@ -1,5 +1,6 @@
-import { ENEMY_KINDS, PLAYER, VIEW } from '../shared/config.ts';
-import { COORD_SCALE, ENEMY_HIT_FLAG, PLAYER_STATUS, type Snapshot } from '../shared/protocol.ts';
+import { ENEMY_KINDS, PLAYER, POWER_IDS, VIEW } from '../shared/config.ts';
+import { COORD_SCALE, ENEMY_FROZEN_FLAG, ENEMY_HIT_FLAG, PLAYER_STATUS, type Snapshot } from '../shared/protocol.ts';
+import { chestPrice } from './sim/pickups.ts';
 import { xpNeeded } from './sim/progression.ts';
 import type { World } from './sim/world.ts';
 
@@ -19,6 +20,7 @@ export function buildSnapshot(w: World, viewerId: string, tick: number): Snapsho
     phase: w.phase, tick, clock: Math.floor(w.clock * 10) / 10, level: w.level, xp: w.xp, xpNeeded: xpNeeded(w),
     view: watched ? [...w.players.values()].indexOf(watched) : -1,
     players: [], enemies: [], minibosses: [], shots: [], zones: [], gems: [], packs: [], effects: [],
+    coins: [], chests: [], powers: [], flames: [],
   };
 
   for (const p of w.players.values()) {
@@ -32,16 +34,38 @@ export function buildSnapshot(w: World, viewerId: string, tick: number): Snapsho
     if (e.kind === 'shielded' || e.kind === 'hive') {
       snap.minibosses.push(e.id, q(e.x), q(e.y), Math.ceil(e.hp), e.maxHp, Math.round(e.facing * 100));
     }
-    if (visible(e)) snap.enemies.push(e.id, ENEMY_KINDS.indexOf(e.kind) + (e.hit ? ENEMY_HIT_FLAG : 0), q(e.x), q(e.y));
+    if (visible(e)) snap.enemies.push(e.id, ENEMY_KINDS.indexOf(e.kind) + (e.hit ? ENEMY_HIT_FLAG : 0) + (e.frozen > 0 ? ENEMY_FROZEN_FLAG : 0), q(e.x), q(e.y));
   }
   for (const s of w.shots) if (visible(s)) snap.shots.push(s.id, s.hostile ? 1 : 0, q(s.x), q(s.y));
   for (const z of w.zones) if (visible(z, z.radius)) snap.zones.push(z.id, z.kind === 'oil' ? 0 : 1, q(z.x), q(z.y), q(z.radius));
   for (const g of w.gems) if (visible(g)) snap.gems.push(g.id, q(g.x), q(g.y));
   for (const p of w.packs) if (visible(p)) snap.packs.push(q(p.x), q(p.y), p.kind === 'small' ? 0 : 1);
+  for (const c of w.coins) if (visible(c)) snap.coins.push(c.id, q(c.x), q(c.y));
+  for (const c of w.chests) if (c.eligible || visible(c)) snap.chests.push(q(c.x), q(c.y), c.eligible ? 1 : 0);
+  for (const p of w.powers) if (visible(p)) snap.powers.push(q(p.x), q(p.y), POWER_IDS.indexOf(p.kind));
+  [...w.players.values()].forEach((p, i) => {
+    if (p.flame > 0 && p.status === 'up') snap.flames.push(i, Math.round(p.facing * 100));
+  });
+  if (viewer) {
+    const price = chestPrice(viewer);
+    snap.self = {
+      gold: viewer.gold, price,
+      gains: w.gains.filter((g) => g.player === viewerId).map((g) => [g.item, g.level]),
+    };
+    if (viewer.gold >= price && viewer.status === 'up') {
+      const distance = (c: { x: number; y: number }) => Math.hypot(c.x - viewer.x, c.y - viewer.y);
+      const chests = w.chests.filter((c) => !c.eligible);
+      if (chests.length > 0) {
+        const chest = chests.reduce((best, c) => (distance(c) < distance(best) ? c : best));
+        snap.self.chest = [q(chest.x), q(chest.y)];
+      }
+    }
+  }
   for (const fx of w.effects) {
-    if (!visible(fx, 5)) continue;
+    if (!visible(fx, fx.kind === 'burst' ? fx.radius : 5)) continue;
     if (fx.kind === 'arc') snap.effects.push(['arc', q(fx.x), q(fx.y), Math.round(fx.angle * 100), q(fx.radius)]);
     else if (fx.kind === 'bolt') snap.effects.push(['bolt', q(fx.x), q(fx.y)]);
+    else if (fx.kind === 'burst') snap.effects.push(['burst', q(fx.x), q(fx.y), q(fx.radius), POWER_IDS.indexOf(fx.power)]);
     else snap.effects.push(['jump', q(fx.x), q(fx.y), q(fx.toX), q(fx.toY)]);
   }
 

@@ -1,0 +1,218 @@
+import { expect, test } from 'vitest';
+import { CHESTS, DT, GOLD, ITEMS, ITEM_IDS, PLAYER, POWERS, WEAPONS } from '../src/shared/config.ts';
+import { damageEnemy, enemyHpScale } from '../src/server/sim/enemies.ts';
+import { giveItem, statsOf } from '../src/server/sim/items.ts';
+import { addCoin, addGem } from '../src/server/sim/pickups.ts';
+import { addEnemy, makeWorld, player, run } from './helpers.ts';
+
+/** One player at the origin on an empty map. */
+function solo(count = 1) {
+  const w = makeWorld(count);
+  w.chests = [];
+  return w;
+}
+
+test('damage, cooldown and area items change what weapons do', () => {
+  const w = solo();
+  const p = player(w, 0);
+  p.items = { damage: 2, cooldown: 5, area: 5 };
+  p.weapons = [{ id: 'chain', level: 1, timer: 0 }];
+  const e = addEnemy(w, 'tank', 5, 0, 1000); // out of reach without the area item
+  run(w, DT);
+  expect(1000 - e.hp).toBeCloseTo(12 * 1.2, 5);
+  expect(p.weapons[0]!.timer).toBeCloseTo(1.2 * 0.6, 5);
+});
+
+test('shot speed and duration items', () => {
+  const w = solo();
+  const p = player(w, 0);
+  p.items = { shotSpeed: 5, duration: 5 };
+  p.weapons = [{ id: 'spark', level: 1, timer: 0 }, { id: 'oil', level: 1, timer: 0 }];
+  addEnemy(w, 'tank', 7, 0, 1000);
+  run(w, DT);
+  expect(w.shots[0]!.vx).toBeCloseTo(WEAPONS.spark.speed * 1.5, 5);
+  expect(w.zones[0]!.life).toBeCloseTo(WEAPONS.oil.duration * 1.5 - DT, 5);
+});
+
+test('the amount item adds shots, puddles, bolts and a sweep behind', () => {
+  const w = solo();
+  const p = player(w, 0);
+  p.items = { amount: 1 };
+  p.weapons = (['spark', 'oil', 'lightning'] as const).map((id) => ({ id, level: 1, timer: 0 }));
+  addEnemy(w, 'tank', 7, 0, 1000);
+  addEnemy(w, 'tank', -7, 0, 1000);
+  run(w, DT);
+  expect(w.shots).toHaveLength(2);
+  expect(w.zones).toHaveLength(2);
+  expect(w.effects.filter((e) => e.kind === 'bolt')).toHaveLength(2);
+
+  const v = solo();
+  player(v, 0).items = { amount: 1 };
+  player(v, 0).weapons = [{ id: 'chain', level: 1, timer: 0 }];
+  const behind = addEnemy(v, 'tank', -2, 0, 1000);
+  run(v, DT);
+  expect(behind.hp).toBe(988);
+});
+
+test('armor takes 1 off every hit but never below 1', () => {
+  const w = solo();
+  const p = player(w, 0);
+  p.items = { armor: 5 };
+  w.hurtPlayer(p, 12);
+  expect(p.hp).toBe(133);
+  w.hurtPlayer(p, 3);
+  expect(p.hp).toBe(132);
+});
+
+test('the health item raises max HP without filling it', () => {
+  const w = solo();
+  giveItem(w, player(w, 0), 'health');
+  expect(player(w, 0)).toMatchObject({ hp: 140, maxHp: 168 });
+});
+
+test('speed and pickup items', () => {
+  const w = solo();
+  const p = player(w, 0);
+  p.items = { speed: 5, pickup: 4 };
+  addGem(w, 0, PLAYER.pickupRange * 1.9, 1);
+  w.setInput('p0', 1, 0);
+  run(w, DT);
+  expect(p.x).toBeCloseTo(PLAYER.speed * 1.5 * DT, 5);
+  expect(w.gems[0]!.target).toBe('p0');
+});
+
+test('random items skip maxed ones', () => {
+  const w = solo();
+  const p = player(w, 0);
+  p.items = Object.fromEntries(ITEM_IDS.filter((id) => id !== 'armor').map((id) => [id, ITEMS[id].max]));
+  for (let i = 0; i < 6; i++) giveItem(w, p);
+  expect(p.items.armor).toBe(5);
+});
+
+test('gold flies to its collector and belongs to them alone', () => {
+  const w = solo(2);
+  addCoin(w, -3, 0);
+  run(w, 1);
+  expect([player(w, 0).gold, player(w, 1).gold]).toEqual([GOLD.pileValue, 0]);
+});
+
+test('about 3 piles per minute appear for each living player', () => {
+  const w = makeWorld(2, { waves: true });
+  w.chests = [];
+  for (const p of w.players.values()) p.hp = p.maxHp = 1e9;
+  let piles = 0;
+  let last = 0;
+  for (let i = 0; i < 1200; i++) {
+    w.step();
+    for (const c of w.coins) if (c.id > last) [last, piles] = [c.id, piles + 1];
+  }
+  expect(piles).toBe(2 * GOLD.pilesPerMinute);
+});
+
+test('a map chest opens for gold, its price is personal and rises', () => {
+  const w = solo(2);
+  const chest = () => w.chests.push({ x: 0, y: 0, eligible: null });
+  chest();
+  player(w, 0).gold = CHESTS.firstPrice - 1;
+  run(w, DT);
+  expect(w.chests).toHaveLength(1);
+  player(w, 0).gold = 26;
+  run(w, DT);
+  expect(w.chests).toHaveLength(0);
+  expect(player(w, 0).gold).toBe(16);
+  expect(Object.values(player(w, 0).items)).toEqual([1]);
+  chest();
+  run(w, DT);
+  expect(player(w, 0).gold).toBe(1);
+});
+
+test('the map starts with 8 chests per player', () => {
+  expect(makeWorld(3).chests).toHaveLength(3 * CHESTS.perPlayer);
+});
+
+test('a miniboss chest is free and rewards everyone who damaged it, whoever opens it', () => {
+  const w = solo(3);
+  const e = addEnemy(w, 'hive', 40, 0, 100);
+  damageEnemy(w, e, 10, 0, 0, 'p0');
+  damageEnemy(w, e, 999, 0, 0, 'p1');
+  expect(w.chests).toHaveLength(1);
+  player(w, 2).x = 40;
+  run(w, DT);
+  expect(w.chests).toHaveLength(0);
+  expect([0, 1, 2].map((i) => Object.keys(player(w, i).items).length)).toEqual([1, 1, 0]);
+  expect(player(w, 0).chestsOpened).toBe(0);
+});
+
+test('at 10:00 unopened miniboss chests pay out and the ground is cleared', () => {
+  const w = solo();
+  w.chests.push({ x: 50, y: 0, eligible: new Set(['p0']) }, { x: 60, y: 0, eligible: null });
+  addCoin(w, 50, 0);
+  w.powers.push({ x: 50, y: 0, kind: 'freeze' });
+  w.clock = 599.98;
+  run(w, 0.05);
+  expect(Object.keys(player(w, 0).items)).toHaveLength(1);
+  expect([w.chests, w.coins, w.powers]).toEqual([[], [], []]);
+});
+
+test('freeze stops nearby enemies for 10 s: no movement, no contact damage, still hurtable', () => {
+  const w = solo();
+  const near = addEnemy(w, 'walker', 0.5, 0, 1000);
+  const far = addEnemy(w, 'walker', 26, 0, 1000);
+  const mini = addEnemy(w, 'hive', 10, 0, 1000);
+  w.powers.push({ x: 0, y: 0, kind: 'freeze' });
+  player(w, 0).hurtTimer = 0.1;
+  run(w, DT);
+  const x = near.x;
+  run(w, 2);
+  expect(near.x).toBe(x);
+  expect(player(w, 0).hp).toBe(140);
+  expect(far.x).toBeLessThan(25);
+  expect(mini.x).toBeLessThan(9);
+  expect(damageEnemy(w, near, 1, 0, 0, 'p0')).toBe(true);
+  w.enemies = [near];
+  run(w, POWERS.freeze.seconds);
+  expect(player(w, 0).hp).toBeLessThan(140);
+});
+
+test('magnet brings in all XP on the map', () => {
+  const w = solo();
+  addGem(w, 10, 0, 3);
+  addGem(w, 75, 0, 2);
+  w.powers.push({ x: 0, y: 0, kind: 'magnet' });
+  run(w, 1.5);
+  expect(w.xp).toBe(5);
+});
+
+test('clear kills normal enemies within 25 u; they leave XP but no powers', () => {
+  const w = solo();
+  for (let i = 0; i < 3000; i++) addEnemy(w, 'walker', 24, 0);
+  addEnemy(w, 'walker', 26.5, 0);
+  addEnemy(w, 'shielded', 10, 0, 500);
+  w.powers.push({ x: 0, y: 0, kind: 'clear' });
+  run(w, DT);
+  expect(w.enemies.map((e) => e.kind).sort()).toEqual(['shielded', 'walker']);
+  expect(w.gems.length).toBeGreaterThan(0);
+  expect(w.powers).toHaveLength(0);
+});
+
+test('fire breath burns what the player faces for 10 s, minibosses included', () => {
+  const w = solo();
+  const front = addEnemy(w, 'hive', 4, 0, 1e6);
+  const back = addEnemy(w, 'tank', -4, 0, 1e6);
+  w.powers.push({ x: 0, y: 0, kind: 'flame' });
+  for (let i = 0; i < 12 / DT; i++) {
+    front.x = 4;
+    back.x = -4;
+    w.step();
+  }
+  const expected = POWERS.flame.dps * POWERS.flame.seconds * enemyHpScale(6);
+  expect(1e6 - front.hp).toBeGreaterThan(expected * 0.93);
+  expect(1e6 - front.hp).toBeLessThan(expected * 1.07);
+  expect(back.hp).toBe(1e6);
+});
+
+test('stats combine the character and the items', () => {
+  const w = makeWorld(1, { character: 'marksman' });
+  player(w, 0).items = { cooldown: 5 };
+  expect(statsOf(player(w, 0)).cooldown).toBeCloseTo(0.9 * 0.6, 5);
+});

@@ -47,5 +47,10 @@ button[aria-pressed='true'] { border-color: var(--accent); background: #3a3120; 
 #team .bar { height: 8px; }
 #team .bar > div { background: #4fb866; }
 #team .out { opacity: 0.55; }
-#weapons { position: absolute; right: 12px; top: 32px; text-align: right; font-size: 14px; display: grid; gap: 2px; }
+#loadout { position: absolute; right: 12px; top: 32px; text-align: right; font-size: 14px; display: grid; gap: 8px; }
+#weapons, #items { display: grid; gap: 2px; }
+#items { color: var(--muted); }
+#gold { color: #ffd23f; font-weight: 600; }
+#gains { position: absolute; left: 50%; top: 18%; translate: -50% 0; display: grid; gap: 4px; justify-items: center; font-weight: 600; }
+#gains li { padding: 4px 12px; background: var(--panel); border: 1px solid #ffd23f; border-radius: 6px; }
 #notice { position: absolute; left: 50%; top: 30%; translate: -50% 0; font-size: 20px; font-weight: 600; text-align: center; }

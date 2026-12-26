@@ -32,4 +32,4 @@ Sonra tarayıcıda `http://localhost:2567` adresini aç. Aynı ağdaki arkadaşl
 
 ## Bu sürümde olmayanlar
 
-Sandık, altın ve item'lar; Halka, Bıçak, Aura, Balta ve evrimleri.
+Halka, Bıçak, Aura, Balta ve evrimleri.

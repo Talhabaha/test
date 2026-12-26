@@ -1,4 +1,4 @@
-import type { BaseWeaponId, CharacterId, EnemyKind, PackKind, WeaponId } from '../../shared/config.ts';
+import type { BaseWeaponId, CharacterId, EnemyKind, ItemId, PackKind, PowerId, WeaponId } from '../../shared/config.ts';
 
 export interface OwnedWeapon {
   id: WeaponId;
@@ -28,6 +28,13 @@ export interface Player {
   reviveProgress: number;
   revivesUsed: number;
   weapons: OwnedWeapon[];
+  items: Partial<Record<ItemId, number>>;
+  gold: number;
+  /** Map chests opened, which sets this player's next price. */
+  chestsOpened: number;
+  /** Seconds of fire breath left. */
+  flame: number;
+  flameTick: number;
 }
 
 export interface Enemy {
@@ -45,6 +52,10 @@ export interface Enemy {
   owner: string | null;
   hit: boolean;
   spawnTimer: number;
+  /** Seconds left standing still. */
+  frozen: number;
+  /** Minibosses only: who earned a share of the chest. */
+  damagedBy: Set<string>;
 }
 
 export interface Shot {
@@ -72,16 +83,44 @@ export interface Zone {
   owner: string;
   targetX: number;
   targetY: number;
+  /** Which of its owner's burning areas this is. */
+  slot: number;
 }
 
-export interface Gem {
+/** Something that flies to a player once they are close. */
+export interface Attracted {
   id: number;
   x: number;
   y: number;
-  xp: number;
-  /** Player the gem is flying to. */
+  /** Player it is flying to. */
   target: string | null;
   speed: number;
+}
+
+export interface Gem extends Attracted {
+  xp: number;
+}
+
+export type Coin = Attracted;
+
+export interface Chest {
+  x: number;
+  y: number;
+  /** Null for a map chest that costs gold; for a miniboss chest, the players it rewards. */
+  eligible: Set<string> | null;
+}
+
+export interface Power {
+  x: number;
+  y: number;
+  kind: PowerId;
+}
+
+/** An item received this step, for the notice on that player's screen. */
+export interface Gain {
+  player: string;
+  item: ItemId;
+  level: number;
 }
 
 export interface Pack {
@@ -111,4 +150,5 @@ export interface Boss {
 export type Effect =
   | { kind: 'arc'; x: number; y: number; angle: number; radius: number }
   | { kind: 'bolt'; x: number; y: number }
+  | { kind: 'burst'; x: number; y: number; radius: number; power: PowerId }
   | { kind: 'jump'; x: number; y: number; toX: number; toY: number };

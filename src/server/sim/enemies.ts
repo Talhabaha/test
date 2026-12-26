@@ -1,8 +1,9 @@
 import {
-  ENEMIES, ENEMY_HP_GROWTH, MINIBOSS, MINIBOSS_WAVES, PACKS, RUN, SPAWN, WAVES, WAVE_SECONDS, WEAVER,
+  ENEMIES, ENEMY_HP_GROWTH, MINIBOSS, MINIBOSS_WAVES, PACKS, POWER_DROP_CHANCE, RUN, SPAWN, WAVES, WAVE_SECONDS, WEAVER,
   type EnemyKind, type Wave, type WaveKind,
 } from '../../shared/config.ts';
 import { addGem } from './pickups.ts';
+import { randomPower } from './powers.ts';
 import type { Enemy, Player } from './types.ts';
 import type { World } from './world.ts';
 
@@ -15,13 +16,14 @@ export function spawnEnemy(
   const enemy: Enemy = {
     id: w.nextId++, kind, x, y, hp, maxHp: hp, age: 0, facing: 0,
     loot: opts.loot ?? true, owner: opts.owner ?? null, hit: false, spawnTimer: MINIBOSS.hiveInterval,
+    frozen: 0, damagedBy: new Set(),
   };
   w.enemies.push(enemy);
   return enemy;
 }
 
 /** Applies damage coming from (fromX, fromY). Returns false if it was blocked. */
-export function damageEnemy(w: World, e: Enemy, amount: number, fromX: number, fromY: number): boolean {
+export function damageEnemy(w: World, e: Enemy, amount: number, fromX: number, fromY: number, by: string): boolean {
   if (e.hp <= 0) return false;
   if (e.kind === 'shielded') {
     const inFront = (fromX - e.x) * Math.cos(e.facing) + (fromY - e.y) * Math.sin(e.facing) >= 0;
@@ -29,6 +31,7 @@ export function damageEnemy(w: World, e: Enemy, amount: number, fromX: number, f
   }
   e.hp -= amount;
   e.hit = true;
+  if (ENEMIES[e.kind].heavy) e.damagedBy.add(by);
   if (e.hp <= 0) {
     w.kills++;
     dropLoot(w, e);
@@ -36,15 +39,17 @@ export function damageEnemy(w: World, e: Enemy, amount: number, fromX: number, f
   return true;
 }
 
-function dropLoot(w: World, e: Enemy): void {
+export function dropLoot(w: World, e: Enemy, powers = true): void {
   if (e.kind === 'shielded' || e.kind === 'hive') {
     w.packs.push({ x: e.x, y: e.y, kind: 'large' });
+    w.chests.push({ x: e.x, y: e.y, eligible: e.damagedBy });
     return;
   }
   const xp = ENEMIES[e.kind].xp;
   if (!e.loot || xp === 0) return;
   addGem(w, e.x, e.y, xp);
   if (w.rng() < PACKS.dropChance) w.packs.push({ x: e.x, y: e.y, kind: 'small' });
+  if (powers && w.rng() < POWER_DROP_CHANCE) w.powers.push({ x: e.x, y: e.y, kind: randomPower(w.rng) });
 }
 
 export function waveAt(clock: number): Wave {
@@ -189,8 +194,12 @@ function turnToward(current: number, target: number, maxStep: number): number {
 export function stepEnemies(w: World, dt: number): void {
   const hives: Enemy[] = [];
   for (const e of w.enemies) {
-    e.age += dt;
     if (e.kind === 'boss') continue;
+    if (e.frozen > 1e-9) {
+      e.frozen -= dt;
+      continue;
+    }
+    e.age += dt;
     if (e.kind === 'swarm') {
       e.x += Math.cos(e.facing) * ENEMIES.swarm.speed * dt;
       e.y += Math.sin(e.facing) * ENEMIES.swarm.speed * dt;

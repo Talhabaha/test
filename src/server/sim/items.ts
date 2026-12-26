@@ -1,0 +1,44 @@
+import { CHARACTERS, ITEMS, ITEM_IDS, type ItemId } from '../../shared/config.ts';
+import type { Player } from './types.ts';
+import type { World } from './world.ts';
+
+export interface Stats {
+  damage: number;
+  cooldown: number;
+  area: number;
+  shotSpeed: number;
+  duration: number;
+  /** Extra shots on top of the weapon's own. */
+  amount: number;
+  armor: number;
+  speed: number;
+  pickup: number;
+}
+
+/** Character perks and items combined, as multipliers unless noted in Stats. */
+export function statsOf(p: Player): Stats {
+  const bonus = (id: ItemId) => (p.items[id] ?? 0) * ITEMS[id].step;
+  const character = CHARACTERS[p.character];
+  return {
+    damage: 1 + bonus('damage'),
+    cooldown: character.cooldown * (1 + bonus('cooldown')),
+    area: character.area * (1 + bonus('area')),
+    shotSpeed: 1 + bonus('shotSpeed'),
+    duration: 1 + bonus('duration'),
+    amount: bonus('amount'),
+    armor: bonus('armor'),
+    speed: 1 + bonus('speed'),
+    pickup: 1 + bonus('pickup'),
+  };
+}
+
+/** Raises an item by one level; a random one that is not maxed yet if none is named. */
+export function giveItem(w: World, p: Player, id?: ItemId): void {
+  const open = ITEM_IDS.filter((item) => (p.items[item] ?? 0) < ITEMS[item].max);
+  const item = id ?? open[Math.floor(w.rng() * open.length)];
+  if (!item || !open.includes(item)) return;
+  const level = (p.items[item] ?? 0) + 1;
+  p.items[item] = level;
+  if (item === 'health') p.maxHp = CHARACTERS[p.character].hp * (1 + level * ITEMS.health.step);
+  w.gains.push({ player: p.id, item, level });
+}

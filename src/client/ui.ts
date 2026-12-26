@@ -1,4 +1,4 @@
-import { BASE_WEAPON_IDS, CHARACTERS, CHARACTER_IDS, EVOLUTIONS, WEAPONS, type CharacterId } from '../shared/config.ts';
+import { BASE_WEAPON_IDS, CHARACTERS, CHARACTER_IDS, EVOLUTIONS, ITEMS, WEAPONS, type CharacterId } from '../shared/config.ts';
 import { PLAYER_STRIDE, type Snapshot, type TeamMessage } from '../shared/protocol.ts';
 import { PLAYER_COLORS } from './render.ts';
 
@@ -79,6 +79,11 @@ export function renderHud(snap: Snapshot, team: TeamMessage, selfId: string): vo
     ),
   );
 
+  $('items').replaceChildren(
+    ...(team.players[selfIndex]?.items ?? []).map(([id, level]) => element('li', `${ITEMS[id].label} ${level}/${ITEMS[id].max}`)),
+  );
+  $('gold').textContent = snap.self && !snap.boss ? `${snap.self.gold} altın, sıradaki sandık ${snap.self.price}` : '';
+
   const status = snap.players[selfIndex * PLAYER_STRIDE + 4];
   const over = snap.phase === 'won' || snap.phase === 'lost';
   $('notice').textContent = over || !status
@@ -88,6 +93,15 @@ export function renderHud(snap: Snapshot, team: TeamMessage, selfId: string): vo
       : snap.boss
         ? 'Öldün. Takımını izliyorsun.'
         : 'Öldün. Silah seçmeye devam et, boss başlayınca yarım canla döneceksin.';
+}
+
+/** Short notices for items just received. Called once per snapshot, since each gain is sent once. */
+export function announceGains(snap: Snapshot): void {
+  for (const [id, level] of snap.self?.gains ?? []) {
+    const notice = element('li', `${ITEMS[id].label} ${level}/${ITEMS[id].max}: ${ITEMS[id].text}`);
+    $('gains').append(notice);
+    setTimeout(() => notice.remove(), 3500);
+  }
 }
 
 let shownCards = '';

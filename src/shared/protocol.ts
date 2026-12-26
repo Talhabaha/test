@@ -1,4 +1,4 @@
-import type { BaseWeaponId, CharacterId, WeaponId } from './config.ts';
+import type { BaseWeaponId, CharacterId, ItemId, WeaponId } from './config.ts';
 
 export const ROOM_NAME = 'survivors';
 
@@ -26,6 +26,7 @@ export interface TeamMessage {
     character: CharacterId;
     connected: boolean;
     weapons: [id: WeaponId, level: number][];
+    items: [id: ItemId, level: number][];
   }[];
 }
 
@@ -35,10 +36,15 @@ export const COORD_SCALE = 50;
 export const PLAYER_STATUS = ['up', 'down', 'dead'] as const;
 export const ENEMY_STRIDE = 4;
 export const ENEMY_HIT_FLAG = 16;
+export const ENEMY_FROZEN_FLAG = 32;
 export const SHOT_STRIDE = 4;
 export const ZONE_STRIDE = 5;
 export const GEM_STRIDE = 3;
 export const PACK_STRIDE = 3;
+export const COIN_STRIDE = 3;
+export const CHEST_STRIDE = 3;
+export const POWER_STRIDE = 3;
+export const FLAME_STRIDE = 2;
 export const PLAYER_STRIDE = 7;
 export const MINIBOSS_STRIDE = 6;
 
@@ -58,7 +64,7 @@ export interface Snapshot {
   players: number[];
   /** Index in players of whoever the camera follows: yourself, or a teammate once you are dead. */
   view: number;
-  /** id, kind index (+ ENEMY_HIT_FLAG when just hit), x, y */
+  /** id, kind index (+ ENEMY_HIT_FLAG when just hit, + ENEMY_FROZEN_FLAG), x, y */
   enemies: number[];
   /** All minibosses, also off screen: id, x, y, hp, maxHp, facing * 100 */
   minibosses: number[];
@@ -70,8 +76,25 @@ export interface Snapshot {
   gems: number[];
   /** x, y, 0 small / 1 large */
   packs: number[];
-  /** ['arc', x, y, angle * 100, radius] | ['bolt', x, y] | ['jump', x, y, toX, toY] */
-  effects: [kind: 'arc' | 'bolt' | 'jump', ...values: number[]][];
+  /** Gold piles: id, x, y */
+  coins: number[];
+  /** x, y, 0 map chest / 1 miniboss chest (those also off screen) */
+  chests: number[];
+  /** x, y, index in POWER_IDS */
+  powers: number[];
+  /** Players breathing fire: index in players, direction * 100 */
+  flames: number[];
+  self?: {
+    gold: number;
+    /** What the next map chest costs this player. */
+    price: number;
+    /** Nearest map chest, once it is affordable. */
+    chest?: [x: number, y: number];
+    /** Items received this tick, with their new level. */
+    gains: [id: ItemId, level: number][];
+  };
+  /** ['arc', x, y, angle * 100, radius] | ['bolt', x, y] | ['jump', x, y, toX, toY] | ['burst', x, y, radius, index in POWER_IDS] */
+  effects: [kind: 'arc' | 'bolt' | 'jump' | 'burst', ...values: number[]][];
   boss?: { x: number; y: number; hp: number; maxHp: number; state: 'walk' | 'windup' | 'charge'; angle: number };
   /** This client's level-up cards; level is the level the weapon would reach. */
   choice?: { cards: [id: BaseWeaponId, level: number][]; picked: number | null };

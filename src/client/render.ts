@@ -1,14 +1,18 @@
-import { BOSS, ENEMIES, ENEMY_KINDS, MAP_HALF_SIZE, PACKS, PLAYER, VIEW, WEAPONS } from '../shared/config.ts';
 import {
-  COORD_SCALE, ENEMY_HIT_FLAG, ENEMY_STRIDE, GEM_STRIDE, MINIBOSS_STRIDE, PACK_STRIDE, PLAYER_STRIDE, SHOT_STRIDE,
-  ZONE_STRIDE, type Snapshot, type TeamMessage,
+  BOSS, CHESTS, ENEMIES, ENEMY_KINDS, MAP_HALF_SIZE, PACKS, PLAYER, POWERS, POWER_IDS, POWER_RADIUS, VIEW, WEAPONS, type PowerId,
+} from '../shared/config.ts';
+import {
+  CHEST_STRIDE, COIN_STRIDE, COORD_SCALE, ENEMY_FROZEN_FLAG, ENEMY_HIT_FLAG, ENEMY_STRIDE, FLAME_STRIDE, GEM_STRIDE,
+  MINIBOSS_STRIDE, PACK_STRIDE, PLAYER_STRIDE, POWER_STRIDE, SHOT_STRIDE, ZONE_STRIDE, type Snapshot, type TeamMessage,
 } from '../shared/protocol.ts';
 
 export const PLAYER_COLORS = ['#4aa8ff', '#ffb02e', '#5fd38a', '#e57be8', '#ff7a5c', '#c9d14a'];
 const ENEMY_COLORS: Record<(typeof ENEMY_KINDS)[number], string> = {
   walker: '#8c9a86', runner: '#c98d5a', weaver: '#9a86c9', tank: '#6f7f91', swarm: '#7f6a86', shielded: '#b5576b', hive: '#b08a3c', boss: '#c23b3b',
 };
+const POWER_COLORS: Record<PowerId, string> = { freeze: '#7fdcff', magnet: '#ff6b8b', clear: '#fff3b0', flame: '#ff8a3a' };
 const EFFECT_SECONDS = 0.18;
+const BURST_SECONDS = 0.5;
 
 interface LiveEffect {
   effect: Snapshot['effects'][number];
@@ -30,6 +34,7 @@ export class Renderer {
   private readonly ctx: CanvasRenderingContext2D;
   private readonly canvas: HTMLCanvasElement;
   private effects: LiveEffect[] = [];
+  private camera = { x: 0, y: 0 };
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -56,7 +61,7 @@ export class Renderer {
       const o = i * PLAYER_STRIDE;
       return { x: blend(from.players[o], to.players[o]!, t), y: blend(from.players[o + 1], to.players[o + 1]!, t) };
     };
-    const camera = to.view >= 0 ? playerAt(to.view) : { x: 0, y: 0 };
+    const camera = (this.camera = to.view >= 0 ? playerAt(to.view) : { x: 0, y: 0 });
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = '#10151b';
@@ -65,7 +70,8 @@ export class Renderer {
 
     this.drawGround(camera, to.boss !== undefined);
     this.drawZones(from, to, t);
-    this.drawPickups(from, to, t);
+    this.drawFlames(to, playerAt);
+    this.drawPickups(from, to, t, scale);
     this.drawEnemies(from, to, t);
     this.drawMinibosses(from, to, t);
     if (to.boss) this.drawBoss(from, to, t);
@@ -147,7 +153,7 @@ export class Renderer {
     }
   }
 
-  private drawPickups(from: Snapshot, to: Snapshot, t: number): void {
+  private drawPickups(from: Snapshot, to: Snapshot, t: number, scale: number): void {
     const { ctx } = this;
     ctx.fillStyle = '#58b7ff';
     const before = indexById(from.gems, GEM_STRIDE);
@@ -158,6 +164,46 @@ export class Renderer {
       this.polygon(x, y, 0.2, 4, 0);
       ctx.fill();
     }
+    const coinsBefore = indexById(from.coins, COIN_STRIDE);
+    for (let i = 0; i < to.coins.length; i += COIN_STRIDE) {
+      const o = coinsBefore.get(to.coins[i]!) ?? -1;
+      const x = blend(from.coins[o + 1], to.coins[i + 1]!, o < 0 ? 1 : t);
+      const y = blend(from.coins[o + 2], to.coins[i + 2]!, o < 0 ? 1 : t);
+      this.circle(x, y, 0.32);
+      ctx.fillStyle = '#ffd23f';
+      ctx.fill();
+      ctx.strokeStyle = '#8a5a00';
+      ctx.lineWidth = 0.08;
+      ctx.stroke();
+    }
+    for (let i = 0; i < to.chests.length; i += CHEST_STRIDE) {
+      const x = to.chests[i]! / COORD_SCALE;
+      const y = to.chests[i + 1]! / COORD_SCALE;
+      const free = to.chests[i + 2] === 1;
+      ctx.fillStyle = free ? '#b0483a' : '#8a5a2b';
+      ctx.fillRect(x - 0.7, y - 0.45, 1.4, 0.9);
+      ctx.strokeStyle = '#ffd23f';
+      ctx.lineWidth = 0.1;
+      ctx.strokeRect(x - 0.7, y - 0.45, 1.4, 0.9);
+      ctx.fillStyle = '#ffd23f';
+      ctx.fillRect(x - 0.7, y - 0.1, 1.4, 0.1);
+      ctx.fillRect(x - 0.12, y - 0.18, 0.24, 0.32);
+      const near = Math.hypot(x - this.camera.x, y - this.camera.y) < CHESTS.openRange * 6;
+      if (free) this.text('Ücretsiz', x, y - 0.7, 0.5, scale);
+      else if (near && to.self) this.text(`${to.self.gold} / ${to.self.price} altın`, x, y - 0.7, 0.5, scale);
+    }
+    for (let i = 0; i < to.powers.length; i += POWER_STRIDE) {
+      const x = to.powers[i]! / COORD_SCALE;
+      const y = to.powers[i + 1]! / COORD_SCALE;
+      const id = POWER_IDS[to.powers[i + 2]!]!;
+      this.polygon(x, y, POWER_RADIUS * 1.3, 6, Math.PI / 6);
+      ctx.fillStyle = POWER_COLORS[id];
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 0.1;
+      ctx.stroke();
+      this.text(POWERS[id].label, x, y - 0.85, 0.5, scale);
+    }
     for (let i = 0; i < to.packs.length; i += PACK_STRIDE) {
       const x = to.packs[i]! / COORD_SCALE;
       const y = to.packs[i + 1]! / COORD_SCALE;
@@ -167,6 +213,23 @@ export class Renderer {
       ctx.fillStyle = '#e0384a';
       ctx.fillRect(x - r * 0.7, y - r * 0.25, r * 1.4, r * 0.5);
       ctx.fillRect(x - r * 0.25, y - r * 0.7, r * 0.5, r * 1.4);
+    }
+  }
+
+  private drawFlames(to: Snapshot, playerAt: (i: number) => { x: number; y: number }): void {
+    const { ctx } = this;
+    for (let i = 0; i < to.flames.length; i += FLAME_STRIDE) {
+      const { x, y } = playerAt(to.flames[i]!);
+      const angle = to.flames[i + 1]! / 100;
+      const half = POWERS.flame.arc / 2;
+      for (const [reach, color] of [[1, '#ff6a2a77'], [0.65, '#ffc04a88']] as const) {
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.arc(x, y, POWERS.flame.range * reach * (0.94 + Math.random() * 0.06), angle - half, angle + half);
+        ctx.closePath();
+        ctx.fillStyle = color;
+        ctx.fill();
+      }
     }
   }
 
@@ -185,7 +248,7 @@ export class Renderer {
       else if (kind === 'weaver') this.polygon(x, y, r * 1.2, 4, 0);
       else if (kind === 'tank') this.polygon(x, y, r * 1.2, 4, Math.PI / 4);
       else this.circle(x, y, r);
-      ctx.fillStyle = flags & ENEMY_HIT_FLAG ? '#ffffff' : ENEMY_COLORS[kind];
+      ctx.fillStyle = flags & ENEMY_HIT_FLAG ? '#ffffff' : flags & ENEMY_FROZEN_FLAG ? POWER_COLORS.freeze : ENEMY_COLORS[kind];
       ctx.fill();
       ctx.strokeStyle = '#0b0f13';
       ctx.lineWidth = 0.06;
@@ -318,11 +381,13 @@ export class Renderer {
 
   private drawEffects(dt: number): void {
     const { ctx } = this;
-    this.effects = this.effects.filter((e) => (e.age += dt) < EFFECT_SECONDS);
-    for (const { effect, age } of this.effects) {
+    const secondsOf = (e: LiveEffect) => (e.effect[0] === 'burst' ? BURST_SECONDS : EFFECT_SECONDS);
+    this.effects = this.effects.filter((e) => (e.age += dt) < secondsOf(e));
+    for (const live of this.effects) {
+      const { effect, age } = live;
       const [kind, ...raw] = effect;
       const [x = 0, y = 0, a = 0, b = 0] = raw.map((v) => v / COORD_SCALE);
-      ctx.globalAlpha = 1 - age / EFFECT_SECONDS;
+      ctx.globalAlpha = 1 - age / secondsOf(live);
       if (kind === 'arc') {
         const angle = raw[2]! / 100;
         const half = WEAPONS.chain.arc / 2;
@@ -332,6 +397,11 @@ export class Renderer {
         ctx.closePath();
         ctx.fillStyle = '#d7e3ee66';
         ctx.fill();
+      } else if (kind === 'burst') {
+        this.circle(x, y, a * (age / BURST_SECONDS));
+        ctx.strokeStyle = POWER_COLORS[POWER_IDS[raw[3]!]!];
+        ctx.lineWidth = 0.8;
+        ctx.stroke();
       } else {
         const [x1, y1, x2, y2] = kind === 'jump' ? [x, y, a, b] : [x + 1, y - 8, x, y];
         const mx = (x1 + x2) / 2 + (y2 - y1) * 0.12;
@@ -348,7 +418,7 @@ export class Renderer {
     ctx.globalAlpha = 1;
   }
 
-  /** Edge arrows to teammates, minibosses and the boss when they are off screen. */
+  /** Edge arrows to teammates, minibosses, chests worth walking to and the boss when they are off screen. */
   private drawArrows(
     to: Snapshot, camera: { x: number; y: number }, scale: number, width: number, height: number, dpr: number,
     playerAt: (i: number) => { x: number; y: number },
@@ -383,6 +453,10 @@ export class Renderer {
     for (let i = 0; i < to.minibosses.length; i += MINIBOSS_STRIDE) {
       arrow(to.minibosses[i + 1]! / COORD_SCALE, to.minibosses[i + 2]! / COORD_SCALE, '#d9483b', 'Miniboss');
     }
+    for (let i = 0; i < to.chests.length; i += CHEST_STRIDE) {
+      if (to.chests[i + 2] === 1) arrow(to.chests[i]! / COORD_SCALE, to.chests[i + 1]! / COORD_SCALE, '#b0483a', 'Ücretsiz sandık');
+    }
+    if (to.self?.chest) arrow(to.self.chest[0] / COORD_SCALE, to.self.chest[1] / COORD_SCALE, '#ffd23f', 'Sandık');
     if (to.boss) arrow(to.boss.x / COORD_SCALE, to.boss.y / COORD_SCALE, '#d9483b', 'Boss');
   }
 }

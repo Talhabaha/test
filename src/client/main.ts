@@ -3,7 +3,7 @@ import { ROOM_NAME, type ClientMessages, type Snapshot, type TeamMessage } from 
 import { listenInput } from './input.ts';
 import { SnapshotBuffer } from './interpolation.ts';
 import { Renderer } from './render.ts';
-import { $, buildCharacterButtons, renderCards, renderEnd, renderHud, renderLobby, show } from './ui.ts';
+import { $, announceGains, buildCharacterButtons, renderCards, renderEnd, renderHud, renderLobby, show } from './ui.ts';
 
 const TOKEN_KEY = 'reconnectionToken';
 const NAME_KEY = 'playerName';
@@ -38,6 +38,7 @@ function enter(joined: Room): void {
     buffer.push(snap);
     renderer.addEffects(snap.effects);
     renderHud(snap, team, joined.sessionId);
+    announceGains(snap);
     renderCards(snap, (index) => send('choose', index));
     renderEnd(snap, team);
   });

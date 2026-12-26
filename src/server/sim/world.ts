@@ -1,13 +1,15 @@
 import {
-  BOSS, CHARACTERS, DT, ENEMIES, EXPECTED_LEVEL_UPS, MAP_HALF_SIZE, MINIBOSS_WAVES, PLAYER, RUN,
+  BOSS, CHARACTERS, DT, ENEMIES, EXPECTED_ITEMS, EXPECTED_LEVEL_UPS, GOLD, MAP_HALF_SIZE, MINIBOSS_WAVES, PLAYER, RUN,
   type CharacterId,
 } from '../../shared/config.ts';
 import { startBoss, stepBoss } from './boss.ts';
 import { stepEnemies, stepSpawns } from './enemies.ts';
 import { EnemyGrid } from './grid.ts';
-import { stepPickups } from './pickups.ts';
+import { giveItem, statsOf } from './items.ts';
+import { placeChests, stepGoldSpawns, stepPickups } from './pickups.ts';
+import { stepFlames } from './powers.ts';
 import { autoPick, drawCards, gainWeapon, stepLevelUp, tryLevelUp } from './progression.ts';
-import type { Boss, Choice, Effect, Enemy, Gem, Pack, Player, Shot, Zone } from './types.ts';
+import type { Boss, Chest, Choice, Coin, Effect, Enemy, Gain, Gem, Pack, Player, Power, Shot, Zone } from './types.ts';
 import { stepShots, stepWeapons, stepZones } from './weapons.ts';
 
 export type Phase = 'run' | 'levelup' | 'boss' | 'won' | 'lost';
@@ -31,6 +33,11 @@ export class World {
   zones: Zone[] = [];
   gems: Gem[] = [];
   packs: Pack[] = [];
+  coins: Coin[] = [];
+  chests: Chest[] = [];
+  powers: Power[] = [];
+  gains: Gain[] = [];
+  goldTimer = 60 / GOLD.pilesPerMinute;
   effects: Effect[] = [];
   choices = new Map<string, Choice>();
   choiceTimer = 0;
@@ -59,11 +66,13 @@ export class World {
         x: Math.cos(angle) * spread, y: Math.sin(angle) * spread, inputX: 0, inputY: 0, facing: 0,
         hp, maxHp: hp, status: 'up', hurtTimer: 0, bleedOut: 0, reviveProgress: 0, revivesUsed: 0,
         weapons: [{ id: weapon, level: 1, timer: 0 }],
+        items: {}, gold: 0, chestsOpened: 0, flame: 0, flameTick: 0,
       });
     });
+    placeChests(this);
   }
 
-  /** Jumps ahead for testing: sets the clock and hands out the level-ups expected by then. */
+  /** Jumps ahead for testing: sets the clock and hands out the level-ups and items expected by then. */
   skipTo(seconds: number): void {
     this.clock = Math.min(seconds, RUN.bossAt);
     this.minibossIndex = MINIBOSS_WAVES.filter((m) => m.at <= this.clock).length;
@@ -74,6 +83,8 @@ export class World {
         const cards = drawCards(p, this.rng);
         if (cards.length > 0) gainWeapon(p, cards[autoPick(p, cards)]!);
       }
+      for (let i = 0; i < Math.floor((EXPECTED_ITEMS * this.clock) / RUN.bossAt); i++) giveItem(this, p);
+      p.hp = p.maxHp;
     }
   }
 
@@ -151,7 +162,7 @@ export class World {
 
   hurtPlayer(p: Player, amount: number): void {
     if (p.status !== 'up') return;
-    p.hp = Math.max(0, p.hp - amount);
+    p.hp = Math.max(0, p.hp - Math.max(1, amount - statsOf(p).armor));
     if (p.hp > 0) return;
     if (this.boss || p.revivesUsed >= PLAYER.maxRevives) {
       p.status = 'dead';
@@ -165,6 +176,7 @@ export class World {
   step(): void {
     if (this.phase === 'won' || this.phase === 'lost') return;
     this.effects = [];
+    this.gains = [];
     for (const e of this.enemies) e.hit = false;
     if (this.phase === 'levelup') {
       stepLevelUp(this, DT);
@@ -176,9 +188,13 @@ export class World {
     else if (this.clock >= RUN.bossAt - 1e-6 && this.standing().length > 0) startBoss(this);
 
     this.stepMovement();
-    if (this.phase === 'run' && this.waves) stepSpawns(this, DT);
+    if (this.phase === 'run' && this.waves) {
+      stepSpawns(this, DT);
+      stepGoldSpawns(this, DT);
+    }
     this.grid.rebuild(this.enemies);
     stepWeapons(this, DT);
+    stepFlames(this, DT);
     stepShots(this, DT);
     stepZones(this, DT);
     this.enemies = this.enemies.filter((e) => e.hp > 0);
@@ -197,7 +213,8 @@ export class World {
     for (const p of this.standing()) {
       if (p.inputX === 0 && p.inputY === 0) continue;
       p.facing = Math.atan2(p.inputY, p.inputX);
-      Object.assign(p, this.clampToBounds(p.x + p.inputX * PLAYER.speed * DT, p.y + p.inputY * PLAYER.speed * DT));
+      const step = PLAYER.speed * statsOf(p).speed * DT;
+      Object.assign(p, this.clampToBounds(p.x + p.inputX * step, p.y + p.inputY * step));
     }
   }
 
@@ -208,7 +225,9 @@ export class World {
       p.hurtTimer = Math.max(0, p.hurtTimer - DT);
       if (p.hurtTimer > 1e-9) continue;
       let damage = 0;
-      for (const e of this.grid.within(p, PLAYER.radius)) damage = Math.max(damage, ENEMIES[e.kind].contact);
+      for (const e of this.grid.within(p, PLAYER.radius)) {
+        if (e.frozen <= 1e-9) damage = Math.max(damage, ENEMIES[e.kind].contact);
+      }
       if (damage === 0) continue;
       p.hurtTimer = PLAYER.contactInterval;
       this.hurtPlayer(p, damage);

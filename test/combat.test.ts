@@ -60,7 +60,7 @@ test('storm whip jumps to 3 more enemies for half damage', () => {
 test('a killed enemy drops a gem worth its XP', () => {
   const w = makeWorld(1);
   const e = addEnemy(w, 'tank', 20, 0);
-  damageEnemy(w, e, 999, 0, 0);
+  damageEnemy(w, e, 999, 0, 0, 'p0');
   run(w, 0.05);
   expect(w.enemies).toHaveLength(0);
   expect(w.gems).toMatchObject([{ xp: 5 }]);
@@ -70,16 +70,16 @@ test('the shielded miniboss ignores damage from its front half and takes it from
   const w = makeWorld(1);
   const e = addEnemy(w, 'shielded', 5, 0, 1000);
   e.facing = Math.PI; // looks toward -x
-  damageEnemy(w, e, 100, 0, 0);
+  damageEnemy(w, e, 100, 0, 0, 'p0');
   expect(e.hp).toBe(1000);
-  damageEnemy(w, e, 100, 10, 0);
+  damageEnemy(w, e, 100, 10, 0, 'p0');
   expect(e.hp).toBe(900);
 });
 
 test('a dying miniboss drops one large pack that heals only its collector by 50% max HP', () => {
   const w = makeWorld(2);
   player(w, 0).hp = player(w, 1).hp = 10;
-  damageEnemy(w, addEnemy(w, 'hive', 30, 0, 100), 999, 0, 0);
+  damageEnemy(w, addEnemy(w, 'hive', 30, 0, 100), 999, 0, 0, 'p0');
   expect(w.packs).toMatchObject([{ kind: 'large', x: 30, y: 0 }]);
   expect(player(w, 0).hp).toBe(10);
   player(w, 1).x = 30;
@@ -101,12 +101,12 @@ test('packs need a touch, are not taken at full HP, and never overheal', () => {
 
 test('normal enemies rarely drop a small pack; spawned ones drop nothing', () => {
   const w = makeWorld(1);
-  for (let i = 0; i < 5000; i++) damageEnemy(w, addEnemy(w, 'walker', 30, 0), 999, 0, 0);
+  for (let i = 0; i < 5000; i++) damageEnemy(w, addEnemy(w, 'walker', 30, 0), 999, 0, 0, 'p0');
   const expected = 5000 * PACKS.dropChance;
   expect(w.packs.length).toBeGreaterThan(expected * 0.4);
   expect(w.packs.length).toBeLessThan(expected * 1.8);
   w.packs.length = w.gems.length = 0;
-  for (let i = 0; i < 5000; i++) damageEnemy(w, spawnEnemy(w, 'walker', 30, 0, 1, { loot: false }), 999, 0, 0);
+  for (let i = 0; i < 5000; i++) damageEnemy(w, spawnEnemy(w, 'walker', 30, 0, 1, { loot: false }), 999, 0, 0, 'p0');
   expect(w.packs).toHaveLength(0);
   expect(w.gems).toHaveLength(0);
 });

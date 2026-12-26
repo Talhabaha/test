@@ -1,6 +1,9 @@
 import { expect, test } from 'vitest';
-import { COORD_SCALE, ENEMY_STRIDE } from '../src/shared/protocol.ts';
+import { CHESTS, POWER_IDS } from '../src/shared/config.ts';
+import { COORD_SCALE, ENEMY_FROZEN_FLAG, ENEMY_STRIDE } from '../src/shared/protocol.ts';
 import { buildSnapshot } from '../src/server/snapshot.ts';
+import { giveItem } from '../src/server/sim/items.ts';
+import { addCoin } from '../src/server/sim/pickups.ts';
 import { addXp } from '../src/server/sim/progression.ts';
 import { addEnemy, makeWorld, player, run } from './helpers.ts';
 
@@ -43,4 +46,39 @@ test('a dead player watches a standing teammate', () => {
   const snap = buildSnapshot(w, 'p0', 0);
   expect(snap.view).toBe(2);
   expect(snap.enemies[0]).toBe(e.id);
+});
+
+test('gold, price and the nearest chest are private and only point to a chest that can be paid for', () => {
+  const w = makeWorld(2);
+  w.chests = [{ x: 60, y: 0, eligible: null }, { x: 40, y: 0, eligible: null }];
+  player(w, 0).gold = CHESTS.firstPrice;
+  const rich = buildSnapshot(w, 'p0', 0).self!;
+  expect(rich).toMatchObject({ gold: CHESTS.firstPrice, price: CHESTS.firstPrice, chest: [40 * COORD_SCALE, 0] });
+  expect(buildSnapshot(w, 'p1', 0).self!.chest).toBeUndefined();
+});
+
+test('map chests are sent only when near, miniboss chests from anywhere', () => {
+  const w = makeWorld(1);
+  w.chests = [{ x: 5, y: 0, eligible: null }, { x: 60, y: 0, eligible: null }, { x: -70, y: 0, eligible: new Set(['p0']) }];
+  expect(buildSnapshot(w, 'p0', 0).chests).toEqual([5 * COORD_SCALE, 0, 0, -70 * COORD_SCALE, 0, 1]);
+});
+
+test('item gains go to the player who received them', () => {
+  const w = makeWorld(2);
+  giveItem(w, player(w, 0), 'armor');
+  expect(buildSnapshot(w, 'p0', 0).self!.gains).toEqual([['armor', 1]]);
+  expect(buildSnapshot(w, 'p1', 0).self!.gains).toEqual([]);
+});
+
+test('frozen enemies, powers, coins and fire breath are visible', () => {
+  const w = makeWorld(1);
+  addEnemy(w, 'walker', 10, 0).frozen = 5;
+  addCoin(w, 8, 0);
+  w.powers.push({ x: 9, y: 0, kind: 'magnet' });
+  player(w, 0).flame = 3;
+  const snap = buildSnapshot(w, 'p0', 0);
+  expect(snap.enemies[1]! & ENEMY_FROZEN_FLAG).toBeTruthy();
+  expect(snap.coins.slice(1)).toEqual([8 * COORD_SCALE, 0]);
+  expect(snap.powers).toEqual([9 * COORD_SCALE, 0, POWER_IDS.indexOf('magnet')]);
+  expect(snap.flames).toEqual([0, Math.round(player(w, 0).facing * 100)]);
 });

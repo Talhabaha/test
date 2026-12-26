@@ -7,6 +7,7 @@ import { pack } from 'msgpackr';
 import { CHARACTER_IDS, DT, ENEMIES, MAP_HALF_SIZE, TICK_RATE } from '../src/shared/config.ts';
 import type { Player } from '../src/server/sim/types.ts';
 import { World } from '../src/server/sim/world.ts';
+import { chestPrice } from '../src/server/sim/pickups.ts';
 import { buildSnapshot } from '../src/server/snapshot.ts';
 
 const { values } = parseArgs({
@@ -54,9 +55,17 @@ function steer(w: World, p: Player, home: { x: number; y: number }): void {
   const fallen = closest([...w.players.values()].filter((o) => o.status === 'down'), 60);
   const pack = p.hp < p.maxHp * 0.7 ? closest(w.packs, 40) : undefined;
   const gem = closest(w.gems, 15);
+  const free = closest(w.chests.filter((c) => c.eligible), 60);
+  const chest = p.gold >= chestPrice(p) ? closest(w.chests.filter((c) => !c.eligible), 60) : undefined;
+  const coin = closest(w.coins, 30);
+  const power = closest(w.powers, 20);
   const miniboss = closest(w.enemies.filter((e) => e.kind === 'shielded' || e.kind === 'hive'), 60);
   if (fallen) pull(fallen, 3);
   else if (pack) pull(pack, 2);
+  else if (free) pull(free, 2);
+  else if (power) pull(power, 2);
+  else if (chest) pull(chest, 1.5);
+  else if (coin) pull(coin, 1.5);
   else if (gem) pull(gem, 1.5);
   else if (w.boss) pull(w.boss.enemy, 1);
   else if (miniboss) pull({ x: miniboss.x - Math.cos(miniboss.facing) * 3, y: miniboss.y - Math.sin(miniboss.facing) * 3 }, 1);
@@ -64,6 +73,8 @@ function steer(w: World, p: Player, home: { x: number; y: number }): void {
   if (Math.abs(p.x) > MAP_HALF_SIZE - 5 || Math.abs(p.y) > MAP_HALF_SIZE - 5) pull({ x: 0, y: 0 }, 5);
   w.setInput(p.id, x, y);
 }
+
+const itemCount = (w: World) => [...w.players.values()].reduce((sum, p) => sum + Object.values(p.items).reduce((a, b) => a + b, 0), 0);
 
 const stepMs: number[] = [];
 const bytes: number[] = [];
@@ -74,6 +85,8 @@ for (let run = 0; run < Number(values.runs); run++) {
     players: Array.from({ length: playerCount }, (_, i) => ({ id: `b${i}`, name: `Bot${i}`, character: CHARACTER_IDS[(i + run) % 3]! })),
   });
   let falls = 0;
+  let itemsAtBoss = 0;
+  let powersUsed = 0;
   let levelAtBoss = 0;
   let firstEvolution = 0;
   let aliveAtBoss = 0;
@@ -91,8 +104,10 @@ for (let run = 0; run < Number(values.runs); run++) {
       if (!firstEvolution && p.weapons.some((o) => o.id === 'inferno' || o.id === 'stormwhip')) firstEvolution = w.clock;
     }
     const living = w.standing().length;
+    const powersBefore = w.boss ? 0 : w.powers.length;
     const start = performance.now();
     w.step();
+    if (!w.boss) powersUsed += Math.max(0, powersBefore - w.powers.length);
     let sent = 0;
     for (const id of w.players.keys()) sent = Math.max(sent, pack(['snap', buildSnapshot(w, id, tick)]).length);
     stepMs.push(performance.now() - start);
@@ -101,11 +116,11 @@ for (let run = 0; run < Number(values.runs); run++) {
     if (w.phase === 'run' && Math.round(w.clock / DT) % (60 * TICK_RATE) === 0) {
       minutes.push(`${Math.round(w.clock / 60)}:L${w.level}/${Math.round(w.enemies.length / Math.max(1, living))}e/${Math.round(w.kills / playerCount)}k`);
     }
-    if (w.boss && !levelAtBoss) [levelAtBoss, aliveAtBoss] = [w.level, living];
+    if (w.boss && !levelAtBoss) [levelAtBoss, aliveAtBoss, itemsAtBoss] = [w.level, living, itemCount(w)];
   }
   console.log(
     `run ${run + 1}: ${w.phase} at ${clock(w.clock)}, level ${levelAtBoss || w.level}${levelAtBoss ? ' at 10:00' : ''}, ` +
-    `first evolution ${firstEvolution ? clock(firstEvolution) : '-'}, falls ${falls}` +
+    `first evolution ${firstEvolution ? clock(firstEvolution) : '-'}, falls ${falls}, items per player ${((itemsAtBoss || itemCount(w)) / playerCount).toFixed(1)}, powers used per player ${(powersUsed / playerCount).toFixed(1)}` +
     (w.boss ? `, standing at 10:00 ${aliveAtBoss}/${playerCount}, boss fight ${clock(w.bossTime)}, boss HP left ${Math.max(0, Math.round((w.boss.enemy.hp / w.boss.enemy.maxHp) * 100))}%` : ''),
   );
   // minute: level / enemies per standing player / kills per player so far

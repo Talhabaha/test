@@ -187,6 +187,52 @@ export const PACKS = {
 };
 export type PackKind = 'small' | 'large';
 
+/** Chest items, with Vampire Survivors values. step = change per level. */
+export const ITEMS = {
+  damage: { label: 'Hasar', text: '+%10 hasar', step: 0.1, max: 5 },
+  cooldown: { label: 'Bekleme süresi', text: '-%8 bekleme', step: -0.08, max: 5 },
+  area: { label: 'Etki alanı', text: '+%10 alan', step: 0.1, max: 5 },
+  shotSpeed: { label: 'Mermi hızı', text: '+%10 mermi hızı', step: 0.1, max: 5 },
+  duration: { label: 'Etki süresi', text: '+%10 süre', step: 0.1, max: 5 },
+  amount: { label: 'Mermi sayısı', text: '+1 mermi', step: 1, max: 2 },
+  armor: { label: 'Zırh', text: 'alınan hasar -1', step: 1, max: 5 },
+  health: { label: 'Can', text: '+%20 maksimum can', step: 0.2, max: 5 },
+  speed: { label: 'Hareket hızı', text: '+%10 hız', step: 0.1, max: 5 },
+  pickup: { label: 'Toplama mesafesi', text: '+%25 mesafe', step: 0.25, max: 5 },
+} as const;
+export type ItemId = keyof typeof ITEMS;
+export const ITEM_IDS = Object.keys(ITEMS) as ItemId[];
+export const EXPECTED_ITEMS = 8; // per player by 10:00; used by --start-at
+
+export const GOLD = {
+  pileValue: 5,
+  pilesPerMinute: 3, // per living player
+  minDistance: 10, // [code] piles appear this far from the player they are meant for
+  maxDistance: 30, // [code]
+};
+
+export const CHESTS = {
+  perPlayer: 8,
+  firstPrice: 10, // personal; only map chests raise it
+  priceStep: 5,
+  openRange: 1.2, // [code]
+  minFromCentre: 12, // [code]
+  minSpacing: 10, // [code]
+};
+
+/** Powers dropped by normal enemies. weight = relative drop chance. */
+export const POWERS = {
+  freeze: { label: 'Donmuş Saat', weight: 2, radius: 25, seconds: 10 },
+  magnet: { label: 'Mıknatıs', weight: 2 },
+  clear: { label: 'Arınma', weight: 1, radius: 25 },
+  flame: { label: 'Alev Nefesi', weight: 1, seconds: 10, dps: 40, range: 6, tick: 0.25, arc: (60 * Math.PI) / 180 }, // tick, arc [code]
+} as const;
+export type PowerId = keyof typeof POWERS;
+export const POWER_IDS = Object.keys(POWERS) as PowerId[];
+/** 8 powers per player in a run, over the ~4000 enemies that die per player once items and powers help. */
+export const POWER_DROP_CHANCE = 8 / 4000;
+export const POWER_RADIUS = 0.5; // [code]
+
 export const MINIBOSS = {
   bigTeamSize: 4, // from this many players on, two minibosses come at once
   shieldTurnRate: (75 * Math.PI) / 180, // [code] rad/s
@@ -202,7 +248,7 @@ export const MINIBOSS_WAVES: { at: number; kind: 'shielded' | 'hive'; hp: number
 ];
 
 export const BOSS = {
-  hpPerPlayer: 9000, // 12000 once chest items are in; without them players deal about 25% less
+  hpPerPlayer: 12000,
   arenaRadius: 20,
   playerRing: 12, // [code] where players are placed when the fight starts
   returnHpRatio: 0.5,

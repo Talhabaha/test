@@ -1,5 +1,6 @@
 import { BOSS, ENEMIES, PLAYER, SPAWN } from '../../shared/config.ts';
 import { enemyHpScale, spawnEnemy } from './enemies.ts';
+import { payMinibossChest } from './pickups.ts';
 import type { World } from './world.ts';
 
 export function startBoss(w: World): void {
@@ -9,6 +10,10 @@ export function startBoss(w: World): void {
   w.shots = [];
   w.zones = [];
   w.gems = [];
+  w.coins = [];
+  w.powers = [];
+  for (const chest of w.chests) payMinibossChest(w, chest);
+  w.chests = [];
 
   const players = [...w.players.values()];
   players.forEach((p, i) => {
