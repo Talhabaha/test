@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Co-op Survivors</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <canvas id="game"></canvas>
+
+    <div id="hud" hidden>
+      <div id="xp"><div id="xp-fill"></div><span id="xp-text"></span></div>
+      <div id="clock"></div>
+      <div id="boss" hidden><span>BOSS</span><div class="bar"><div id="boss-fill"></div></div></div>
+      <ul id="team"></ul>
+      <ul id="weapons"></ul>
+      <div id="notice" role="status"></div>
+    </div>
+
+    <section id="cards" class="overlay" hidden>
+      <h2>Level <span id="cards-level"></span>: silah seç <span id="cards-left"></span></h2>
+      <div id="card-list"></div>
+    </section>
+
+    <section id="menu" class="overlay">
+      <h1>Co-op Survivors <small>test sürümü</small></h1>
+      <form id="join">
+        <label>Adın <input id="name" maxlength="16" autocomplete="off" /></label>
+        <button type="submit">Katıl</button>
+      </form>
+      <p id="error" role="alert"></p>
+    </section>
+
+    <section id="lobby" class="overlay" hidden>
+      <h1>Lobi</h1>
+      <div id="characters"></div>
+      <ul id="lobby-team"></ul>
+      <button id="start" type="button">Başlat</button>
+      <p class="help">Hareket: WASD veya ok tuşları. Silahlar kendiliğinden ateş eder. Kart seçimi: 1, 2, 3 veya tıklama. Yerdeki arkadaşının yanında 3 saniye durursan kalkar.</p>
+    </section>
+
+    <section id="end" class="overlay" hidden>
+      <h1 id="end-title"></h1>
+      <p id="end-text"></p>
+      <button id="again" type="button">Lobiye dön</button>
+    </section>
+
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

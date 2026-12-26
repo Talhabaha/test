@@ -1,0 +1,114 @@
+/**
+ * Plays whole runs with bots, without a network, and prints balance and server cost.
+ * npm run simulate -- --players=6 --runs=5 --spread=40 --immortal
+ */
+import { parseArgs } from 'node:util';
+import { pack } from 'msgpackr';
+import { CHARACTER_IDS, DT, ENEMIES, MAP_HALF_SIZE, TICK_RATE } from '../src/shared/config.ts';
+import type { Player } from '../src/server/sim/types.ts';
+import { World } from '../src/server/sim/world.ts';
+import { buildSnapshot } from '../src/server/snapshot.ts';
+
+const { values } = parseArgs({
+  options: {
+    players: { type: 'string', default: '6' },
+    runs: { type: 'string', default: '3' },
+    spread: { type: 'string', default: '10' }, // distance of each bot's home from the centre
+    immortal: { type: 'boolean', default: false }, // full enemy load for the whole run
+  },
+});
+const playerCount = Number(values.players);
+const spread = Number(values.spread);
+
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const percentile = (sorted: number[], p: number) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * p))] ?? 0;
+
+/** Flees threats, collects gems and packs, helps the fallen, otherwise stays near its home. */
+function steer(w: World, p: Player, home: { x: number; y: number }): void {
+  let x = 0;
+  let y = 0;
+  const pull = (to: { x: number; y: number }, weight: number) => {
+    const d = Math.hypot(to.x - p.x, to.y - p.y);
+    if (d < 0.3) return;
+    x += ((to.x - p.x) / d) * weight;
+    y += ((to.y - p.y) / d) * weight;
+  };
+  const closest = <T extends { x: number; y: number }>(items: T[], range: number): T | undefined => {
+    let best: T | undefined;
+    let bestD = range;
+    for (const item of items) {
+      const d = Math.hypot(item.x - p.x, item.y - p.y);
+      if (d < bestD) [best, bestD] = [item, d];
+    }
+    return best;
+  };
+
+  for (const e of w.enemies) {
+    const gap = Math.hypot(e.x - p.x, e.y - p.y) - ENEMIES[e.kind].radius - 0.5;
+    const care = e.kind === 'boss' ? 5 : 2.5;
+    if (gap < care) pull(e, -4 / Math.max(0.2, gap));
+  }
+  for (const s of w.shots) if (s.hostile && Math.hypot(s.x - p.x, s.y - p.y) < 2) pull({ x: s.x + s.vy, y: s.y - s.vx }, -3);
+  if (w.boss?.state === 'windup' || w.boss?.state === 'charge') pull({ x: p.x - w.boss.dirY, y: p.y + w.boss.dirX }, 6);
+
+  const fallen = closest([...w.players.values()].filter((o) => o.status === 'down'), 60);
+  const pack = p.hp < p.maxHp * 0.7 ? closest(w.packs, 40) : undefined;
+  const gem = closest(w.gems, 15);
+  const miniboss = closest(w.enemies.filter((e) => e.kind === 'shielded' || e.kind === 'hive'), 60);
+  if (fallen) pull(fallen, 3);
+  else if (pack) pull(pack, 2);
+  else if (gem) pull(gem, 1.5);
+  else if (w.boss) pull(w.boss.enemy, 1);
+  else if (miniboss) pull({ x: miniboss.x - Math.cos(miniboss.facing) * 3, y: miniboss.y - Math.sin(miniboss.facing) * 3 }, 1);
+  else pull(home, 1);
+  if (Math.abs(p.x) > MAP_HALF_SIZE - 5 || Math.abs(p.y) > MAP_HALF_SIZE - 5) pull({ x: 0, y: 0 }, 5);
+  w.setInput(p.id, x, y);
+}
+
+const stepMs: number[] = [];
+const bytes: number[] = [];
+let maxEnemies = 0;
+
+for (let run = 0; run < Number(values.runs); run++) {
+  const w = new World({
+    players: Array.from({ length: playerCount }, (_, i) => ({ id: `b${i}`, name: `Bot${i}`, character: CHARACTER_IDS[i % 3]! })),
+  });
+  let falls = 0;
+  let levelAtBoss = 0;
+  let firstEvolution = 0;
+  let aliveAtBoss = 0;
+  const status = new Map<string, string>();
+
+  for (let tick = 0; tick < 20 * 60 * TICK_RATE && w.phase !== 'won' && w.phase !== 'lost'; tick++) {
+    let i = 0;
+    for (const p of w.players.values()) {
+      const angle = (i++ / playerCount) * Math.PI * 2;
+      steer(w, p, { x: Math.cos(angle) * spread, y: Math.sin(angle) * spread });
+      if (values.immortal) p.hp = p.maxHp;
+      if (p.status !== 'up' && status.get(p.id) === 'up') falls++;
+      status.set(p.id, p.status);
+      if (!firstEvolution && p.weapons.some((o) => o.id === 'inferno' || o.id === 'stormwhip')) firstEvolution = w.clock;
+    }
+    const living = w.standing().length;
+    const start = performance.now();
+    w.step();
+    let sent = 0;
+    for (const id of w.players.keys()) sent = Math.max(sent, pack(['snap', buildSnapshot(w, id, tick)]).length);
+    stepMs.push(performance.now() - start);
+    bytes.push(sent);
+    maxEnemies = Math.max(maxEnemies, w.enemies.length);
+    if (w.boss && !levelAtBoss) [levelAtBoss, aliveAtBoss] = [w.level, living];
+  }
+  console.log(
+    `run ${run + 1}: ${w.phase} at ${clock(w.clock)}, level ${levelAtBoss || w.level}${levelAtBoss ? ' at 10:00' : ''}, ` +
+    `first evolution ${firstEvolution ? clock(firstEvolution) : '-'}, falls ${falls}` +
+    (w.boss ? `, standing at 10:00 ${aliveAtBoss}/${playerCount}, boss fight ${clock(w.bossTime)}, boss HP left ${Math.max(0, Math.round((w.boss.enemy.hp / w.boss.enemy.maxHp) * 100))}%` : ''),
+  );
+}
+
+stepMs.sort((a, b) => a - b);
+const average = bytes.reduce((a, b) => a + b, 0) / bytes.length;
+bytes.sort((a, b) => a - b);
+console.log(`max enemies ${maxEnemies}`);
+console.log(`server work per tick (budget ${DT * 1000} ms): median ${percentile(stepMs, 0.5).toFixed(2)} ms, p99 ${percentile(stepMs, 0.99).toFixed(2)} ms, max ${stepMs.at(-1)!.toFixed(2)} ms`);
+console.log(`busiest client: average ${((average * TICK_RATE) / 1024).toFixed(0)} KB/s, p99 ${((percentile(bytes, 0.99) * TICK_RATE) / 1024).toFixed(0)} KB/s`);
