@@ -1,4 +1,4 @@
-const MIN_FRAME_MS = 12; // skips every other refresh of a 120 Hz screen, none of a 60 Hz one
+const MIN_FRAME_MS = 10; // skips every other refresh of a 120 Hz screen, none of a 60 or 90 Hz one
 const WINDOW_MS = 1000;
 const PAUSE_MS = 400; // longer gaps are a hidden page or a stall, not slow drawing
 const SLOW_FPS = 45;

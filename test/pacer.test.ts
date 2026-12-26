@@ -54,3 +54,10 @@ test('a detail chosen by the player stays, however slow', () => {
   play(pacer, 10, 60, () => 60);
   expect(pacer.detail).toBe(3);
 });
+
+test.each([[60, 60], [90, 90], [120, 60]])('on a %i Hz screen it draws %i pictures a second', (hz, expected) => {
+  const pacer = new FramePacer(1);
+  let drawn = 0;
+  for (let i = 0; i < hz * 2; i++) if (pacer.due(1000 + (i * 1000) / hz + (i % 2) * 0.3)) drawn++;
+  expect(Math.abs(drawn / 2 - expected)).toBeLessThan(2);
+});
