@@ -123,14 +123,16 @@ function drawHud(ctx: CanvasRenderingContext2D, state: ArenaState, ownId: string
     return;
   }
   if (state.phase !== "ended") {
-    const seconds = `${Math.floor(state.secondsLeft / 60)}:${String(state.secondsLeft % 60).padStart(2, "0")}`;
-    text(ctx, seconds, 0, y, 30, state.secondsLeft <= 10 ? "#ff9b9b" : "#e8ecf4", "left", 700);
+    const draining = state.phase === "suddenDeath" && state.safeRadius <= C.SAFE_RADIUS_END;
+    const left = draining ? 0 : state.secondsLeft;
+    const seconds = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+    text(ctx, seconds, 0, y, 30, left <= 10 ? "#ff9b9b" : "#e8ecf4", "left", 700);
     const alive = [...state.players.values()].filter((p) => p.action !== "dead").length;
     text(ctx, `Ayakta: ${alive}`, C.ARENA_WIDTH, y, 24, "#e8ecf4", "right");
     if (state.players.get(ownId)?.action === "dead") {
       text(ctx, "Arena dışındasın, sonraki turda dövüşeceksin", centerX, y, 22, "#ff9b9b");
     } else if (state.phase === "suddenDeath") {
-      text(ctx, "SUDDEN DEATH: tek vuruş, çemberin içinde kal", centerX, y, 24, "#ff9b9b", "center", 700);
+      text(ctx, draining ? "SUDDEN DEATH: herkes saniyede 1 can kaybediyor" : "SUDDEN DEATH: çemberin içinde kal", centerX, y, 24, "#ff9b9b", "center", 700);
     }
     return;
   }

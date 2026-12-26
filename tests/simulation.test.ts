@@ -224,39 +224,55 @@ describe("collisions", () => {
 });
 
 describe("round lifecycle", () => {
-  it("enters sudden death on timeout: survivors drop to 1 hit, the dead stay out", () => {
+  it("enters sudden death on timeout and keeps everyone's health", () => {
+    a.hp = 3;
     const late = addPlayer(state, "c", "Can");
     run(C.ROUND_SECONDS - 0.1);
-    expect([state.phase, a.hp]).toEqual(["playing", C.MAX_HP]);
+    expect(state.phase).toBe("playing");
     run(0.2);
-    expect([state.phase, a.hp, b.hp, late.hp]).toEqual(["suddenDeath", 1, 1, 0]);
-    faceOff();
-    input(a, { attack: true });
-    step(state, DT);
-    expect([state.phase, state.winner]).toEqual(["ended", "Ada"]);
+    expect([state.phase, a.hp, b.hp, late.hp]).toEqual(["suddenDeath", 3, C.MAX_HP, 0]);
   });
   it("eliminates whoever the shrinking circle leaves outside", () => {
-    run(C.ROUND_SECONDS + 0.1);
+    run(C.ROUND_SECONDS);
     Object.assign(a, { x: C.ARENA_WIDTH / 2, y: C.ARENA_HEIGHT / 2 });
     Object.assign(b, { x: 30, y: 30 });
     step(state, DT);
     expect(b.action).not.toBe("dead"); // the circle starts outside the corners
-    run(3);
+    run(2);
     expect([b.action, state.phase, state.winner]).toEqual(["dead", "ended", "Ada"]);
   });
-  it("always ends, even if everybody turtles in the middle", () => {
-    run(C.ROUND_SECONDS + 0.1);
-    Object.assign(a, { x: 580, y: 400 });
-    Object.assign(b, { x: 625, y: 400 });
-    input(a, { shield: true });
-    input(b, { shield: true, aim: Math.PI });
-    run(C.SUDDEN_DEATH_SECONDS);
-    expect([state.phase, state.winner]).toEqual(["ended", "Ada"]);
+  /** Both players stand still inside the final circle when sudden death starts. */
+  function surviveCircle() {
+    run(C.ROUND_SECONDS);
+    Object.assign(a, { x: 550, y: 400 });
+    Object.assign(b, { x: 650, y: 400 });
+  }
+  it("drains one hit point per second only after SUDDEN_DEATH_SECONDS", () => {
+    surviveCircle();
+    run(C.SUDDEN_DEATH_SECONDS - 0.1);
+    expect([a.hp, b.hp]).toEqual([5, 5]);
+    run(0.2);
+    expect([a.hp, b.hp]).toEqual([4, 4]);
+    expect(state.safeRadius).toBeCloseTo(C.SAFE_RADIUS_END);
+    run(1);
+    expect([a.hp, b.hp]).toEqual([3, 3]);
+  });
+  it("is a draw if the drain eliminates everyone at once", () => {
+    surviveCircle();
+    run(C.SUDDEN_DEATH_SECONDS + C.MAX_HP - 1 + 0.1);
+    expect([a.action, b.action, state.phase, state.winner]).toEqual(["dead", "dead", "ended", ""]);
+  });
+  it("lets the healthier player outlast the drain", () => {
+    surviveCircle();
+    a.hp = 2;
+    run(C.SUDDEN_DEATH_SECONDS + 1.1);
+    expect([a.action, state.phase, state.winner]).toEqual(["dead", "ended", "Baha"]);
   });
   it("freezes play on the result screen, then restarts everyone at full health", () => {
     const late = addPlayer(state, "c", "Can");
     run(C.ROUND_SECONDS + 0.1);
     faceOff();
+    b.hp = 1;
     input(a, { attack: true });
     step(state, DT);
     expect(state.phase).toBe("ended");

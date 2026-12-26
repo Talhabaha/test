@@ -66,7 +66,7 @@ export function step(state: ArenaState, dt: number): void {
     resolveCollisions(alive);
     for (const p of alive) keepInside(p);
 
-    if (state.phase === "suddenDeath") shrinkSafeZone(state, alive);
+    if (state.phase === "suddenDeath") shrinkSafeZone(state, alive, dt);
     if (fighting && alive.filter((p) => p.action !== "dead").length <= 1) endRound(state);
   }
   for (const p of players) p.attackPressed = p.rollPressed = false;
@@ -86,7 +86,7 @@ function updatePhase(state: ArenaState, dt: number): void {
     state.timeLeft = countDown(state.timeLeft, dt);
     if (state.timeLeft === 0) {
       if (state.phase === "playing") startSuddenDeath(state);
-      else if (state.phase === "suddenDeath") endRound(state);
+      else if (state.phase === "suddenDeath") drainHealth(state);
       else startRound(state);
     }
   }
@@ -96,13 +96,20 @@ function updatePhase(state: ArenaState, dt: number): void {
 function startSuddenDeath(state: ArenaState): void {
   state.phase = "suddenDeath";
   state.timeLeft = C.SUDDEN_DEATH_SECONDS;
+}
+
+function drainHealth(state: ArenaState): void {
+  state.timeLeft = C.HP_DRAIN_INTERVAL;
   for (const p of state.players.values()) {
-    if (p.action !== "dead") p.hp = Math.min(p.hp, C.SUDDEN_DEATH_HP);
+    if (p.action === "dead") continue;
+    p.hp--;
+    if (p.hp === 0) eliminate(p);
   }
 }
 
-function shrinkSafeZone(state: ArenaState, alive: Player[]): void {
-  state.safeRadius = C.SAFE_RADIUS_START * (state.timeLeft / C.SUDDEN_DEATH_SECONDS);
+function shrinkSafeZone(state: ArenaState, alive: Player[], dt: number): void {
+  const speed = (C.SAFE_RADIUS_START - C.SAFE_RADIUS_END) / C.SUDDEN_DEATH_SECONDS;
+  state.safeRadius = Math.max(C.SAFE_RADIUS_END, state.safeRadius - speed * dt);
   for (const p of alive) {
     const distance = Math.hypot(p.x - C.ARENA_WIDTH / 2, p.y - C.ARENA_HEIGHT / 2);
     if (distance > state.safeRadius) eliminate(p);

@@ -34,11 +34,13 @@ export const ROLL_DURATION = 0.3; // s
 export const ROLL_COOLDOWN = 1.5; // s, from roll start to roll start
 
 export const ROUND_SECONDS = 120;
-// Sudden death starts when the round time runs out: survivors drop to this health and a
-// safe circle shrinks from the arena corners to nothing. Leaving it eliminates.
-export const SUDDEN_DEATH_HP = 1;
-export const SUDDEN_DEATH_SECONDS = 30;
-export const SAFE_RADIUS_START = Math.hypot(ARENA_WIDTH, ARENA_HEIGHT) / 2; // px
+// Sudden death starts when the round time runs out. A safe circle shrinks for
+// SUDDEN_DEATH_SECONDS and leaving it eliminates. After that everyone standing loses
+// one hit point per HP_DRAIN_INTERVAL, all at once.
+export const SUDDEN_DEATH_SECONDS = 10;
+export const HP_DRAIN_INTERVAL = 1; // s
+export const SAFE_RADIUS_START = Math.hypot(ARENA_WIDTH, ARENA_HEIGHT) / 2; // px, reaches the corners
+export const SAFE_RADIUS_END = 150; // px
 export const RESULT_SECONDS = 8;
 
 export type Phase = "waiting" | "playing" | "suddenDeath" | "ended";

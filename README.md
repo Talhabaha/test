@@ -24,7 +24,7 @@ Tek port üzerinden derlenmiş sürüm: `npm run build`, ardından `npm start` (
 | Sağ tık (basılı) | Kalkan; yalnızca baktığı yönden gelen vuruşu bloklar, hareketi yavaşlatır |
 | Shift | Roll; 1,5 saniyede bir, sırasında hasar alınabilir |
 
-Herkesin 5 canı vardır; ayakta son kalan kazanır. Tur 2 dakika sürer. Süre dolarsa sudden death başlar: ayaktakilerin canı 1'e iner, güvenli çember 30 saniyede kapanır ve dışında kalan elenir. Son kalanlar aynı anda elenirse tur berabere biter. Elenen veya tur ortasında katılan oyuncu sonraki turu bekler. Yeni tur 8 saniyelik sonuç ekranından sonra başlar.
+Herkesin 5 canı vardır; ayakta son kalan kazanır. Tur 2 dakika sürer. Süre dolarsa sudden death başlar: güvenli çember 10 saniye boyunca daralır ve dışında kalan elenir. Bu sürede kazanan çıkmazsa ayaktaki herkes saniyede 1 can kaybeder. Son kalanlar aynı anda elenirse tur berabere biter. Elenen veya tur ortasında katılan oyuncu sonraki turu bekler. Yeni tur 8 saniyelik sonuç ekranından sonra başlar.
 
 ## Yapı
 
