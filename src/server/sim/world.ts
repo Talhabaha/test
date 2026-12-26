@@ -1,7 +1,8 @@
 import {
-  BOSS, CHARACTERS, DT, ENEMIES, EXPECTED_ITEMS, EXPECTED_LEVEL_UPS, GOLD, MAP_HALF_SIZE, MINIBOSS_WAVES, PLAYER, RUN,
+  BOSS, CHARACTERS, DT, ENEMIES, EXPECTED_ITEMS, EXPECTED_LEVEL_UPS, GOLD, MINIBOSS_WAVES, PLAYER, RUN,
   type CharacterId,
 } from '../../shared/config.ts';
+import { clampToBounds, insideBounds, walk } from '../../shared/movement.ts';
 import { pushOut } from '../../shared/town.ts';
 import { startBoss, stepBoss } from './boss.ts';
 import { stepEnemies, stepSpawns } from './enemies.ts';
@@ -38,6 +39,8 @@ export class World {
   chests: Chest[] = [];
   powers: Power[] = [];
   gains: Gain[] = [];
+  /** Free chests enemies have left so far. */
+  chestsDropped = 0;
   goldTimer = 60 / GOLD.pilesPerMinute;
   effects: Effect[] = [];
   choices = new Map<string, Choice>();
@@ -143,17 +146,11 @@ export class World {
   }
 
   insideBounds(x: number, y: number): boolean {
-    return this.boss ? Math.hypot(x, y) <= BOSS.arenaRadius : Math.abs(x) <= MAP_HALF_SIZE && Math.abs(y) <= MAP_HALF_SIZE;
+    return insideBounds(x, y, this.boss !== null);
   }
 
   clampToBounds(x: number, y: number): { x: number; y: number } {
-    if (this.insideBounds(x, y)) return { x, y };
-    if (this.boss) {
-      const scale = (BOSS.arenaRadius - 1e-6) / Math.hypot(x, y);
-      return { x: x * scale, y: y * scale };
-    }
-    const limit = (v: number) => Math.max(-MAP_HALF_SIZE, Math.min(MAP_HALF_SIZE, v));
-    return { x: limit(x), y: limit(y) };
+    return clampToBounds(x, y, this.boss !== null);
   }
 
   /** Where a circle that overlaps a house has to go. The boss arena has no houses. */
@@ -220,10 +217,7 @@ export class World {
       if (p.inputX === 0 && p.inputY === 0) continue;
       p.facing = Math.atan2(p.inputY, p.inputX);
       const step = PLAYER.speed * statsOf(p).speed * DT;
-      const x = p.x + p.inputX * step;
-      const y = p.y + p.inputY * step;
-      const wall = this.wallAt(x, y, PLAYER.radius);
-      Object.assign(p, this.clampToBounds(wall?.x ?? x, wall?.y ?? y));
+      Object.assign(p, walk(p.x, p.y, p.inputX * step, p.inputY * step, this.boss !== null));
     }
   }
 

@@ -1,6 +1,9 @@
+import { ITEMS, PLAYER } from '../shared/config.ts';
 import type { ClientMessages, Snapshot, TeamMessage } from '../shared/protocol.ts';
+import { COORD_SCALE, PLAYER_STRIDE } from '../shared/protocol.ts';
 import { listenInput } from './input.ts';
 import { SnapshotBuffer } from './interpolation.ts';
+import { OwnMovement } from './ownMovement.ts';
 import { join, rejoin, type GameRoom } from './online.ts'; // the solo build swaps this for solo.ts
 import { FramePacer } from './pacer.ts';
 import { MAX_ZOOM, Renderer } from './render.ts';
@@ -32,6 +35,10 @@ function stored(area: 'localStorage' | 'sessionStorage', key: string): string | 
 
 const renderer = new Renderer($<HTMLCanvasElement>('game'));
 const buffer = new SnapshotBuffer();
+const own = new OwnMovement();
+/** Index of this player in the team while on their feet, otherwise -1. */
+let ownIndex = -1;
+let ownSpeed: number = PLAYER.speed;
 const GRAPHICS_KEY = 'graphics';
 /** Canvas pixels per picture pixel. Only how sharp the picture is: everyone plays the same game. */
 const ZOOM_OF: Record<Graphics, number> = { low: 1, medium: 2, high: MAX_ZOOM };
@@ -62,6 +69,7 @@ function enter(joined: GameRoom): void {
   joined.onMessage('snap', (snap: Snapshot) => {
     if (!team?.inGame) return;
     buffer.push(snap);
+    followServer(snap, team, joined.sessionId);
     renderer.addEffects(snap.effects);
     renderHud(snap, team, joined.sessionId);
     announceGains(snap);
@@ -81,6 +89,20 @@ function enter(joined: GameRoom): void {
   });
   send('hello', null);
   sendOrientation();
+}
+
+function followServer(snap: Snapshot, { players }: TeamMessage, id: string): void {
+  const index = players.findIndex((p) => p.id === id);
+  const [x, y, , , status] = snap.players.slice(index * PLAYER_STRIDE);
+  if (index < 0 || index !== snap.view || x === undefined || y === undefined || status !== 0) {
+    ownIndex = -1;
+    own.reset();
+    return;
+  }
+  ownIndex = index;
+  const level = players[index]!.items.find(([item]) => item === 'speed')?.[1] ?? 0;
+  ownSpeed = PLAYER.speed * (1 + level * ITEMS.speed.step);
+  own.reconcile(x / COORD_SCALE, y / COORD_SCALE);
 }
 
 function sendOrientation(): void {
@@ -124,7 +146,10 @@ else renderGraphics(graphics);
 buildCharacterButtons((character) => send('profile', { character }));
 $('start').onclick = () => send('start', null);
 $('again').onclick = () => send('lobby', null);
-listenInput($('game'), $('stick'), (x, y) => send('input', [x, y]), (index) => send('choose', index));
+listenInput($('game'), $('stick'), (x, y) => {
+  own.steer(x, y);
+  send('input', [x, y]);
+}, (index) => send('choose', index));
 
 let last = performance.now();
 function frame(now: number): void {
@@ -140,7 +165,12 @@ function frame(now: number): void {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   const view = buffer.sample(dt);
-  if (view && team) renderer.draw(view.from, view.to, view.t, team, dt);
+  if (!view || !team) return;
+  const { phase, boss } = buffer.latest!;
+  const walking = phase === 'run' || phase === 'boss';
+  if (walking) own.step(dt, ownSpeed, boss !== undefined);
+  const self = ownIndex < 0 ? null : { index: ownIndex, x: own.x, y: own.y, angle: walking ? own.angle : null };
+  renderer.draw(view.from, view.to, view.t, team, dt, self);
 }
 requestAnimationFrame(frame);
 

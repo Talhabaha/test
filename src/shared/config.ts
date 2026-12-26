@@ -26,7 +26,7 @@ export const RUN = {
 
 export const PLAYER = {
   radius: 0.5,
-  speed: 5,
+  speed: 5.5,
   pickupRange: 3.5, // gems closer than this start flying to the player
   contactInterval: 0.5,
   reviveSeconds: 3,
@@ -109,14 +109,14 @@ export interface EnemyConfig {
 }
 
 export const ENEMIES: Record<EnemyKind, EnemyConfig> = {
-  walker: { hp: 10, speed: 2, contact: 5, xp: 1, radius: 0.45, heavy: false },
-  runner: { hp: 6, speed: 5.5, contact: 4, xp: 1, radius: 0.35, heavy: false },
-  weaver: { hp: 15, speed: 3, contact: 6, xp: 2, radius: 0.45, heavy: false },
-  tank: { hp: 80, speed: 1.5, contact: 12, xp: 5, radius: 0.8, heavy: false },
-  swarm: { hp: 5, speed: 6, contact: 4, xp: 1, radius: 0.35, heavy: false },
+  walker: { hp: 10, speed: 2, contact: 4, xp: 1, radius: 0.45, heavy: false },
+  runner: { hp: 6, speed: 5.5, contact: 3, xp: 1, radius: 0.35, heavy: false },
+  weaver: { hp: 15, speed: 3, contact: 5, xp: 2, radius: 0.45, heavy: false },
+  tank: { hp: 80, speed: 1.5, contact: 9, xp: 5, radius: 0.8, heavy: false },
+  swarm: { hp: 5, speed: 6, contact: 3, xp: 1, radius: 0.35, heavy: false },
   // Miniboss and boss HP comes from MINIBOSS_WAVES and BOSS. Their speeds are [code].
-  shielded: { hp: 0, speed: 2.5, contact: 15, xp: 0, radius: 1.2, heavy: true },
-  hive: { hp: 0, speed: 1.2, contact: 10, xp: 0, radius: 1.5, heavy: true },
+  shielded: { hp: 0, speed: 2.5, contact: 12, xp: 0, radius: 1.2, heavy: true },
+  hive: { hp: 0, speed: 1.2, contact: 8, xp: 0, radius: 1.5, heavy: true },
   boss: { hp: 0, speed: 2.5, contact: 0, xp: 0, radius: 2, heavy: true },
 };
 
@@ -148,11 +148,11 @@ export const WAVES: Wave[] = [
   { minimum: 30, interval: 1, mix: { walker: 3, weaver: 1 }, swarm: { chance: 0.1, tries: 2 } }, // 30 / 1.0
   { minimum: 30, interval: 1, mix: { walker: 6, tank: 1 } }, // 10 / 1.0
   { minimum: 30, interval: 0.5, mix: { walker: 6, tank: 1 }, swarm: { chance: 0.1, tries: 2 } }, // 20 / 0.5
-  { minimum: 62, interval: 0.5, mix: { walker: 12, runner: 1, tank: 1 }, swarm: { chance: 0.8, tries: 2 } }, // 80 / 0.5, 6 swarms
-  { minimum: 70, interval: 1.5, mix: { walker: 1 }, swarm: { chance: 0.8, tries: 2 } }, // 100 / 1.5, 3 swarms
+  { minimum: 45, interval: 0.5, mix: { walker: 12, runner: 1, tank: 1 }, swarm: { chance: 0.8, tries: 2 } }, // 80 / 0.5, 6 swarms; softened, most bot runs ended here
+  { minimum: 50, interval: 1.5, mix: { walker: 1 }, swarm: { chance: 0.8, tries: 2 } }, // 100 / 1.5, 3 swarms; softened
   { minimum: 30, interval: 0.5, mix: { walker: 4, runner: 1 }, swarm: { chance: 0.7, tries: 2 } }, // 30 / 0.5, 3 swarms
   { minimum: 30, interval: 0.5, mix: { walker: 4, tank: 1 } }, // 10 / 0.5
-  { minimum: 150, interval: 0.25, mix: { walker: 1 }, swarm: { chance: 0.1, tries: 2 } }, // 300 / 0.1
+  { minimum: 110, interval: 0.25, mix: { walker: 1 }, swarm: { chance: 0.1, tries: 2 } }, // 300 / 0.1; softened
   { minimum: 30, interval: 0.25, mix: { weaver: 1 }, swarm: { chance: 0.1, tries: 2 } }, // 20 / 0.25
   { minimum: 90, interval: 0.5, mix: { weaver: 1, walker: 2 }, swarm: { chance: 0.7, tries: 4 } }, // 150 / 0.5
   { minimum: 30, interval: 0.25, mix: { walker: 5, runner: 1 } }, // 20 / 0.1
@@ -217,9 +217,12 @@ export const ITEMS = {
 } as const;
 export type ItemId = keyof typeof ITEMS;
 export const ITEM_IDS = Object.keys(ITEMS) as ItemId[];
-export const EXPECTED_ITEMS = 8; // per player by 10:00; used by --start-at
+export const EXPECTED_ITEMS = 20; // per player by 10:00; used by --start-at
 
 export const GOLD = {
+  perEnemy: 1, // from every wave enemy (Yusuf's rule)
+  mergeDistance: 1.5, // [code] gold landing this close to other gold is added to it
+  maxCoins: 300, // [code] on the whole map
   pileValue: 5,
   pilesPerMinute: 3, // per living player
   minDistance: 10, // [code] piles appear this far from the player they are meant for
@@ -227,9 +230,10 @@ export const GOLD = {
 };
 
 export const CHESTS = {
-  perPlayer: 8,
+  perPlayer: 12,
+  dropEvery: 60, // seconds; then the next enemy that dies leaves a free chest, one per player
   firstPrice: 10, // personal; only map chests raise it
-  priceStep: 5,
+  priceStep: 40, // a player kills ~80 enemies in the first minute, ~3000 in a run
   openRange: 1.2, // [code]
   minFromCentre: 12, // [code]
   minSpacing: 10, // [code]
@@ -263,7 +267,7 @@ export const MINIBOSS_WAVES: { at: number; kind: 'shielded' | 'hive'; hp: number
 ];
 
 export const BOSS = {
-  hpPerPlayer: 18000, // for a 2-3 min fight; bots reach level ~20 with 8 weapons, not the 14 first assumed
+  hpPerPlayer: 26000, // for a fight of about 2 min; bots arrive at level ~20 with about 20 items
   arenaRadius: 20,
   playerRing: 12, // [code] where players are placed when the fight starts
   returnHpRatio: 0.5,

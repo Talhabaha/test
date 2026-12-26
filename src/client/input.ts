@@ -6,38 +6,53 @@ const DIRECTIONS: Record<string, [number, number]> = {
 };
 
 const STICK_RADIUS = 56;
-const STICK_DEAD_ZONE = 10; // px
-const STICK_DIRECTIONS = 32; // fewer changes to send, still smooth to steer
+const STICK_DEAD_ZONE = 6; // px
+const STICK_DIRECTIONS = 64; // fewer changes to send, still smooth to steer
+
+interface Point {
+  x: number;
+  y: number;
+}
+
+/** Direction for a finger, and the joystick's centre: it is dragged along, so turning back works at once. */
+export function stickVector(origin: Point, finger: Point): Point & { origin: Point } {
+  const dx = finger.x - origin.x;
+  const dy = finger.y - origin.y;
+  const distance = Math.hypot(dx, dy);
+  if (distance < STICK_DEAD_ZONE) return { x: 0, y: 0, origin };
+  const step = (Math.PI * 2) / STICK_DIRECTIONS;
+  const angle = Math.round(Math.atan2(dy, dx) / step) * step;
+  const drag = Math.max(0, 1 - STICK_RADIUS / distance);
+  return { x: Math.cos(angle), y: Math.sin(angle), origin: { x: origin.x + dx * drag, y: origin.y + dy * drag } };
+}
 
 /** A joystick that appears wherever a finger lands on the game. */
 function listenStick(surface: HTMLElement, stick: HTMLElement, onMove: (x: number, y: number) => void): void {
   const knob = stick.firstElementChild as HTMLElement;
   let finger: number | null = null;
-  let originX = 0;
-  let originY = 0;
+  let origin: Point = { x: 0, y: 0 };
+  const place = () => {
+    stick.style.left = `${origin.x}px`;
+    stick.style.top = `${origin.y}px`;
+  };
 
   surface.addEventListener('pointerdown', (e) => {
     if (e.pointerType === 'mouse' || finger !== null) return;
     e.preventDefault();
     finger = e.pointerId;
     surface.setPointerCapture(finger);
-    [originX, originY] = [e.clientX, e.clientY];
-    stick.style.left = `${originX}px`;
-    stick.style.top = `${originY}px`;
+    origin = { x: e.clientX, y: e.clientY };
+    place();
     knob.style.transform = '';
     stick.hidden = false;
   });
   surface.addEventListener('pointermove', (e) => {
     if (e.pointerId !== finger) return;
-    const dx = e.clientX - originX;
-    const dy = e.clientY - originY;
-    const distance = Math.hypot(dx, dy);
-    const shown = Math.min(1, STICK_RADIUS / Math.max(1, distance));
-    knob.style.transform = `translate(${dx * shown}px, ${dy * shown}px)`;
-    if (distance < STICK_DEAD_ZONE) return onMove(0, 0);
-    const step = (Math.PI * 2) / STICK_DIRECTIONS;
-    const angle = Math.round(Math.atan2(dy, dx) / step) * step;
-    onMove(Math.cos(angle), Math.sin(angle));
+    const direction = stickVector(origin, { x: e.clientX, y: e.clientY });
+    origin = direction.origin;
+    place();
+    knob.style.transform = `translate(${e.clientX - origin.x}px, ${e.clientY - origin.y}px)`;
+    onMove(direction.x, direction.y);
   });
   const release = (e: PointerEvent) => {
     if (e.pointerId !== finger) return;

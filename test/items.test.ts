@@ -91,9 +91,34 @@ test('random items skip maxed ones', () => {
 
 test('gold flies to its collector and belongs to them alone', () => {
   const w = solo(2);
-  addCoin(w, -3, 0);
+  addCoin(w, -3, 0, GOLD.pileValue);
   run(w, 1);
   expect([player(w, 0).gold, player(w, 1).gold]).toEqual([GOLD.pileValue, 0]);
+});
+
+test('every enemy leaves gold, and gold lying close together becomes one coin', () => {
+  const w = solo();
+  for (const x of [20, 20.3, 30]) damageEnemy(w, addEnemy(w, 'walker', x, 0), 999, 0, 0, 'p0');
+  expect(w.coins.map((c) => c.value)).toEqual([2 * GOLD.perEnemy, GOLD.perEnemy]);
+  player(w, 0).x = 20;
+  run(w, 1);
+  expect(player(w, 0).gold).toBe(2 * GOLD.perEnemy);
+});
+
+test('from time to time an enemy leaves a free chest for whoever opens it', () => {
+  const w = solo(2);
+  const kill = () => damageEnemy(w, addEnemy(w, 'walker', 20, 0), 999, 0, 0, 'p0');
+  kill();
+  expect(w.chests).toHaveLength(0);
+  w.clock = CHESTS.dropEvery;
+  kill();
+  kill();
+  kill();
+  expect(w.chests).toHaveLength(2); // one per player
+  player(w, 1).x = 20;
+  run(w, DT);
+  expect(w.chests).toHaveLength(0);
+  expect([0, 1].map((i) => Object.values(player(w, i).items).reduce((a, b) => a + b, 0))).toEqual([0, 2]);
 });
 
 test('about 3 piles per minute appear for each living player', () => {
@@ -116,17 +141,17 @@ test('a map chest opens for gold, its price is personal and rises', () => {
   player(w, 0).gold = CHESTS.firstPrice - 1;
   run(w, DT);
   expect(w.chests).toHaveLength(1);
-  player(w, 0).gold = 26;
+  player(w, 0).gold = 2 * CHESTS.firstPrice + CHESTS.priceStep + 1;
   run(w, DT);
   expect(w.chests).toHaveLength(0);
-  expect(player(w, 0).gold).toBe(16);
+  expect(player(w, 0).gold).toBe(CHESTS.firstPrice + CHESTS.priceStep + 1);
   expect(Object.values(player(w, 0).items)).toEqual([1]);
   chest();
   run(w, DT);
   expect(player(w, 0).gold).toBe(1);
 });
 
-test('the map starts with 8 chests per player', () => {
+test('the map starts with its share of chests per player', () => {
   expect(makeWorld(3).chests).toHaveLength(3 * CHESTS.perPlayer);
 });
 
@@ -146,7 +171,7 @@ test('a miniboss chest is free and rewards everyone who damaged it, whoever open
 test('at 10:00 unopened miniboss chests pay out and the ground is cleared', () => {
   const w = solo();
   w.chests.push({ x: 50, y: 0, eligible: new Set(['p0']) }, { x: 60, y: 0, eligible: null });
-  addCoin(w, 50, 0);
+  addCoin(w, 50, 0, 1);
   w.powers.push({ x: 50, y: 0, kind: 'freeze' });
   w.clock = 599.98;
   run(w, 0.05);

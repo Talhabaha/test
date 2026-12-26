@@ -38,6 +38,12 @@ interface Heading {
   facing: number;
 }
 
+/** This device's own character, moved here without waiting for the server. angle is null while it stands. */
+export interface Self extends Point {
+  index: number;
+  angle: number | null;
+}
+
 /** A figure waiting to be drawn, in picture pixels. */
 interface Figure {
   frame: Frame;
@@ -79,6 +85,9 @@ export class Renderer {
   maxZoom = MAX_ZOOM;
   zoom = MAX_ZOOM;
   private see: Rect = { left: 0, top: 0, right: 0, bottom: 0 };
+  private self: Self | null = null;
+  /** How far the own character is ahead of its received position; what circles it has to move along. */
+  private ahead: Point = { x: 0, y: 0 };
   private now = 0;
   private dt = 0;
 
@@ -98,7 +107,7 @@ export class Renderer {
     for (const effect of effects) this.effects.push({ effect, age: 0 });
   }
 
-  draw(from: Snapshot, to: Snapshot, t: number, team: TeamMessage, dt: number): void {
+  draw(from: Snapshot, to: Snapshot, t: number, team: TeamMessage, dt: number, self: Self | null = null): void {
     const { ctx, canvas } = this;
     this.view = viewSize(innerHeight > innerWidth);
     const dpr = Math.min(2, devicePixelRatio || 1); // sharper than that only costs phones frame rate
@@ -119,10 +128,16 @@ export class Renderer {
     this.now = performance.now();
     this.dt = dt;
 
-    const playerAt = (i: number): Point => {
+    const received = (i: number): Point => {
       const o = i * PLAYER_STRIDE;
       return { x: blend(from.players[o], to.players[o]!, t), y: blend(from.players[o + 1], to.players[o + 1]!, t) };
     };
+    const playerAt = (i: number): Point => (i === self?.index ? self : received(i));
+    this.self = self;
+    if (self) {
+      const at = received(self.index);
+      this.ahead = { x: self.x - at.x, y: self.y - at.y };
+    }
     const camera = (this.camera = to.view >= 0 ? playerAt(to.view) : { x: 0, y: 0 });
     const left = Math.round(camera.x * scale - width / 2) / zoom;
     const top = Math.round(camera.y * scale - height / 2) / zoom;
@@ -225,12 +240,19 @@ export class Renderer {
     }
   }
 
+  /** Offset for things tied to a player. Their ids are negative and tell whose they are, see snapshot.ts. */
+  private carried(id: number, idsPerPlayer: number): Point {
+    const mine = id < 0 && this.self !== null && Math.floor((-id - 1) / idsPerPlayer) === this.self.index;
+    return mine ? this.ahead : { x: 0, y: 0 };
+  }
+
   private drawZones(from: Snapshot, to: Snapshot, t: number): void {
     const before = indexById(from.zones, ZONE_STRIDE);
     for (let i = 0; i < to.zones.length; i += ZONE_STRIDE) {
       const o = before.get(to.zones[i]!) ?? -1;
-      const x = blend(from.zones[o + 2], to.zones[i + 2]!, t);
-      const y = blend(from.zones[o + 3], to.zones[i + 3]!, t);
+      const carried = this.carried(to.zones[i]!, 1);
+      const x = blend(from.zones[o + 2], to.zones[i + 2]!, t) + carried.x;
+      const y = blend(from.zones[o + 3], to.zones[i + 3]!, t) + carried.y;
       const radius = to.zones[i + 4]! / COORD_SCALE;
       const kind = to.zones[i + 1]!;
       if (kind === 0) this.put(shapes.pool(radius * PPU), x, y);
@@ -368,8 +390,11 @@ export class Renderer {
     const status = to.players[o + 4]!;
     const color = i % PLAYER_COLORS.length;
     const last = this.headings.get(`at${i}`) ?? { vx: at.x, vy: at.y, facing: 0 };
-    const moved = Math.hypot(at.x - last.vx, at.y - last.vy) / Math.max(0.001, this.dt) > 0.5;
-    const { facing } = this.heading(`p${i}`, (at.x - last.vx) * 200, (at.y - last.vy) * 200);
+    const own = this.self?.index === i ? this.self : null;
+    const moved = own ? own.angle !== null : Math.hypot(at.x - last.vx, at.y - last.vy) / Math.max(0.001, this.dt) > 0.5;
+    const heading = this.heading(`p${i}`, (at.x - last.vx) * 200, (at.y - last.vy) * 200);
+    if (own && own.angle !== null) heading.facing = facingOf(own.angle); // turns with the input, not after it
+    const { facing } = heading;
     this.seen.set(`at${i}`, { vx: at.x, vy: at.y, facing: 0 });
     this.put(shapes.shadow(9), at.x, at.y + 0.2);
     if (status === 0) {
@@ -386,8 +411,9 @@ export class Renderer {
       const o = before.get(to.shots[i]!) ?? -1;
       const look = SHOT_LOOKS[to.shots[i + 1]!]!;
       const r = (to.shots[i + 4]! / COORD_SCALE) * PPU;
-      const x = blend(from.shots[o + 2], to.shots[i + 2]!, o < 0 ? 1 : t);
-      const y = blend(from.shots[o + 3], to.shots[i + 3]!, o < 0 ? 1 : t);
+      const carried = this.carried(to.shots[i]!, 32);
+      const x = blend(from.shots[o + 2], to.shots[i + 2]!, o < 0 ? 1 : t) + carried.x;
+      const y = blend(from.shots[o + 3], to.shots[i + 3]!, o < 0 ? 1 : t) + carried.y;
       if (look === 'hostile') {
         this.put(shapes.shadow(r), x, y + 0.35);
         this.put(shapes.orb(r, '#e8402f', '#a92a3a'), x, y);

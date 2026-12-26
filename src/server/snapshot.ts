@@ -64,7 +64,7 @@ export function buildSnapshot(w: World, viewerId: string, tick: number, portrait
   for (const g of w.gems) if (visible(g)) snap.gems.push(g.id, q(g.x), q(g.y));
   for (const p of w.packs) if (visible(p)) snap.packs.push(q(p.x), q(p.y), p.kind === 'small' ? 0 : 1);
   for (const c of w.coins) if (visible(c)) snap.coins.push(c.id, q(c.x), q(c.y));
-  for (const c of w.chests) if (c.eligible || visible(c)) snap.chests.push(q(c.x), q(c.y), c.eligible ? 1 : 0);
+  for (const c of w.chests) if (c.eligible instanceof Set || visible(c)) snap.chests.push(q(c.x), q(c.y), c.eligible ? 1 : 0);
   for (const p of w.powers) if (visible(p)) snap.powers.push(q(p.x), q(p.y), POWER_IDS.indexOf(p.kind));
   [...w.players.values()].forEach((p, i) => {
     if (p.flame > 0 && p.status === 'up') snap.flames.push(i, Math.round(p.facing * 100));

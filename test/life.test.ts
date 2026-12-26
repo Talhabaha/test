@@ -1,11 +1,12 @@
 import { expect, test } from 'vitest';
+import { ENEMIES, PLAYER } from '../src/shared/config.ts';
 import { addEnemy, makeWorld, player, run } from './helpers.ts';
 
-test('input moves a player at 5 u/s and diagonals are not faster', () => {
+test('input moves a player at walking speed and diagonals are not faster', () => {
   const w = makeWorld(1);
   w.setInput('p0', 1, 1);
   run(w, 1);
-  expect(Math.hypot(player(w, 0).x, player(w, 0).y)).toBeCloseTo(5, 5);
+  expect(Math.hypot(player(w, 0).x, player(w, 0).y)).toBeCloseTo(PLAYER.speed, 5);
 });
 
 test('non-finite input is ignored', () => {
@@ -20,7 +21,7 @@ test('contact damage lands once per 0.5 s, using the strongest touching enemy', 
   addEnemy(w, 'walker', 0.1, 0);
   addEnemy(w, 'tank', -0.1, 0);
   run(w, 0.95);
-  expect(player(w, 0).hp).toBe(140 - 2 * 12);
+  expect(player(w, 0).hp).toBe(140 - 2 * ENEMIES.tank.contact);
 });
 
 test('a player at 0 HP goes down and dies after 15 s without help', () => {

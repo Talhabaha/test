@@ -12,8 +12,19 @@ export function addGem(w: World, x: number, y: number, xp: number): void {
   else w.gems[Math.floor(w.rng() * w.gems.length)]!.xp += xp;
 }
 
-export function addCoin(w: World, x: number, y: number): void {
-  w.coins.push({ id: w.nextId++, x, y, target: null, speed: 0 });
+/** Gold on the ground; what lands next to other gold is added to it, so there is less to send and draw. */
+export function addCoin(w: World, x: number, y: number, value: number): void {
+  const near = w.coins.find((c) => !c.target && Math.hypot(c.x - x, c.y - y) <= GOLD.mergeDistance);
+  if (near) near.value += value;
+  else if (w.coins.length < GOLD.maxCoins) w.coins.push({ id: w.nextId++, x, y, value, target: null, speed: 0 });
+  else w.coins[Math.floor(w.rng() * w.coins.length)]!.value += value;
+}
+
+/** Every dropEvery seconds one free chest per player falls from the next enemies that die. */
+export function dropChest(w: World, x: number, y: number): void {
+  if (w.chestsDropped >= Math.floor((w.clock + 1e-6) / CHESTS.dropEvery) * w.players.size) return;
+  w.chestsDropped++;
+  w.chests.push({ x, y, eligible: 'opener' });
 }
 
 export const chestPrice = (p: Player): number => CHESTS.firstPrice + CHESTS.priceStep * p.chestsOpened;
@@ -45,7 +56,7 @@ export function stepGoldSpawns(w: World, dt: number): void {
       if (w.insideBounds(at.x, at.y) && !w.wallAt(at.x, at.y, 1)) break;
     }
     at = w.clampToBounds(at.x, at.y);
-    addCoin(w, at.x, at.y);
+    addCoin(w, at.x, at.y, GOLD.pileValue);
   }
 }
 
@@ -83,7 +94,8 @@ function attract<T extends Attracted>(w: World, items: T[], dt: number, collect:
 
 /** Everyone who earned a miniboss chest gets an item, even while down or dead. */
 export function payMinibossChest(w: World, chest: Chest): void {
-  for (const id of chest.eligible ?? []) {
+  if (!(chest.eligible instanceof Set)) return;
+  for (const id of chest.eligible) {
     const p = w.players.get(id);
     if (p) giveItem(w, p);
   }
@@ -91,7 +103,7 @@ export function payMinibossChest(w: World, chest: Chest): void {
 
 export function stepPickups(w: World, dt: number): void {
   w.gems = attract(w, w.gems, dt, (gem) => addXp(w, gem.xp));
-  w.coins = attract(w, w.coins, dt, (_coin, p) => (p.gold += GOLD.pileValue));
+  w.coins = attract(w, w.coins, dt, (coin, p) => (p.gold += coin.value));
 
   const standing = w.standing();
   const touching = (o: { x: number; y: number }, range: number) =>
@@ -109,7 +121,8 @@ export function stepPickups(w: World, dt: number): void {
     const near = touching(chest, CHESTS.openRange);
     if (chest.eligible) {
       if (near.length === 0) return true;
-      payMinibossChest(w, chest);
+      if (chest.eligible === 'opener') giveItem(w, near[0]!);
+      else payMinibossChest(w, chest);
       return false;
     }
     const buyer = near.find((p) => p.gold >= chestPrice(p));

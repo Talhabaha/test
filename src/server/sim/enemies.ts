@@ -1,8 +1,8 @@
 import {
-  ENEMIES, ENEMY_HP_GROWTH, MINIBOSS, MINIBOSS_WAVES, PACKS, POWER_DROP_CHANCE, RUN, SPAWN, WAVES, WAVE_SECONDS, WEAVER,
+  ENEMIES, ENEMY_HP_GROWTH, GOLD, MINIBOSS, MINIBOSS_WAVES, PACKS, POWER_DROP_CHANCE, RUN, SPAWN, WAVES, WAVE_SECONDS, WEAVER,
   type EnemyKind, type Wave, type WaveKind,
 } from '../../shared/config.ts';
-import { addGem } from './pickups.ts';
+import { addCoin, addGem, dropChest } from './pickups.ts';
 import { randomPower } from './powers.ts';
 import type { Enemy, Player } from './types.ts';
 import type { World } from './world.ts';
@@ -48,6 +48,8 @@ export function dropLoot(w: World, e: Enemy, powers = true): void {
   const xp = ENEMIES[e.kind].xp;
   if (!e.loot || xp === 0) return;
   addGem(w, e.x, e.y, xp);
+  addCoin(w, e.x, e.y, GOLD.perEnemy);
+  dropChest(w, e.x, e.y);
   if (w.rng() < PACKS.dropChance) w.packs.push({ x: e.x, y: e.y, kind: 'small' });
   if (powers && w.rng() < POWER_DROP_CHANCE) w.powers.push({ x: e.x, y: e.y, kind: randomPower(w.rng) });
 }

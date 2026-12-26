@@ -73,7 +73,7 @@ test('item gains go to the player who received them', () => {
 test('frozen enemies, powers, coins and fire breath are visible', () => {
   const w = makeWorld(1);
   addEnemy(w, 'walker', 10, 0).frozen = 5;
-  addCoin(w, 8, 0);
+  addCoin(w, 8, 0, 1);
   w.powers.push({ x: 9, y: 0, kind: 'magnet' });
   player(w, 0).flame = 3;
   const snap = buildSnapshot(w, 'p0', 0);

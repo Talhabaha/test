@@ -120,13 +120,15 @@ export interface Gem extends Attracted {
   xp: number;
 }
 
-export type Coin = Attracted;
+export interface Coin extends Attracted {
+  value: number;
+}
 
 export interface Chest {
   x: number;
   y: number;
-  /** Null for a map chest that costs gold; for a miniboss chest, the players it rewards. */
-  eligible: Set<string> | null;
+  /** Null for a map chest that costs gold; for a free one, the players it rewards, or whoever opens it. */
+  eligible: Set<string> | 'opener' | null;
 }
 
 export interface Power {

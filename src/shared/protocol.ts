@@ -79,9 +79,9 @@ export interface Snapshot {
   gems: number[];
   /** x, y, 0 small / 1 large */
   packs: number[];
-  /** Gold piles: id, x, y */
+  /** Gold: id, x, y */
   coins: number[];
-  /** x, y, 0 map chest / 1 miniboss chest (those also off screen) */
+  /** x, y, 0 costs gold / 1 free (a miniboss's also off screen) */
   chests: number[];
   /** x, y, index in POWER_IDS */
   powers: number[];
