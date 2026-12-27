@@ -113,6 +113,8 @@ export class Renderer {
   private readonly embers: [x: number, y: number, color: string][] = [];
   /** Oil on the ground that is still spreading, by when it was first seen. */
   private spills = new Map<number, number>();
+  /** Color of every aura and when it turned gold. */
+  private readonly glows = new Map<number, { gold: boolean; since: number }>();
   private headings = new Map<number, Heading>();
   private seen = new Map<number, Heading>();
   private figures: Figure[] = [];
@@ -232,6 +234,7 @@ export class Renderer {
       if (to.players[i * PLAYER_STRIDE] !== undefined) this.addPlayer(playerAt(i), to, i, p.character);
     });
     this.addThrown(from, to, t);
+    this.addGoldRings(from, to, t);
     this.addFallen(dt);
     if (!to.boss) this.addScenery(camera);
     this.drawFigures();
@@ -257,13 +260,18 @@ export class Renderer {
         const area = CHARACTERS[p.character].area * (1 + (p.items.find(([id]) => id === 'area')?.[1] ?? 0) * ITEMS.area.step);
         for (const [id] of p.weapons) {
           const weapon = WEAPONS[id];
-          const size = id === 'chain' || id === 'stormwhip' ? WEAPONS[id].range : id === 'goldrings' ? WEAPONS.aura.radius : 'radius' in weapon ? weapon.radius : 0;
-          const r = Math.round(size * area * COORD_SCALE) / COORD_SCALE * PPU;
+          const size = id === 'chain' || id === 'stormwhip' ? WEAPONS[id].range : 'radius' in weapon ? weapon.radius : 0;
+          const pixels = (units: number) => (Math.round(units * area * COORD_SCALE) / COORD_SCALE) * PPU;
+          const r = pixels(size);
           const key = `${id}${r}`;
           if (this.prepared.has(key)) continue;
           this.prepared.add(key);
           if (id === 'chain' || id === 'stormwhip') shapes.prepare(shapes.forWeapon('swing', r, TURNS, WEAPONS.chain.arc / 2, id === 'stormwhip'));
-          else if (id === 'aura' || id === 'goldrings') shapes.prepare(shapes.forWeapon('light', r)); // the golden rings keep the aura's light
+          else if (id === 'aura') shapes.prepare(shapes.forWeapon('light', r));
+          else if (id === 'goldrings') { // they keep the aura's light
+            shapes.prepare(shapes.forWeapon('light', pixels(WEAPONS.aura.radius), 0, 0, true));
+            shapes.prepare(shapes.forWeapon('buoy', r, 0, 0, true));
+          }
           else if (id === 'oil') shapes.prepare(shapes.forWeapon('oil', r));
           else if (id === 'inferno') shapes.prepare(shapes.forWeapon('lava', r));
           else if (id === 'orbit') shapes.prepare(shapes.forWeapon('buoy', r));
@@ -380,7 +388,14 @@ export class Renderer {
       const radius = to.zones[i + 4]! / COORD_SCALE;
       const kind = to.zones[i + 1]!;
       if (kind === 2) {
-        this.put(shapes.lamplight(radius * PPU, Math.floor(this.now / 70) % shapes.BEAMS), x, y);
+        const gold = this.team?.players[-to.zones[i]! - 1]?.weapons.some(([id]) => id === 'goldrings') ?? false;
+        this.put(shapes.lamplight(radius * PPU, Math.floor(this.now / 70) % shapes.BEAMS, gold), x, y);
+        let glow = this.glows.get(to.zones[i]!);
+        if (glow?.gold !== gold) this.glows.set(to.zones[i]!, (glow = { gold, since: glow && gold ? this.now : -Infinity }));
+        const pulse = (this.now - glow!.since) / 600;
+        if (pulse < 1) { // it has just evolved
+          this.painter.ring(this.px(x), this.px(y), radius * PPU * (0.2 + 1.1 * (1 - (1 - pulse) ** 2)), 5 * (1 - pulse) + 1, '#ffffff');
+        }
         continue;
       }
       const id = to.zones[i]!;
@@ -682,6 +697,21 @@ export class Renderer {
     }
   }
 
+  /** Golden rings are big enough to hide a face, so they pass behind the figures at the back of their circle. */
+  private addGoldRings(from: Snapshot, to: Snapshot, t: number): void {
+    const golden = SHOT_LOOKS.indexOf('goldring');
+    if (!to.shots.some((v, i) => i % SHOT_STRIDE === 1 && v === golden)) return;
+    const before = indexById(from.shots, SHOT_STRIDE);
+    for (let i = 0; i < to.shots.length; i += SHOT_STRIDE) {
+      if (to.shots[i + 1] !== golden) continue;
+      const o = before.get(to.shots[i]!) ?? -1;
+      const carried = this.carried(to.shots[i]!, 32);
+      const x = blend(from.shots[o + 2], to.shots[i + 2]!, o < 0 ? 1 : t) + carried.x;
+      const y = blend(from.shots[o + 3], to.shots[i + 3]!, o < 0 ? 1 : t) + carried.y;
+      this.stand(shapes.buoy((to.shots[i + 4]! / COORD_SCALE) * PPU, Math.floor(this.now / 45) % shapes.BUOY_STEPS, true), x, y);
+    }
+  }
+
   /** Either what players shot or what is shot at them. */
   private drawShots(from: Snapshot, to: Snapshot, t: number, hostile: boolean): void {
     if (!hostile) for (const [x, y, color] of this.embers) this.painter.rect(x, y, 2, 2, color);
@@ -689,7 +719,7 @@ export class Renderer {
     for (let i = 0; i < to.shots.length; i += SHOT_STRIDE) {
       const o = before.get(to.shots[i]!) ?? -1;
       const look = SHOT_LOOKS[to.shots[i + 1]!]!;
-      if (HOSTILE.has(look) !== hostile) continue;
+      if (HOSTILE.has(look) !== hostile || look === 'goldring') continue;
       if (hostile && o < 0 && to.boss?.state === 'water' && !this.plops.has(to.shots[i]!)) {
         const [sx, sy] = [to.shots[i + 2]! / COORD_SCALE, to.shots[i + 3]! / COORD_SCALE];
         const nearBoss = Math.hypot(sx - to.boss.x / COORD_SCALE, sy - to.boss.y / COORD_SCALE) < 4;
@@ -708,17 +738,19 @@ export class Renderer {
         const angle = Math.atan2(to.shots[i + 3]! - from.shots[o + 3]!, to.shots[i + 2]! - from.shots[o + 2]!);
         this.put(shapes.needle(r, turnOf(angle, shapes.NEEDLES)), x, y);
       } else if (look === 'ring') this.put(shapes.buoy(r, Math.floor(this.now / 45) % shapes.BUOY_STEPS), x, y);
-      else if (look === 'goldring') {
-        const list = turns('helm');
-        this.painter.sprite(list[Math.floor(this.now / 40) % list.length]!, this.px(x), this.px(y));
-      } else if (look === 'spark' || look === 'knife') {
+      else if (look === 'spark' || look === 'knife') {
         if (o < 0) continue; // its direction shows only with the second message, 50 ms later
         const angle = Math.atan2(to.shots[i + 3]! - from.shots[o + 3]!, to.shots[i + 2]! - from.shots[o + 2]!);
         this.drawTrail(x, y, angle, look === 'spark');
         const list = turns(look === 'spark' ? 'flare' : 'dagger');
         this.painter.sprite(list[turnOf(angle, list.length)]!, this.px(x), this.px(y));
+      } else if (look === 'kurcer') {
+        this.put(shapes.shadow(12), x, y + 0.9);
+        if (o >= 0) this.drawVenom(x, y, Math.atan2(to.shots[i + 3]! - from.shots[o + 3]!, to.shots[i + 2]! - from.shots[o + 2]!));
+        const list = turns('kurcer');
+        this.painter.sprite(list[turnOf(this.now / 67 + to.shots[i]!, list.length)]!, this.px(x), this.px(y));
       } else {
-        const list = turns(look === 'axe' ? 'oar' : 'goldoar');
+        const list = turns('oar');
         this.painter.sprite(list[turnOf(this.now / 80 + to.shots[i]!, list.length)]!, this.px(x), this.px(y));
       }
     }
@@ -733,6 +765,18 @@ export class Renderer {
       const size = burning ? (k < 3 ? 3 : 2) : 1;
       const color = burning ? ['#fff0a0', '#ffc258', '#f08a3c', '#9a8f9acc', '#9a8f9a80'][k - 1]! : k < 3 ? '#fffaf0cc' : '#fffaf070';
       this.painter.rect(Math.round(px - cos * back - sin * sway - size / 2), Math.round(py - sin * back + cos * sway - size / 2), size, size, color);
+    }
+  }
+
+  /** Drops of poison that fall behind the thrown oar. */
+  private drawVenom(x: number, y: number, angle: number): void {
+    for (let k = 1; k <= 7; k++) {
+      const back = k * 0.4;
+      const beat = Math.floor(this.now / 90) + k;
+      const size = k < 4 ? 3 : 2;
+      const px = this.px(x - Math.cos(angle) * back + (townHash(beat, 61) - 0.5) * 0.9);
+      const py = this.px(y - Math.sin(angle) * back + (townHash(beat, 62) - 0.5) * 0.9);
+      this.painter.rect(px, py, size, size, k & 1 ? '#6fd43a' : '#c8ff8a');
     }
   }
 
