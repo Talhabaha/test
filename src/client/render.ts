@@ -277,7 +277,7 @@ export class Renderer {
             shapes.prepare(shapes.forWeapon('lifebuoy', r));
           }
           else if (id === 'oil') shapes.prepare(shapes.forWeapon('oil', r));
-          else if (id === 'inferno') shapes.prepare(shapes.forWeapon('lava', r));
+          else if (id === 'inferno') shapes.prepare(shapes.forWeapon('fire', r));
           else if (id === 'orbit') shapes.prepare(shapes.forWeapon('buoy', r));
           else if (id === 'net' || id === 'stork') shapes.prepare(shapes.forWeapon('net', r));
         }
@@ -419,9 +419,27 @@ export class Renderer {
         this.put(shapes.ink(radius * PPU, step, step < shapes.SPREAD ? 0 : Math.floor(this.now / 170 + id) % shapes.SWIRLS), x, y);
         this.inks.push([x, y, radius]);
       } else if (kind === 0) this.put(shapes.puddle(radius * PPU, step, id % 3), x, y);
-      else this.put(shapes.lava(radius * PPU, step, step < shapes.SPREAD ? 0 : Math.floor(this.now / 220 + id) % shapes.FLOWS), x, y);
+      else {
+        this.put(shapes.scorch(radius * PPU, step, step < shapes.SPREAD ? 0 : Math.floor(this.now / 160 + id) % shapes.GLOWS), x, y);
+        this.addFlames(x, y, radius, id, step / shapes.SPREAD);
+      }
     }
     this.spills = spills;
+  }
+
+  /** Flames that stand on burning ground, so that whoever walks through is in the middle of them. */
+  private addFlames(x: number, y: number, radius: number, id: number, grown: number): void {
+    const count = Math.min(22, Math.round(radius * radius * 1.7));
+    for (let k = 0; k < count; k++) {
+      // Spread evenly like the seeds of a sunflower, the tall ones in the middle.
+      const out = Math.sqrt((k + 0.5) / count) * 0.86;
+      if (out > grown) break;
+      const angle = k * 2.4 + id;
+      const size = Math.min(grown < 1 ? 0 : 2, out < 0.45 ? 2 - (k & 1) : out < 0.7 ? 1 : 0);
+      const picture = shapes.flame(Math.floor(this.now / 75 + k * 3) % shapes.FLAMES, size);
+      const foot = y + Math.sin(angle) * out * radius * 0.95;
+      this.standAt(picture, x + Math.cos(angle) * out * radius, foot - shapes.FLAME_HEIGHTS[size]! / 2 / PPU, foot);
+    }
   }
 
   private addPickups(from: Snapshot, to: Snapshot, t: number): void {
@@ -460,7 +478,7 @@ export class Renderer {
     }
   }
 
-  /** Bottles and barrels on their way, turning over in an arc. */
+  /** Bottles on their way, turning over in an arc. */
   private addThrown(from: Snapshot, to: Snapshot, t: number): void {
     const before = indexById(from.thrown, THROWN_STRIDE);
     for (let i = 0; i < to.thrown.length; i += THROWN_STRIDE) {
@@ -481,8 +499,8 @@ export class Renderer {
         continue;
       }
       const height = Math.sin(part * Math.PI) * 2.4 + (1 - part) * 0.8;
-      const list = turns(kind === 0 ? 'bottle' : 'keg');
-      this.put(shapes.shadow(kind === 0 ? 5 : 8), x, y);
+      const list = turns(kind === 0 ? 'bottle' : 'molotov');
+      this.put(shapes.shadow(kind === 0 ? 5 : 6), x, y);
       const spin = (x2 < x1 ? -1 : 1) * part * Math.PI * (kind === 0 ? 5 : 3) - Math.PI / 2;
       this.add(list[turnOf(spin, list.length)]!, x, y - height, 'normal', y + 1);
       if (kind === 1) for (let k = 1; k < 5; k++) {
@@ -896,14 +914,14 @@ export class Renderer {
     }
   }
 
-  /** A bottle breaks, a barrel bursts into flames, or the boss comes down. */
+  /** A bottle breaks, a molotov bursts into flames, or the boss comes down. */
   private drawSplash(x: number, y: number, radius: number, what: number, progress: number): void {
     const seed = Math.floor(x * 31 + y * 17);
     const out = 1 - (1 - progress) ** 2;
     const step = Math.min(3, Math.floor(progress * 4));
     const hop = Math.sin(progress * Math.PI) * 0.7;
     if (what === 0) {
-      if (progress < 0.7) this.spread(x, y - hop, 12, radius * 0.8 * out + 0.2, seed, progress < 0.4 ? 3 : 2, ['#352b44', '#5c4a78', '#8fcf97']);
+      if (progress < 0.7) this.spread(x, y - hop, 12, radius * 0.8 * out + 0.2, seed, progress < 0.4 ? 3 : 2, ['#7d4a1c', '#b27526', '#f3c565']);
       return;
     }
     if (LANDINGS[what] === 'net') {
@@ -938,13 +956,13 @@ export class Renderer {
       return;
     }
     const pictures = what === 1 ? 6 : 12;
-    for (let k = 0; k < pictures; k++) {
+    for (let k = 0; k < (what === 1 && step > 1 ? 0 : pictures); k++) {
       const angle = (k / pictures) * Math.PI * 2 + 0.3;
       const color = what === 1 ? (step < 1 ? '#ffc13d' : step < 2 ? '#f5822a' : '#d84a2a') : k % 2 ? '#e8dcc4' : '#c9b99f';
       const far = radius * (what === 1 ? 0.55 : 0.95) * out;
       this.put(shapes.puff(what === 1 ? 12 : 13, step, color), x + Math.cos(angle) * far, y + Math.sin(angle) * far * 0.85 - (what === 1 ? progress : 0));
     }
-    this.spread(x, y - hop, 14, radius * 1.1 * out, seed, 3, what === 1 ? ['#7c4a2a', '#ffc13d', '#f5822a'] : ['#8f7f68', '#c9b99f']);
+    this.spread(x, y - hop, 14, radius * 1.1 * out, seed, 3, what === 1 ? ['#b9502f', '#ffc13d', '#f5822a'] : ['#8f7f68', '#c9b99f']);
     if (what === 2 && progress < 0.5) {
       this.painter.ring(this.px(x), this.px(y), radius * PPU * (0.7 + out * 0.6), 6, INK);
       this.painter.ring(this.px(x), this.px(y), radius * PPU * (0.7 + out * 0.6), 3, '#fffaf0');

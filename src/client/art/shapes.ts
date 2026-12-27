@@ -124,11 +124,11 @@ export const forWater = (wide: number, tall: number, water: string): Job[] => [
 ];
 
 /** Shapes of one weapon at one size, r in pixels. */
-export const forWeapon = (kind: 'swing' | 'light' | 'oil' | 'lava' | 'buoy' | 'foam' | 'lifebuoy' | 'net', r: number, turns = 0, half = 0, charged = false): Job[] => {
+export const forWeapon = (kind: 'swing' | 'light' | 'oil' | 'fire' | 'buoy' | 'foam' | 'lifebuoy' | 'net', r: number, turns = 0, half = 0, charged = false): Job[] => {
   if (kind === 'swing') return each(turns * 3, (i) => () => spray(r, i % turns, turns, half, Math.floor(i / turns), charged));
   if (kind === 'light') return each(BEAMS, (i) => () => lamplight(r, i));
   if (kind === 'oil') return each(3 * SPREAD, (i) => () => puddle(r, (i % SPREAD) + 1, Math.floor(i / SPREAD)));
-  if (kind === 'lava') return [...each(SPREAD - 1, (i) => () => lava(r, i + 1, 0)), ...each(FLOWS, (i) => () => lava(r, SPREAD, i))];
+  if (kind === 'fire') return [...each(SPREAD - 1, (i) => () => scorch(r, i + 1, 0)), ...each(GLOWS, (i) => () => scorch(r, SPREAD, i)), ...each(FLAMES * FLAME_HEIGHTS.length, (i) => () => flame(i % FLAMES, Math.floor(i / FLAMES)))];
   if (kind === 'net') return each(Math.floor(netSize(r) / 2) - 2, (i) => () => net(6 + i * 2));
   if (kind === 'foam') return each(FOAMS, (i) => () => foamRing(r, i));
   if (kind === 'lifebuoy') return each(LIFEBUOY_STEPS, (i) => () => lifebuoy(r, i));
@@ -177,20 +177,21 @@ const spill = (angle: number, seed: number) =>
   0.84 + 0.07 * Math.sin(angle * 3 + seed) + 0.06 * Math.sin(angle * 5 - seed * 2) + 0.03 * Math.sin(angle * 9 + seed * 3);
 
 export const SPREAD = 4;
-/** Spilled oil with the bottle's shards. It spreads over the steps 1 to SPREAD. */
+/** Spilled lamp oil: thick and amber, darker at the shore, with long shines. It spreads over the steps 1 to SPREAD. */
 export const puddle = (r: number, step: number, look: number) =>
   stamp(`puddle${Math.round(r / 2)}/${step}/${look}`, r, r, (x, y) => {
     const size = r * (0.4 + (0.6 * step) / SPREAD);
     const d = Math.hypot(x, y) / size;
     const edge = spill(Math.atan2(y, x), look * 2);
-    if (d > edge) return d < 1 && noise(Math.floor(x / 3), Math.floor(y / 3), look) > 0.93 ? '#2b2436' : null; // splashes
-    if (Math.abs(x) < 9 && Math.abs(y) < 6 && noise(Math.floor(x / 2), Math.floor(y / 2), look + 9) > 0.84) return '#7fb884';
-    if (d > edge - 1.6 / size) return INK;
+    if (d > edge) return d < 1 && noise(Math.floor(x / 3), Math.floor(y / 3), look) > 0.93 ? '#8a5420' : null; // splashes
+    if (d > edge - 1.6 / size) return '#4a2a18';
+    const rim = (edge - d) * size;
+    if (rim < 4) return '#7d4a1c';
     const band = Math.sin((x * 0.8 + y * 1.7) * 0.13 + Math.sin(x * 0.11 + look) * 1.6);
-    if (d < edge * 0.86 && band > 0.93) return '#8d79b8';
-    if (d < edge * 0.86 && band > 0.82) return '#5c4a78';
-    if (Math.hypot(x + size * 0.34, (y + size * 0.42) * 1.8) < size * 0.16) return '#d9cfe8';
-    return '#352b44f0';
+    if (Math.hypot(x + size * 0.34, (y + size * 0.42) * 1.8) < size * 0.16) return '#ffe9b0';
+    if (rim > 7 && band > 0.95) return '#f3c565';
+    if (rim > 6 && band > 0.8) return '#d3963a';
+    return rim < 8 ? '#99601f' : '#b27526';
   });
 
 export const SWIRLS = 6;
@@ -216,27 +217,48 @@ export const ink = (r: number, step: number, swirl: number) =>
     return band > 0.86 ? '#7a45c0' : band > 0.55 ? '#4a2388' : '#2c1258f4';
   });
 
-export const FLOWS = 8;
-/** Lava: dark plates drifting on a glowing stream. It spreads like oil; flow goes around once over FLOWS pictures. */
-export const lava = (r: number, step: number, flow: number) =>
-  stamp(`lava${Math.round(r / 2)}/${step}/${flow}`, r, r, (x, y) => {
+export const GLOWS = 4;
+/** Ground under a fire: charred, with embers that breathe over GLOWS pictures. It spreads like oil. */
+export const scorch = (r: number, step: number, glow: number) =>
+  stamp(`scorch${Math.round(r / 2)}/${step}/${glow}`, r, r, (x, y) => {
     const size = r * (0.4 + (0.6 * step) / SPREAD);
     const d = Math.hypot(x, y) / size;
     const edge = spill(Math.atan2(y, x), 1);
     if (d > edge) return null;
-    if (d > edge - 1.6 / size) return INK;
     const rim = (edge - d) * size;
-    if (rim < 4.5) return rim < 3 ? '#4a2b38' : '#6e2f38'; // cooled at the shore
-    const [u, v] = [Math.floor(x / 2) * 2, Math.floor(y / 2) * 2]; // coarse, so that the plates have pixel edges
-    const turn = (flow / FLOWS) * Math.PI * 2;
-    const stream = Math.sin(u * 0.17 + Math.sin(v * 0.13 + turn) * 1.5) + Math.sin(v * 0.24 + Math.sin(u * 0.12 - turn) * 1.5);
-    const heat = Math.abs(stream);
-    if (heat < 0.16) return '#fff0a0';
-    if (heat < 0.4) return '#ffc13d';
-    if (heat < 0.78) return '#f5822a';
-    if (heat < 1.12) return '#d84a2a';
-    return heat < 1.3 ? '#8f3034' : '#54283a';
+    const [u, v] = [Math.floor(x / 2), Math.floor(y / 2)];
+    if (rim < 5 && noise(u, v, 8) > 0.3 + rim * 0.14) return null; // burnt away unevenly, no hard border
+    const breath = Math.sin((glow / GLOWS) * Math.PI * 2 + noise(Math.floor(u / 3), Math.floor(v / 3), 5) * 6.3);
+    if (rim < 6) return breath > 0.2 ? '#a83a2a' : '#7a2f2c';
+    const crack = Math.abs(Math.sin(u * 0.21 + Math.sin(v * 0.19) * 1.6) + Math.sin(v * 0.31 + Math.sin(u * 0.15) * 1.7));
+    if (crack < 0.07 + breath * 0.05) return '#f5822a';
+    if (crack < 0.17 + breath * 0.05) return '#a83a2a';
+    return noise(u, v, 3) > 0.8 ? '#54343a' : '#40282f';
   });
+
+export const FLAMES = 8;
+/** Heights of the flames that stand on burning ground, in pixels. */
+export const FLAME_HEIGHTS = [14, 21, 29] as const;
+/** A flame of three tongues that lick up in turns; no outline, so that it looks like light and not like a thing. The middle of its foot is the middle of the picture's lower edge. */
+export const flame = (step: number, size: number) => {
+  const tall = FLAME_HEIGHTS[size]!;
+  const wide = tall * 0.42;
+  const turn = (step / FLAMES) * Math.PI * 2;
+  return stamp(`flame${size}/${step}`, wide + 3, tall / 2, (x, y) => {
+    const up = (tall / 2 - y) / tall;
+    let hot = 0;
+    for (let k = -1; k <= 1; k++) {
+      const reach = (k === 0 ? 0.95 : 0.62) * (0.84 + 0.16 * Math.sin(turn + k * 2.1));
+      const part = up / reach;
+      if (part > 1 || part < 0) continue;
+      const middle = k * wide * 0.52 + Math.sin(part * 3.4 - turn + k) * part * 2.6;
+      const half = wide * (k === 0 ? 0.62 : 0.42) * (1 - part) ** 0.75 * (0.75 + 0.6 * Math.sin(Math.min(1, part * 2.2) * Math.PI * 0.5) - 0.25);
+      const off = Math.abs(x - middle) / Math.max(half, 0.01);
+      if (off < 1) hot = Math.max(hot, (1 - off * off) * (1 - part * 0.75) + 0.08);
+    }
+    return hot === 0 ? null : hot > 0.72 ? '#fff0a0' : hot > 0.5 ? '#ffc13d' : hot > 0.26 ? '#f5822a' : '#d8432a';
+  });
+};
 
 export const BEAMS = 24;
 /** Light of a turning lighthouse lamp on the ground: two beams, which look the same after half a turn. */
