@@ -1,6 +1,7 @@
 import { ITEMS, PLAYER } from '../shared/config.ts';
 import type { ClientMessages, Snapshot, TeamMessage } from '../shared/protocol.ts';
 import { COORD_SCALE, PLAYER_STRIDE } from '../shared/protocol.ts';
+import { prepareHud } from './hudArt.ts';
 import { listenInput } from './input.ts';
 import { SnapshotBuffer } from './interpolation.ts';
 import { OwnMovement } from './ownMovement.ts';
@@ -34,6 +35,7 @@ function stored(area: 'localStorage' | 'sessionStorage', key: string): string | 
   }
 }
 
+prepareHud();
 const renderer = new Renderer($<HTMLCanvasElement>('game'));
 const buffer = new SnapshotBuffer();
 const own = new OwnMovement();
