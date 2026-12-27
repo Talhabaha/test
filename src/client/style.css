@@ -29,6 +29,7 @@ button[aria-pressed='true'] { border-color: var(--accent); background: #3a3120; 
 #join { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 
 #characters, #card-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+#characters { grid-template-columns: repeat(4, 1fr); }
 #characters button, #card-list button { text-align: left; display: grid; gap: 4px; align-content: start; min-height: 96px; }
 #characters span, #card-list span { color: var(--muted); font-size: 14px; }
 #cards { top: auto; bottom: 24px; translate: -50% 0; }
@@ -85,5 +86,6 @@ button[aria-pressed='true'] { border-color: var(--accent); background: #3a3120; 
   #card-list span, #characters span { font-size: 13px; }
 }
 @media (max-width: 640px) {
-  #card-list, #characters { grid-template-columns: 1fr; }
+  #card-list { grid-template-columns: 1fr; }
+  #characters { grid-template-columns: 1fr 1fr; }
 }
