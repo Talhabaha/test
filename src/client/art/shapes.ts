@@ -131,6 +131,9 @@ export const forWeapon = (kind: 'swing' | 'light' | 'oil' | 'lava' | 'buoy', r: 
   return each(BUOY_STEPS, (i) => () => buoy(r, i));
 };
 
+/** Shapes of an octopus's ink on the ground, r in pixels. */
+export const forInk = (r: number): Job[] => [...each(SPREAD - 1, (i) => () => ink(r, i + 1, 0)), ...each(SWIRLS, (i) => () => ink(r, SPREAD, i))];
+
 export const shadow = (r: number) =>
   stamp(`shadow${Math.round(r)}`, r, r * 0.5, (x, y) => (Math.hypot(x, y * 2) <= r ? '#4a3f5855' : null));
 
@@ -165,6 +168,29 @@ export const puddle = (r: number, step: number, look: number) =>
     if (d < edge * 0.86 && band > 0.82) return '#5c4a78';
     if (Math.hypot(x + size * 0.34, (y + size * 0.42) * 1.8) < size * 0.16) return '#d9cfe8';
     return '#352b44f0';
+  });
+
+export const SWIRLS = 6;
+/** An octopus's ink: brighter than oil and with the loud rim of everything that is aimed at players. swirl goes around once over SWIRLS pictures. */
+export const ink = (r: number, step: number, swirl: number) =>
+  stamp(`ink${Math.round(r / 2)}/${step}/${swirl}`, r, r, (x, y) => {
+    const size = r * (0.4 + (0.6 * step) / SPREAD);
+    const d = Math.hypot(x, y) / size;
+    const angle = Math.atan2(y, x);
+    const edge = 0.86 + 0.09 * Math.sin(angle * 7 + 1) * Math.sin(angle * 3) + 0.05 * Math.sin(angle * 11);
+    if (d > edge) return d < 1 && noise(Math.floor(x / 3), Math.floor(y / 3), 4) > 0.93 ? '#4a1f80' : null;
+    const rim = (edge - d) * size;
+    if (rim < 1.5) return INK;
+    if (rim < 3.5) return '#e04fc0';
+    if (rim < 5) return '#8a2fb0';
+    const turn = (swirl / SWIRLS) * Math.PI * 2;
+    for (const [bx, by, at] of [[-0.35, -0.2, 0], [0.3, 0.25, 2], [0.1, -0.5, 4], [-0.2, 0.45, 3]] as const) {
+      const grown = ((swirl + at) % SWIRLS) / SWIRLS;
+      const off = Math.hypot(x - bx * size, y - by * size) / (1.5 + grown * 3.5);
+      if (off < 1) return off > 0.6 ? '#b98af0' : '#5a2a94';
+    }
+    const band = Math.sin(d * 9 - angle * 2 + turn);
+    return band > 0.86 ? '#7a45c0' : band > 0.55 ? '#4a2388' : '#2c1258f4';
   });
 
 export const FLOWS = 8;

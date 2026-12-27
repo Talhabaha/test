@@ -1,9 +1,9 @@
 import {
-  BOSS, CHARACTERS, CHESTS, ENEMIES, ENEMY_KINDS, ITEMS, PLAYER, POWERS, POWER_IDS, viewSize, WEAPONS, type EnemyKind, type ItemId, type PowerId,
+  BOSS, CHARACTERS, CHESTS, ENEMIES, ENEMY_KINDS, ITEMS, MINIBOSS, PLAYER, POWERS, POWER_IDS, viewSize, WEAPONS, type EnemyKind, type ItemId, type PowerId,
 } from '../shared/config.ts';
 import {
   CHEST_STRIDE, COIN_STRIDE, COORD_SCALE, ENEMY_FROZEN_FLAG, ENEMY_HIT_FLAG, ENEMY_POISON_FLAG, ENEMY_STRIDE, ENEMY_WET_FLAG, GEM_STRIDE,
-  MINIBOSS_STRIDE, PACK_STRIDE, PLAYER_STRIDE, POWER_STRIDE, SHOT_LOOKS, SHOT_STRIDE, THROWN_STRIDE, ZONE_STRIDE, type Snapshot, type TeamMessage,
+  LANDINGS, MINIBOSS_STRIDE, PACK_STRIDE, PLAYER_STRIDE, POWER_STRIDE, SHOT_LOOKS, SHOT_STRIDE, THROWN_STRIDE, ZONE_STRIDE, type Snapshot, type TeamMessage,
 } from '../shared/protocol.ts';
 import { townHash } from '../shared/town.ts';
 import { GlPainter } from './art/glPainter.ts';
@@ -108,6 +108,8 @@ export class Renderer {
   private gains: Gain[] = [];
   private team: TeamMessage | null = null;
   private readonly prepared = new Set<string>();
+  /** Ink on the ground right now: middle and radius. */
+  private readonly inks: [x: number, y: number, r: number][] = [];
   private readonly embers: [x: number, y: number, color: string][] = [];
   /** Oil on the ground that is still spreading, by when it was first seen. */
   private spills = new Map<number, number>();
@@ -216,6 +218,10 @@ export class Renderer {
     this.drawZones(from, to, t);
     this.addPickups(from, to, t);
     this.addEnemies(from, to, t);
+    if (to.minibosses.length > 0 && !this.prepared.has('ink') && to.minibosses.some((v, i) => i % MINIBOSS_STRIDE === 6 && ENEMY_KINDS[v] === 'octopus')) {
+      this.prepared.add('ink');
+      shapes.prepare(shapes.forInk(MINIBOSS.ink.radius * PPU));
+    }
     if (to.boss && !this.prepared.has('water')) {
       this.prepared.add('water');
       shapes.prepare(shapes.forWater(WADE.wake, WADE.bubble, WATER));
@@ -365,6 +371,7 @@ export class Renderer {
     const before = indexById(from.zones, ZONE_STRIDE);
     const spills = new Map<number, number>();
     this.embers.length = 0;
+    this.inks.length = 0;
     for (let i = 0; i < to.zones.length; i += ZONE_STRIDE) {
       const o = before.get(to.zones[i]!) ?? -1;
       const carried = this.carried(to.zones[i]!, 1);
@@ -382,7 +389,10 @@ export class Renderer {
       spills.set(id, since);
       // Runs out quickly after the splash and draws back in at the end.
       const step = Math.max(1, Math.min(shapes.SPREAD, 1 + Math.floor((this.now - since) / 45), Math.ceil((left / 0.4) * shapes.SPREAD)));
-      if (kind === 0) this.put(shapes.puddle(radius * PPU, step, id % 3), x, y);
+      if (kind === 3) {
+        this.put(shapes.ink(radius * PPU, step, step < shapes.SPREAD ? 0 : Math.floor(this.now / 170 + id) % shapes.SWIRLS), x, y);
+        this.inks.push([x, y, radius]);
+      } else if (kind === 0) this.put(shapes.puddle(radius * PPU, step, id % 3), x, y);
       else this.put(shapes.lava(radius * PPU, step, step < shapes.SPREAD ? 0 : Math.floor(this.now / 220 + id) % shapes.FLOWS), x, y);
     }
     this.spills = spills;
@@ -433,6 +443,10 @@ export class Renderer {
       const part = lerp(o === undefined ? 0 : from.thrown[o + 6]!, done, t) / 100;
       const x = lerp(x1, x2, part) / COORD_SCALE;
       const y = lerp(y1, y2, part) / COORD_SCALE;
+      if (LANDINGS[kind] === 'ink') {
+        this.addInkBall(x1 / COORD_SCALE, y1 / COORD_SCALE, x2 / COORD_SCALE, y2 / COORD_SCALE, part);
+        continue;
+      }
       const height = Math.sin(part * Math.PI) * 2.4 + (1 - part) * 0.8;
       const list = turns(kind === 0 ? 'bottle' : 'keg');
       this.put(shapes.shadow(kind === 0 ? 5 : 8), x, y);
@@ -444,6 +458,18 @@ export class Renderer {
         this.embers.push([this.px(lerp(x1, x2, past) / COORD_SCALE), this.px(lerp(y1, y2, past) / COORD_SCALE - up) - k, k < 3 ? '#ffd05a' : '#f08a3c']);
       }
     }
+  }
+
+  /** An octopus's ink ball: thrown high, trailing drops, with the place it will hit marked from the start. */
+  private addInkBall(x1: number, y1: number, x2: number, y2: number, part: number): void {
+    this.drawLanding({ x: x2 * COORD_SCALE, y: y2 * COORD_SCALE, radius: MINIBOSS.ink.radius * COORD_SCALE }, part);
+    const up = (p: number) => Math.sin(p * Math.PI) * 4.5 + (1 - p) * 3.6;
+    this.put(shapes.shadow(8), lerp(x1, x2, part), lerp(y1, y2, part));
+    for (let k = 1; k < 7; k++) {
+      const past = Math.max(0, part - k * 0.03);
+      this.standAt(shapes.orb(k < 3 ? 5 : k < 5 ? 3 : 2, '#5a2a94', '#3b1a63'), lerp(x1, x2, past) + (townHash(k, 73) - 0.5) * 0.4, lerp(y1, y2, past) - up(past), Infinity);
+    }
+    this.standAt(shapes.orb(10, '#4a1f80', '#2c1258'), lerp(x1, x2, part), lerp(y1, y2, part) - up(part), Infinity);
   }
 
   /** Ages all effects, and adds those that stand between the figures: enemies just killed and opened chests. */
@@ -502,7 +528,9 @@ export class Renderer {
       const variant = this.flashing(heading, hit) ? 'hit' : frozen ? 'frozen' : poisoned ? 'poison' : wet ? 'wet' : 'normal';
       if (wet) this.addDrops(x, y, radius, id);
       if (poisoned) this.addFumes(x, y, radius, id);
-      this.add(walking(kind, look, frozen ? 1 : this.step(id)), x, y + radius * 0.4, variant);
+      const aiming = kind === 'octopus' && mini !== undefined && to.minibosses[mini + 7]! > 0;
+      if (kind === 'octopus' && mini !== undefined) look = facingOf(to.minibosses[mini + 5]! / 100); // it backs away without turning around
+      this.add(walking(kind, look, aiming ? 3 : frozen ? 1 : this.step(id)), x, y + radius * 0.4, variant);
     }
   }
 
@@ -626,6 +654,12 @@ export class Renderer {
     const { facing } = heading;
     this.seen.set(PLAYER_KEYS - i * 2, { vx: at.x, vy: at.y, facing: 0, flashed: 0 });
     this.put(shapes.shadow(9), at.x, at.y + 0.2);
+    if (status === 0 && this.inks.some(([x, y, r]) => Math.hypot(at.x - x, at.y - y) < r)) {
+      for (let k = 0; k < 6; k++) { // ink dripping off
+        const life = (this.now / 420 + townHash(k + i, 55)) % 1;
+        this.embers.push([this.px(at.x + (townHash(k + i, 56) - 0.5) * 1.1), this.px(at.y - (1 - life * life) * 1.3), k & 1 ? '#8a4fd0' : '#3b1a63']);
+      }
+    }
     if (status === 0) {
       this.put(shapes.footRing(14, PLAYER_COLORS[color]!), at.x, at.y + 0.2);
       this.add(walking(character + color, facing, moved ? this.step(i) : 1), at.x, at.y + 0.25);
@@ -768,6 +802,17 @@ export class Renderer {
       if (progress < 0.7) this.spread(x, y - hop, 12, radius * 0.8 * out + 0.2, seed, progress < 0.4 ? 3 : 2, ['#352b44', '#5c4a78', '#8fcf97']);
       return;
     }
+    if (LANDINGS[what] === 'ink') {
+      if (progress < 0.18) this.put(shapes.puff(16, step, '#4a1f80'), x, y - 0.3);
+      for (let k = 0; k < 22; k++) {
+        const angle = townHash(k + seed, 61) * Math.PI * 2;
+        const far = radius * (0.4 + townHash(k + seed, 62) * 0.9) * out;
+        const high = (2 + townHash(k + seed, 63) * 5) * 4 * progress * (1 - progress) * 0.6;
+        const size = 2 + (k % 3) * 2;
+        if (progress < 0.85) this.painter.rect(this.px(x + Math.cos(angle) * far) - size / 2, this.px(y + Math.sin(angle) * far - high) - size / 2, size, size, ['#2c1258', '#5a2a94', '#e04fc0'][k % 3]!);
+      }
+      return;
+    }
     if (what === 3) {
       const ring = Math.floor(progress * shapes.RIPPLES);
       for (const step of [ring, ring - 4]) if (step >= 0) this.put(shapes.ripple(shapes.rippleSize(WADE.wake, step)), x, y);
@@ -872,7 +917,7 @@ export class Renderer {
       const x = blend(from.minibosses[o + 1], to.minibosses[i + 1]!, o < 0 ? 1 : t);
       const y = blend(from.minibosses[o + 2], to.minibosses[i + 2]!, o < 0 ? 1 : t);
       const kind = ENEMY_KINDS[flags & (ENEMY_HIT_FLAG - 1)]!;
-      this.bar(x, y - walking(kind, 0, 1).ay / PPU - 0.1, 2.6, to.minibosses[i + 3]! / to.minibosses[i + 4]!, '#e2574c');
+      this.bar(x, y - walking(kind, 0, kind === 'octopus' && to.minibosses[i + 7]! > 0 ? 3 : 1).ay / PPU - 0.1, kind === 'elite' ? 1.8 : 2.6, to.minibosses[i + 3]! / to.minibosses[i + 4]!, '#e2574c');
     }
     team.players.forEach((p, i) => {
       const [, , hp, maxHp, status, bleed, revive] = to.players.slice(i * PLAYER_STRIDE) as [number, number, number, number, number, number, number];
@@ -931,7 +976,7 @@ export class Renderer {
       arrow(at.x, at.y, status === 1 ? '#ff4a4a' : PLAYER_COLORS[i % PLAYER_COLORS.length]!, status === 1 ? `YERDE ${bleed} s` : `${meters} u`);
     }
     for (let i = 0; i < to.minibosses.length; i += MINIBOSS_STRIDE) {
-      arrow(to.minibosses[i + 1]! / COORD_SCALE, to.minibosses[i + 2]! / COORD_SCALE, '#d9483b', 'Miniboss');
+      arrow(to.minibosses[i + 1]! / COORD_SCALE, to.minibosses[i + 2]! / COORD_SCALE, '#d9483b', ENEMY_KINDS[to.minibosses[i + 6]!] === 'elite' ? 'Elit' : 'Miniboss');
     }
     for (let i = 0; i < to.chests.length; i += CHEST_STRIDE) {
       if (to.chests[i + 2] === 1) arrow(to.chests[i]! / COORD_SCALE, to.chests[i + 1]! / COORD_SCALE, '#b0483a', 'Ücretsiz sandık');
