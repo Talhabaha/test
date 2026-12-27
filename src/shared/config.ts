@@ -241,17 +241,17 @@ export type PackKind = 'small' | 'large';
 
 /** Chest items, with Vampire Survivors values. step = change per level. */
 export const ITEMS = {
-  damage: { label: 'Bum', text: '+%10 hasar', step: 0.1, max: 3 },
-  cooldown: { label: 'Dune', text: '-%8 bekleme', step: -0.08, max: 3 },
-  area: { label: 'Zil', text: '+%10 alan', step: 0.1, max: 3 },
+  damage: { label: 'Bum', text: '+%5 hasar', step: 0.05, max: 3 },
+  cooldown: { label: 'Dune', text: '-%5 bekleme', step: -0.05, max: 3 },
+  area: { label: 'Zil', text: '+%7 alan', step: 0.07, max: 3 },
   shotSpeed: { label: 'Yelkenli', text: '+%10 mermi hızı', step: 0.1, max: 5 },
   duration: { label: 'Fener', text: '+%10 süre', step: 0.1, max: 3 },
-  amount: { label: 'Gülleler', text: '+1 mermi', step: 1, max: 2 },
+  amount: { label: 'Gülleler', text: '+1 mermi', step: 1, max: 1 },
   armor: { label: 'Zırh', text: 'alınan hasar -1', step: 1, max: 3 },
-  health: { label: 'Can', text: '+%20 maksimum can', step: 0.2, max: 4 },
-  speed: { label: 'Hareket hızı', text: '+%10 hız', step: 0.1, max: 2 },
-  pickup: { label: 'Toplama mesafesi', text: '+%25 mesafe', step: 0.25, max: 2 },
-  regen: { label: 'Balık Çorbası', text: 'saniyede +%0,05 can', step: 0.0005, max: 3 }, // share of max HP per second, a little every tick; not a Vampire Survivors value
+  health: { label: 'Can', text: '+%10 maksimum can', step: 0.1, max: 5 },
+  speed: { label: 'Hareket hızı', text: '+%5 hız', step: 0.05, max: 3 },
+  pickup: { label: 'Toplama mesafesi', text: '+%20 mesafe', step: 0.2, max: 2 },
+  regen: { label: 'Balık Çorbası', text: 'saniyede +%1 can', step: 0.01, max: 3 }, // share of max HP per second, a little every tick; not a Vampire Survivors value
   // The five below are our own ideas and numbers.
   treasure: { label: 'Define Haritası', text: '+%10 altın', step: 0.1, max: 2 },
   thorns: { label: 'Kirpi Balığı', text: 'değen düşmana 8 hasar', step: 8, max: 3 }, // to everything touching, each time contact hurts
