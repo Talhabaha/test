@@ -50,17 +50,15 @@ export interface CharacterConfig {
   hp: number;
   cooldown: number;
   area: number;
-  /** Share of picked up gold this character is credited with. */
-  gold: number;
   /** Chance that a chest gives this character a second item. */
   secondItem: number;
 }
 
 export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
-  guardian: { label: 'Harry', perk: 'Yüksek can (140)', weapon: 'chain', hp: 140, cooldown: 1, area: 1, gold: 1, secondItem: 0 },
-  marksman: { label: 'Flappy', perk: 'Bekleme süresi -%10', weapon: 'spark', hp: 100, cooldown: 0.9, area: 1, gold: 1, secondItem: 0 },
-  alchemist: { label: 'Don', perk: 'Etki alanı +%15', weapon: 'oil', hp: 100, cooldown: 1, area: 1.15, gold: 1, secondItem: 0 },
-  pirate: { label: 'Korsan', perk: 'Altın +%10, sandıktan %10 ihtimalle 2 item', weapon: 'knife', hp: 100, cooldown: 1, area: 1, gold: 1.1, secondItem: 0.1 },
+  guardian: { label: 'Harry', perk: 'Yüksek can (140)', weapon: 'chain', hp: 140, cooldown: 1, area: 1, secondItem: 0 },
+  marksman: { label: 'Flappy', perk: 'Bekleme süresi -%10', weapon: 'spark', hp: 100, cooldown: 0.9, area: 1, secondItem: 0 },
+  alchemist: { label: 'Don', perk: 'Etki alanı +%15', weapon: 'oil', hp: 100, cooldown: 1, area: 1.15, secondItem: 0 },
+  pirate: { label: 'Korsan', perk: 'Sandıktan %5 ihtimalle 2 item', weapon: 'knife', hp: 100, cooldown: 1, area: 1, secondItem: 0.05 },
 };
 
 export const BASE_WEAPON_IDS = ['oil', 'spark', 'chain', 'lightning', 'orbit', 'knife', 'aura', 'axe'] as const;

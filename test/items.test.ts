@@ -229,7 +229,7 @@ test('stats combine the character and the items', () => {
   expect(statsOf(player(w, 0)).cooldown).toBeCloseTo(0.9 * 0.6, 5);
 });
 
-test('Korsan starts with the knife and earns 10% more gold, without losing the parts', () => {
+test('Korsan starts with the knife and earns as much gold as the others', () => {
   const earn = (character: 'pirate' | 'guardian') => {
     const w = makeWorld(1, { character, armed: true });
     const p = player(w, 0);
@@ -239,7 +239,7 @@ test('Korsan starts with the knife and earns 10% more gold, without losing the p
     }
     return { gold: p.gold, weapon: p.weapons[0]!.id };
   };
-  expect(earn('pirate')).toEqual({ gold: 110, weapon: 'knife' });
+  expect(earn('pirate')).toEqual({ gold: 100, weapon: 'knife' });
   expect(earn('guardian').gold).toBe(100);
 });
 
@@ -267,5 +267,5 @@ test('Korsan sometimes finds two items in a chest of any kind, others never do',
     expect(Math.abs(found('pirate', open) - CHARACTERS.pirate.secondItem)).toBeLessThan(0.03);
     expect(found('guardian', open)).toBe(0);
   }
-  expect(CHARACTERS.pirate.secondItem).toBe(0.1);
+  expect(CHARACTERS.pirate.secondItem).toBe(0.05);
 });

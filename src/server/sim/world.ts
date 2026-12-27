@@ -70,7 +70,7 @@ export class World {
         x: Math.cos(angle) * spread, y: Math.sin(angle) * spread, inputX: 0, inputY: 0, facing: 0,
         hp, maxHp: hp, status: 'up', hurtTimer: 0, bleedOut: 0, reviveProgress: 0, revivesUsed: 0,
         weapons: [{ id: weapon, level: 1, timer: 0 }],
-        items: {}, gold: 0, goldPart: 0, chestsOpened: 0,
+        items: {}, gold: 0, chestsOpened: 0,
       });
     });
     placeChests(this);
