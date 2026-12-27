@@ -165,16 +165,16 @@ export const orb = (r: number, body: string, shade: string) =>
   }, true);
 
 export const BUOY_STEPS = 12;
-const SWIM = [['#ff7fae', '#d14f86'], ['#fffaf0', '#cfc6d6'], ['#35c3c9', '#1f8a9c'], ['#ffd34d', '#d99a2b'], ['#fffaf0', '#cfc6d6'], ['#8f6be0', '#6443ad']] as const;
+const SWIM = [['#ff7fae', '#d14f86'], ['#fff3c9', '#d9c39a'], ['#35c3c9', '#1f8a9c']] as const;
 /** Blown-up swimming ring seen from above: coloured bands that turn over the steps, with a wet shine that stays put. */
 export const buoy = (r: number, step: number) =>
   stamp(`buoy${Math.round(r)}/${step}`, r, r, (x, y) => {
     const d = Math.hypot(x, y) / r;
-    if (d > 1 || d < 0.36) return null;
+    if (d > 1 || d < 0.5) return null;
     const light = (x + y) / r;
-    if (d > 0.58 && d < 0.8 && light < -0.7) return '#ffffff';
+    if (d > 0.62 && d < 0.84 && light < -0.78) return '#ffffff';
     const part = ((Math.atan2(y, x) / (Math.PI * 2) - step / BUOY_STEPS) % 1 + 1) % 1;
-    return SWIM[Math.floor(part * SWIM.length) % SWIM.length]![light > 0.55 || (light < 0 && d < 0.46) ? 1 : 0];
+    return SWIM[Math.floor(part * 6) % 3]![light > 0.6 ? 1 : 0];
   }, true);
 
 const SPRAY = ['#ffffff', '#cdeeee', '#7fc4cf'] as const;

@@ -2,7 +2,7 @@ import {
   BOSS, CHARACTERS, CHESTS, ENEMIES, ENEMY_KINDS, ITEMS, PLAYER, POWERS, POWER_IDS, viewSize, WEAPONS, type EnemyKind, type ItemId, type PowerId,
 } from '../shared/config.ts';
 import {
-  CHEST_STRIDE, COIN_STRIDE, COORD_SCALE, ENEMY_FROZEN_FLAG, ENEMY_HIT_FLAG, ENEMY_STRIDE, GEM_STRIDE,
+  CHEST_STRIDE, COIN_STRIDE, COORD_SCALE, ENEMY_FROZEN_FLAG, ENEMY_HIT_FLAG, ENEMY_STRIDE, ENEMY_WET_FLAG, GEM_STRIDE,
   MINIBOSS_STRIDE, PACK_STRIDE, PLAYER_STRIDE, POWER_STRIDE, SHOT_LOOKS, SHOT_STRIDE, THROWN_STRIDE, ZONE_STRIDE, type Snapshot, type TeamMessage,
 } from '../shared/protocol.ts';
 import { townHash } from '../shared/town.ts';
@@ -16,6 +16,8 @@ export const PLAYER_COLORS = ['#4aa8ff', '#ffb02e', '#5fd38a', '#e57be8', '#ff7a
 const POWER_COLORS: Record<PowerId, string> = { freeze: '#7fdcff', magnet: '#ff6b8b', clear: '#fff3b0' };
 type EffectKind = Snapshot['effects'][number][0];
 const EFFECT_SECONDS: Record<EffectKind, number> = { arc: 0.24, bolt: 0.26, jump: 0.22, burst: 0.5, kill: 0.26, land: 0.5, chest: 2.6 };
+const STORM_SECONDS = 0.45; // the storm whip's full turn, longer than the hook's swing
+const secondsOf = (e: Snapshot['effects'][number]) => (e[0] === 'arc' && e[5] === 1 ? STORM_SECONDS : EFFECT_SECONDS[e[0]]);
 const FLASH_MS = 100;
 const FLASH_PAUSE_MS = 160; // under constant fire a figure blinks instead of staying white
 const GAIN_SECONDS = 2.6;
@@ -228,13 +230,13 @@ export class Renderer {
         const area = CHARACTERS[p.character].area * (1 + (p.items.find(([id]) => id === 'area')?.[1] ?? 0) * ITEMS.area.step);
         for (const [id] of p.weapons) {
           const weapon = WEAPONS[id];
-          const size = id === 'chain' || id === 'stormwhip' ? WEAPONS[id].range : 'radius' in weapon ? weapon.radius : 0;
+          const size = id === 'chain' || id === 'stormwhip' ? WEAPONS[id].range : id === 'axehalo' ? WEAPONS.aura.radius : 'radius' in weapon ? weapon.radius : 0;
           const r = Math.round(size * area * COORD_SCALE) / COORD_SCALE * PPU;
           const key = `${id}${r}`;
           if (this.prepared.has(key)) continue;
           this.prepared.add(key);
           if (id === 'chain' || id === 'stormwhip') shapes.prepare(shapes.forWeapon('swing', r, TURNS, WEAPONS.chain.arc / 2, id === 'stormwhip'));
-          else if (id === 'aura') shapes.prepare(shapes.forWeapon('light', r));
+          else if (id === 'aura' || id === 'axehalo') shapes.prepare(shapes.forWeapon('light', r)); // the halo keeps the aura's light
           else if (id === 'oil') shapes.prepare(shapes.forWeapon('oil', r));
           else if (id === 'inferno') shapes.prepare(shapes.forWeapon('blaze', r));
           else if (id === 'orbit') shapes.prepare(shapes.forWeapon('buoy', r));
@@ -442,7 +444,7 @@ export class Renderer {
 
   /** Ages all effects, and adds those that stand between the figures: enemies just killed and opened chests. */
   private addFallen(dt: number): void {
-    this.effects = this.effects.filter((e) => (e.age += dt) < EFFECT_SECONDS[e.effect[0]]);
+    this.effects = this.effects.filter((e) => (e.age += dt) < secondsOf(e.effect));
     for (const { effect, age } of this.effects) {
       const x = effect[1]! / COORD_SCALE;
       const y = effect[2]! / COORD_SCALE;
@@ -491,8 +493,19 @@ export class Renderer {
         look = facingOf(angle);
         this.drawShieldSide(x, y, radius + 0.35, angle);
       }
-      const variant = this.flashing(heading, hit) ? 'hit' : frozen ? 'frozen' : 'normal';
+      const wet = (flags & ENEMY_WET_FLAG) !== 0;
+      const variant = this.flashing(heading, hit) ? 'hit' : frozen ? 'frozen' : wet ? 'wet' : 'normal';
+      if (wet) this.addDrops(x, y, radius, id);
       this.add(walking(kind, look, frozen ? 1 : this.step(id)), x, y + radius * 0.4, variant);
+    }
+  }
+
+  /** Water running off something the hook has hit. */
+  private addDrops(x: number, y: number, radius: number, seed: number): void {
+    for (let k = 0; k < 5; k++) {
+      const life = (this.now / 380 + townHash(k + seed, 51)) % 1;
+      const side = (townHash(k + seed, 52) - 0.5) * radius * 2.4;
+      this.embers.push([this.px(x + side * (0.8 + life * 0.4)), this.px(y + radius * 0.4 - (1 - life * life) * radius * 2.4), k & 1 ? '#e6fbff' : '#4fb4ea']);
     }
   }
 
@@ -622,16 +635,20 @@ export class Renderer {
       const [kind, ...raw] = effect;
       if (kind === 'kill' || kind === 'chest') continue; // drawn among the figures
       const [x = 0, y = 0, a = 0, b = 0] = raw.map((v) => v / COORD_SCALE);
-      const progress = age / EFFECT_SECONDS[kind];
+      const progress = age / secondsOf(effect);
       const third = Math.min(2, Math.floor(progress * 3));
       if (kind === 'arc') {
         const angle = raw[2]! / 100;
         const half = WEAPONS.chain.arc / 2;
         const charged = raw[4] === 1;
         const { x: px, y: py } = playerAt((live.owner ??= this.closest(to, raw[0]!, raw[1]!)));
-        this.put(shapes.spray(b * PPU, turnOf(angle, TURNS), TURNS, half, third, charged), px, py);
+        if (charged) {
+          this.drawStorm(px, py, angle, b, half, progress);
+          continue;
+        }
+        this.put(shapes.spray(b * PPU, turnOf(angle, TURNS), TURNS, half, third, false), px, py);
         const swing = angle - half + progress * 2 * half;
-        this.drawChain(px, py, swing, b * 0.78, charged);
+        this.drawChain(px, py, swing, b * 0.78, false);
       } else if (kind === 'burst') {
         for (const [color, width] of [[INK, 14], [POWER_COLORS[POWER_IDS[raw[3]!]!], 10], ['#fffaf0', 4]] as const) {
           this.painter.ring(this.px(x), this.px(y), a * PPU * progress, width, color);
@@ -725,6 +742,16 @@ export class Renderer {
       }
       painter.sprite(picture, x - Math.round(picture.w / 2) + picture.ax, y - Math.round(picture.h / 2) + picture.ay, g.age < 0.1 ? 'hit' : 'normal', alpha);
     }
+  }
+
+  /** The storm whip's anchor goes once around its player; the spray behind it breaks up as it falls back. */
+  private drawStorm(x: number, y: number, start: number, radius: number, half: number, progress: number): void {
+    const gone = (progress / 0.8) * Math.PI * 2; // the last fifth only shows the spray
+    for (let k = 2; k >= 0; k--) {
+      const behind = half * (1 + k * 1.5);
+      if (gone > behind && gone - behind < Math.PI * 2 - half) this.put(shapes.spray(radius * PPU, turnOf(start + gone - behind, TURNS), TURNS, half, k, true), x, y);
+    }
+    if (progress < 0.8) this.drawChain(x, y, start + gone, radius * 0.78, true);
   }
 
   /** The guardian's anchor on its chain. */
