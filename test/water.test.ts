@@ -100,3 +100,13 @@ test.each([1, 2, 3])('the bullets of the water phase can be dodged but not ignor
   expect(standing).toBeGreaterThan(18);
   expect(standing * BOSS.water.damage).toBeGreaterThan(140); // enough for the character with the most HP
 });
+
+test('the last player falling just as the boss gets ready to jump loses the run, without an error', () => {
+  const { w, b, p } = halfway();
+  until(w, () => b.state === 'water', 3);
+  b.water!.time = BOSS.water.seconds - DT;
+  p.hp = 1;
+  w.shots.push({ id: 1, hostile: true, look: 'hostile', x: p.x, y: p.y, vx: 0, vy: 0, radius: 0.35, life: 1, damage: 6, owner: 'boss' });
+  w.step();
+  expect(w.phase).toBe('lost');
+});

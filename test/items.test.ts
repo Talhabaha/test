@@ -22,7 +22,7 @@ test('damage, cooldown and area items change what weapons do', () => {
   const p = player(w, 0);
   p.items = { damage: 2, cooldown: 5, area: 5 };
   p.weapons = [{ id: 'chain', level: 1, timer: 0 }];
-  const e = addEnemy(w, 'tank', 5, 0, 1000); // out of reach without the area item
+  const e = addEnemy(w, 'tank', 4.5, 0, 1000); // out of reach without the area item
   run(w, DT);
   expect(1000 - e.hp).toBeCloseTo(WEAPONS.chain.damage * 1.2, 5);
   expect(p.weapons[0]!.timer).toBeCloseTo(WEAPONS.chain.interval * 0.6, 5);

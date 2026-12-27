@@ -40,7 +40,7 @@ export function startBoss(w: World): void {
 
 export function stepBoss(w: World, time: number): void {
   const b = w.boss;
-  if (!b || b.enemy.hp <= 0) return;
+  if (!b || b.enemy.hp <= 0 || w.standing().length === 0) return; // the last player may just have fallen
   const e = b.enemy;
   if (b.state === 'water') {
     stepWater(w, b, time);

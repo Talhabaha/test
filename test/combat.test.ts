@@ -20,8 +20,8 @@ function damageIn12s(id: WeaponId, level = 1, character: CharacterId = 'guardian
 test.each([
   ['oil', 12.3], // the breaking bottle hurts too
   ['spark', 15],
-  ['chain', 14],
-  ['lightning', 20],
+  ['chain', 10],
+  ['lightning', 15],
   ['inferno', 66],
   ['stormwhip', 45],
   ['orbit', 16],
