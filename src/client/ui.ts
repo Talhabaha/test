@@ -1,6 +1,7 @@
-import { BASE_WEAPON_IDS, CHARACTERS, CHARACTER_IDS, EVOLUTIONS, ITEMS, WEAPONS, type CharacterId } from '../shared/config.ts';
+import { BASE_WEAPON_IDS, CHARACTERS, CHARACTER_IDS, EVOLUTIONS, ITEMS, PLAYER, WEAPONS, WEAPON_MAX_LEVEL, type CharacterId } from '../shared/config.ts';
 import { PLAYER_STRIDE, type Snapshot, type TeamMessage } from '../shared/protocol.ts';
 import { pictureElement } from './art/sprites.ts';
+import { portrait, weaponIcon } from './hudArt.ts';
 import { PLAYER_COLORS } from './render.ts';
 
 export const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -91,54 +92,97 @@ export function setText(id: string, text: string): void {
 
 const formatClock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
-export function renderHud(snap: Snapshot, team: TeamMessage, selfId: string): void {
-  whenChanged('xp', [snap.xp, snap.xpNeeded, !snap.boss], () => {
-    $('xp-fill').style.transform = `scaleX(${snap.boss ? 1 : Math.min(1, snap.xp / snap.xpNeeded)})`;
-  });
-  setText('xp-text', snap.boss ? `Level ${snap.level}` : `Level ${snap.level} (${snap.xp} / ${snap.xpNeeded} XP)`);
-  setText('clock', formatClock(snap.clock));
-  $('boss').hidden = !snap.boss;
-  if (snap.boss) {
-    $('boss-fill').style.width = `${(snap.boss.hp / snap.boss.maxHp) * 100}%`;
-    $('boss').classList.toggle('safe', snap.boss.safe);
+const isBase = (id: string) => (BASE_WEAPON_IDS as readonly string[]).includes(id);
+
+function pips(level: number, max: number): HTMLElement {
+  const row = element('div', '', 'pips');
+  for (let i = 0; i < max; i++) row.append(element('i', '', i < level ? 'on' : ''));
+  return row;
+}
+
+interface Row {
+  name: string;
+  character: CharacterId;
+  color: number;
+  connected: boolean;
+  hp: number;
+  maxHp: number;
+  status: number;
+  bleed: number;
+}
+
+/** A player as a head in a lifebuoy with a health bar beside it. */
+function badge(tag: string, p: Row, own: boolean): HTMLElement {
+  const share = p.status === 0 ? p.hp / p.maxHp : 0;
+  const state = !p.connected ? 'bağlantı koptu' : p.status === 2 ? 'öldü' : p.status === 1 ? `yerde ${p.bleed} s` : own ? `${p.hp}/${p.maxHp}` : '';
+  const root = element(tag, '', `badge${p.status === 2 || !p.connected ? ' out' : ''}`);
+  const ring = element('div', '', 'ring');
+  ring.append(portrait(p.character, p.color));
+  const bar = element('div', '', `bar${share > 0.5 ? '' : share > 0.25 ? ' mid' : ' low'}`);
+  const fill = document.createElement('div');
+  fill.style.transform = `translateX(${(share - 1) * 100}%)`;
+  bar.append(fill);
+  if (own) bar.append(element('span', state));
+  else {
+    const name = element('div', '', 'name');
+    name.append(element('span', p.name), element('b', state));
+    name.style.color = PLAYER_COLORS[p.color]!;
+    root.append(name);
   }
+  root.append(ring, bar);
+  return root;
+}
 
-  const rows = team.players.map((p, i) => {
-    const [hp = 0, maxHp = 1, status = 2, bleed = 0] = snap.players.slice(i * PLAYER_STRIDE + 2);
-    return { name: p.name, connected: p.connected, hp, maxHp, status, bleed: Math.ceil(bleed / 10) };
+export function renderHud(snap: Snapshot, team: TeamMessage, selfId: string): void {
+  const { boss } = snap;
+  // The sea at the top is the way to the next level, and during the boss fight the boss's health.
+  const share = Math.max(0, Math.min(1, boss ? boss.hp / boss.maxHp : snap.xp / snap.xpNeeded));
+  whenChanged('voyage', [share.toFixed(3), !boss, boss?.safe], () => {
+    $('ship').style.transform = `translateX(${share * 100}%)`;
+    $('voyage').className = boss ? (boss.safe ? 'boss safe' : 'boss') : '';
   });
-  whenChanged('team', rows, () => $('team').replaceChildren(
-    ...rows.map((p, i) => {
-      const { hp, maxHp, status, bleed } = p;
-      const state = !p.connected ? 'bağlantı koptu' : status === 2 ? 'öldü' : status === 1 ? `yerde, ${bleed} s` : `${hp} / ${maxHp}`;
-      const li = element('li', `${p.name}: ${state}`, status === 2 ? 'out' : '');
-      li.style.color = PLAYER_COLORS[i % PLAYER_COLORS.length]!;
-      const bar = element('div', '', 'bar');
-      const fill = document.createElement('div');
-      fill.style.width = `${status === 0 ? (hp / maxHp) * 100 : 0}%`;
-      bar.append(fill);
-      li.append(bar);
-      return li;
-    }),
-  ));
+  setText('level', boss ? 'THE CRAB' : `Level ${snap.level}`);
+  setText('clock', formatClock(snap.clock));
 
+  const rows = team.players.map((p, i): Row => {
+    const [hp = 0, maxHp = 1, status = 2, bleed = 0] = snap.players.slice(i * PLAYER_STRIDE + 2);
+    return { name: p.name, character: p.character, color: i % PLAYER_COLORS.length, connected: p.connected, hp, maxHp, status, bleed: Math.ceil(bleed / 10) };
+  });
   const selfIndex = team.players.findIndex((p) => p.id === selfId);
+  const own = rows[selfIndex];
+  if (own) whenChanged('self', own, () => $('self').replaceChildren(badge('div', own, true)));
+  const others = rows.filter((_, i) => i !== selfIndex);
+  whenChanged('team', others, () => $('team').replaceChildren(...others.map((p) => badge('li', p, false))));
+
   const { weapons = [], items = [] } = team.players[selfIndex] ?? {};
   whenChanged('weapons', weapons, () => $('weapons').replaceChildren(
-    ...weapons.map(([id, level]) =>
-      element('li', (BASE_WEAPON_IDS as readonly string[]).includes(id) ? `${WEAPONS[id].label} ${level}` : `★ ${WEAPONS[id].label}`),
-    ),
+    ...weapons.map(([id, level]) => {
+      const slot = element('li', '', isBase(id) ? 'crate' : 'crate evolved');
+      slot.append(weaponIcon(id));
+      if (isBase(id)) slot.append(pips(level, WEAPON_MAX_LEVEL));
+      return slot;
+    }),
+    ...Array.from({ length: Math.max(0, PLAYER.weaponSlots - weapons.length) }, () => element('li', '', 'crate empty')),
   ));
-
   whenChanged('items', items, () => $('items').replaceChildren(
     ...items.map(([id, level]) => {
-      const row = element('li', `${level}/${ITEMS[id].max}`);
-      row.title = ITEMS[id].label;
-      row.append(pictureElement(`item/${id}`));
-      return row;
+      const slot = element('li', '');
+      slot.append(pictureElement(`item/${id}`), pips(level, ITEMS[id].max));
+      return slot;
     }),
   ));
-  setText('gold', snap.self && !snap.boss ? `${snap.self.gold} altın, sıradaki sandık ${snap.self.price}` : '');
+
+  const { self } = snap;
+  $('purse').hidden = !self || !!boss;
+  if (self) {
+    const enough = self.gold >= self.price;
+    setText('gold', String(self.gold));
+    setText('price', String(self.price));
+    whenChanged('chest', enough, () => {
+      $('chest').replaceChildren(pictureElement(enough ? 'chestOpen/0' : 'chest'));
+      $('purse').classList.toggle('enough', enough);
+    });
+  }
 
   const status = snap.players[selfIndex * PLAYER_STRIDE + 4];
   const over = snap.phase === 'won' || snap.phase === 'lost';
