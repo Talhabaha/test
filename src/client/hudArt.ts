@@ -121,7 +121,7 @@ export function prepareHud(): void {
 
 const ICON = 32;
 const WEAPON_FRAMES: Partial<Record<WeaponId, string>> = {
-  oil: 'bottle/12', spark: 'flare/14', chain: 'anchor/4', knife: 'dagger/14', axe: 'oar/14', inferno: 'keg/12', stormwhip: 'stormhookIcon', bladestorm: 'helm/0', axehalo: 'goldoar/14',
+  oil: 'bottle/12', spark: 'flare/14', chain: 'anchor/4', knife: 'dagger/14', axe: 'oar/14', inferno: 'keg/12', stormwhip: 'stormhookIcon', goldrings: 'helm/0', kurcer: 'goldoar/14',
 };
 
 export const weaponIcon = (id: WeaponId): HTMLCanvasElement => canvasOf(ICON, ICON, (ctx) => {

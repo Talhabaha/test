@@ -64,7 +64,7 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
 };
 
 export const BASE_WEAPON_IDS = ['oil', 'spark', 'chain', 'lightning', 'orbit', 'knife', 'aura', 'axe'] as const;
-export const EVOLVED_WEAPON_IDS = ['inferno', 'stormwhip', 'bladestorm', 'axehalo'] as const;
+export const EVOLVED_WEAPON_IDS = ['inferno', 'stormwhip', 'goldrings', 'kurcer'] as const;
 export type BaseWeaponId = (typeof BASE_WEAPON_IDS)[number];
 export type EvolvedWeaponId = (typeof EVOLVED_WEAPON_IDS)[number];
 export type WeaponId = BaseWeaponId | EvolvedWeaponId;
@@ -76,8 +76,8 @@ export const EVOLVE_LEVEL = 3;
 export const EVOLUTIONS: { from: readonly [BaseWeaponId, BaseWeaponId]; to: EvolvedWeaponId }[] = [
   { from: ['oil', 'spark'], to: 'inferno' },
   { from: ['chain', 'lightning'], to: 'stormwhip' },
-  { from: ['orbit', 'knife'], to: 'bladestorm' },
-  { from: ['aura', 'axe'], to: 'axehalo' },
+  { from: ['aura', 'orbit'], to: 'goldrings' },
+  { from: ['knife', 'axe'], to: 'kurcer' },
 ];
 
 /** Hits by the hook and the storm whip wet enemies, bosses excepted. speed = share of their pace left. */
@@ -117,8 +117,8 @@ export const WEAPONS = {
   axe: { label: 'Kürek', text: 'Yukarı atılır, düşerken düşmanları deler', damage: 24, push: 0.8, interval: 2, range: 8, speed: 14, gravity: 22, maxSideSpeed: 7, radius: 0.6, life: 2 },
   inferno: { label: 'Cehennem Çuvaldızı', text: 'Kalabalığa yağ fıçısı atar, düştüğü yer 3 s yanar', damage: 33, interval: 3, flight: 0.6, range: 10, radius: 3, duration: 3, tick: 0.5, heavyWeight: 5 },
   stormwhip: { label: 'Fırtına Kırbacı', text: 'Çevrende tam tur döner, 3 düşmana sıçrar', damage: 60, push: 0.8, interval: 1, range: 4.5, arc: Math.PI * 2, jumps: 3, jumpsPerAmount: 1, jumpRange: 6, jumpDamage: 0.5 },
-  bladestorm: { label: 'Simiiiiiiiiiiit', text: 'Çevrende döner, 2 s\'de bir dışarı zehirli hançer atar', damage: 24, push: 0.5, count: 4, turn: 2.4, distance: 2.2, radius: 0.9, interval: 2, range: 10, throwDamage: 2, throwRadius: 0.35, speed: 16, life: 0.8 },
-  axehalo: { label: 'Kıyım Halesi', text: 'Kürekler genişleyen sarmalda döner, Aura sürer', damage: 44, push: 0.8, interval: 0.8, range: 7, count: 5, reach: 6, speed: 6, turn: 2.1, radius: 0.8 },
+  goldrings: { label: 'Simiiiiiiiiiiit', text: 'Altın simitler hiç durmadan döner, Aura sürer', damage: 30, push: 0.5, count: 4, turn: 2.4, distance: 2.2, radius: 0.9 },
+  kurcer: { label: 'Kürçer', text: 'Zehirli kürek gider, döner, herkesi deler', damage: 54, push: 0.8, interval: 2, range: 9, reach: 8.5, out: 0.65, back: 0.7, curve: 1.2, radius: 1 },
 } as const;
 
 export const ENEMY_KINDS = ['walker', 'runner', 'weaver', 'tank', 'swarm', 'shielded', 'hive', 'boss', 'octopus', 'elite'] as const;

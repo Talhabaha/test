@@ -65,7 +65,7 @@ export function buildSnapshot(w: World, viewerId: string, tick: number, portrait
     for (const owned of activeWeapons(p)) {
       orbiters(p, owned).forEach((o, k) => {
         const id = -(1 + i * 32 + (owned.id === 'orbit' ? 0 : 16) + k);
-        snap.shots.push(id, SHOT_LOOKS.indexOf(owned.id === 'orbit' ? 'ring' : 'blade'), q(o.x), q(o.y), q(o.radius));
+        snap.shots.push(id, SHOT_LOOKS.indexOf(owned.id === 'orbit' ? 'ring' : 'goldring'), q(o.x), q(o.y), q(o.radius));
       });
       if (owned.id === 'aura') snap.zones.push(-(1 + i), 2, q(p.x), q(p.y), q(WEAPONS.aura.radius * statsOf(p).area), 0);
     }

@@ -46,7 +46,7 @@ export const ENEMY_POISON_FLAG = 128;
 /** A normal enemy with more HP, drawn in its own colors. */
 export const ENEMY_ELITE_FLAG = 256;
 export const SHOT_STRIDE = 5;
-export const SHOT_LOOKS = ['spark', 'hostile', 'knife', 'axe', 'ring', 'blade', 'goldaxe', 'pearl', 'needle'] as const;
+export const SHOT_LOOKS = ['spark', 'hostile', 'knife', 'axe', 'ring', 'goldring', 'kurcer', 'pearl', 'needle'] as const;
 export const ZONE_STRIDE = 6;
 export const THROWN_STRIDE = 7;
 /** What lands: the last value of a 'land' effect; bottle, barrel and ink ball are also the kinds in thrown. */

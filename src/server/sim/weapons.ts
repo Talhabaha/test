@@ -3,7 +3,7 @@ import {
 } from '../../shared/config.ts';
 import { damageEnemy, poison } from './enemies.ts';
 import { statsOf, type Stats } from './items.ts';
-import type { Enemy, OwnedWeapon, Player, Zone } from './types.ts';
+import type { Enemy, OwnedWeapon, Player, Shot, Zone } from './types.ts';
 import type { World } from './world.ts';
 
 const EPS = 1e-9;
@@ -20,15 +20,17 @@ function nearest(from: { x: number; y: number }, enemies: Enemy[]): Enemy | unde
   return best;
 }
 
-/** Everything of a player that attacks, including the aura inside an axe halo. */
+/** Everything of a player that attacks, including the aura inside the golden rings. */
 export const activeWeapons = (p: Player): OwnedWeapon[] => p.weapons.flatMap((o) => (o.keeps ? [o.keeps, o] : [o]));
 
 export function stepWeapons(w: World, dt: number): void {
   for (const p of w.standing()) {
     const stats = statsOf(p);
     for (const owned of activeWeapons(p)) {
-      if (owned.id === 'orbit' || owned.id === 'bladestorm') stepOrbit(w, p, owned, stats, dt);
-      if (owned.id === 'orbit') continue;
+      if (owned.id === 'orbit' || owned.id === 'goldrings') {
+        stepOrbit(w, p, owned, stats, dt);
+        continue;
+      }
       owned.timer = Math.max(0, owned.timer - dt);
       // Without a target the weapon stays loaded.
       if (owned.timer > EPS || !fire(w, p, owned, stats)) continue;
@@ -47,7 +49,7 @@ const byDistance = (from: { x: number; y: number }, enemies: Enemy[]) => [...ene
 function fire(w: World, p: Player, owned: OwnedWeapon, stats: Stats): boolean {
   const damage = damageOf(owned, stats);
   const count = 1 + stats.amount;
-  switch (owned.id as Exclude<WeaponId, 'orbit'>) {
+  switch (owned.id as Exclude<WeaponId, 'orbit' | 'goldrings'>) {
     case 'spark': {
       const c = WEAPONS.spark;
       const targets = byDistance(p, w.grid.within(p, c.range));
@@ -148,37 +150,19 @@ function fire(w: World, p: Player, owned: OwnedWeapon, stats: Stats): boolean {
       }
       return true;
     }
-    case 'bladestorm': {
-      const c = WEAPONS.bladestorm;
+    case 'kurcer': {
+      const c = WEAPONS.kurcer;
       const target = nearest(p, w.grid.within(p, c.range));
       if (!target) return false;
-      const speed = c.speed * stats.shotSpeed;
       const aim = Math.atan2(target.y - p.y, target.x - p.x);
-      const blades = c.count + stats.amount;
-      for (let i = 0; i < blades; i++) {
-        const angle = aim + (i / blades) * Math.PI * 2;
+      for (let i = 0; i < count; i++) {
+        const angle = aim + (i / count) * Math.PI * 2;
         w.shots.push({
-          id: w.nextId++, hostile: false, x: p.x, y: p.y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
-          radius: c.throwRadius * stats.area, life: c.life, damage: damage * c.throwDamage, push: c.push, poison: POISON.damage * strengthOf(owned, stats), owner: p.id, look: 'knife', pierced: new Set(),
-        });
-      }
-      return true;
-    }
-    case 'axehalo': {
-      const c = WEAPONS.axehalo;
-      if (w.grid.within(p, c.range).length === 0) return false;
-      const axes = c.count + stats.amount;
-      const start = w.rng() * Math.PI * 2;
-      // The wave as a whole hits an enemy once; axes from the amount item hit on their own.
-      const wave = new Set<number>();
-      for (let i = 0; i < axes; i++) {
-        w.shots.push({
-          id: w.nextId++, hostile: false, x: p.x, y: p.y, vx: 0, vy: 0, radius: c.radius * stats.area,
-          life: (c.reach * stats.area) / (c.speed * stats.shotSpeed), damage, push: c.push, owner: p.id, look: 'goldaxe',
-          pierced: i < c.count ? wave : new Set(),
-          spiral: {
-            angle: start + (i / axes) * Math.PI * 2, distance: 0,
-            turnRate: ((Math.PI * 2) / c.turn) * stats.shotSpeed, speed: c.speed * stats.shotSpeed,
+          id: w.nextId++, hostile: false, x: p.x, y: p.y, vx: 0, vy: 0, radius: c.radius * stats.area, life: (c.out + c.back) / stats.shotSpeed,
+          damage, push: c.push, poison: POISON.damage * strengthOf(owned, stats), owner: p.id, look: 'kurcer', pierced: new Set(),
+          boomerang: {
+            time: 0, out: c.out / stats.shotSpeed, back: c.back / stats.shotSpeed, fromX: p.x, fromY: p.y,
+            tipX: p.x + Math.cos(angle) * c.reach, tipY: p.y + Math.sin(angle) * c.reach, bend: c.curve, returning: false,
           },
         });
       }
@@ -225,9 +209,9 @@ function sweeps(w: World, p: Player, c: typeof WEAPONS.chain | typeof WEAPONS.st
   return all;
 }
 
-/** Where the rings or blades circling a player are now. */
+/** Where the rings circling a player are now. */
 export function orbiters(p: Player, owned: OwnedWeapon): { x: number; y: number; radius: number }[] {
-  if ((owned.id !== 'orbit' && owned.id !== 'bladestorm') || !owned.spin?.out) return [];
+  if ((owned.id !== 'orbit' && owned.id !== 'goldrings') || !owned.spin?.out) return [];
   const c = WEAPONS[owned.id];
   const { angle } = owned.spin;
   const { amount, area } = statsOf(p);
@@ -240,7 +224,7 @@ export function orbiters(p: Player, owned: OwnedWeapon): { x: number; y: number;
 }
 
 function stepOrbit(w: World, p: Player, owned: OwnedWeapon, stats: Stats, dt: number): void {
-  const c = WEAPONS[owned.id as 'orbit' | 'bladestorm'];
+  const c = WEAPONS[owned.id as 'orbit' | 'goldrings'];
   const spin = (owned.spin ??= { angle: 0, clock: 0, out: true, rehit: new Map() });
   let turn: number = c.turn / stats.shotSpeed;
   if ('active' in c) {
@@ -307,20 +291,36 @@ export function stepZones(w: World, dt: number): void {
   w.zones = w.zones.filter((z) => z.life > EPS);
 }
 
+/** Moves it along its way; false if its owner cannot catch it any more. */
+function flyBoomerang(w: World, s: Shot, b: NonNullable<Shot['boomerang']>, dt: number): boolean {
+  const owner = w.players.get(s.owner);
+  if (owner?.status !== 'up') return false;
+  b.time += dt;
+  const home = b.time > b.out + EPS;
+  if (home && !b.returning) {
+    b.returning = true;
+    s.pierced!.clear(); // everyone can be hit once more on the way back
+  }
+  const part = Math.min(1, home ? (b.time - b.out) / b.back : b.time / b.out);
+  // Slows down towards the far end and speeds up again on the way home.
+  const far = home ? 1 - part ** 2 : 1 - (1 - part) ** 2;
+  const [x0, y0] = home ? [owner.x, owner.y] : [b.fromX, b.fromY];
+  const [dx, dy] = [b.tipX - x0, b.tipY - y0];
+  const side = (Math.sin(far * Math.PI) * b.bend * (home ? -1 : 1)) / (Math.hypot(dx, dy) || 1);
+  s.x = x0 + dx * far - dy * side;
+  s.y = y0 + dy * far + dx * side;
+  return true;
+}
+
 export function stepShots(w: World, dt: number): void {
   for (const s of w.shots) {
     const before = { x: s.x, y: s.y };
     s.life -= dt;
-    if (s.spiral) {
-      const owner = w.players.get(s.owner);
-      if (owner?.status !== 'up') {
+    if (s.boomerang) {
+      if (!flyBoomerang(w, s, s.boomerang, dt)) {
         s.life = 0;
         continue;
       }
-      s.spiral.angle += s.spiral.turnRate * dt;
-      s.spiral.distance += s.spiral.speed * dt;
-      s.x = owner.x + Math.cos(s.spiral.angle) * s.spiral.distance;
-      s.y = owner.y + Math.sin(s.spiral.angle) * s.spiral.distance;
     } else {
       s.vy += (s.gravity ?? 0) * dt;
       s.x += s.vx * dt;

@@ -61,12 +61,12 @@ test('an axe rises, falls back and passes through every enemy it meets once', ()
 
 test('the ring reaches enemies touching the player', () => {
   expect(dps('orbit', {}, 0.95, 0, 'walker')).toBeGreaterThan(9);
-  expect(dps('bladestorm', {}, 0.95, 0, 'walker')).toBeGreaterThan(55);
+  expect(dps('goldrings', {}, 0.95, 0, 'walker')).toBeGreaterThan(45);
 });
 
 test('large targets do not take extra ring or axe hits', () => {
   expect(dps('orbit', {}, 3, 0, 'boss')).toBeLessThan(16); // every 4 s phase may start with one hit per ring
-  expect(dps('axehalo', {}, 3, 0, 'boss')).toBeLessThan(60);
+  expect(dps('kurcer', {}, 3, 0, 'boss')).toBeLessThan(70);
 });
 
 test('items change the new weapons', () => {
@@ -77,14 +77,57 @@ test('items change the new weapons', () => {
   expect(dps('axe', { amount: 1 })).toBeGreaterThan(dps('axe') * 1.7);
   expect(dps('aura', { amount: 2 })).toBeCloseTo(dps('aura'), 5);
   expect(dps('aura', { cooldown: 5 })).toBeGreaterThan(dps('aura') * 1.4);
-  expect(dps('axehalo', { cooldown: 5 })).toBeGreaterThan(dps('axehalo') * 1.4);
+  expect(dps('kurcer', { cooldown: 5 })).toBeGreaterThan(dps('kurcer') * 1.4);
 });
 
-test('blade storm throws blades outward through enemies', () => {
-  const { w } = armed('bladestorm');
-  const line = [6, 8].map((x) => addEnemy(w, 'tank', x, 0, 1000));
-  run(w, 0.8);
-  for (const e of line) expect([952, 949]).toContain(e.hp); // the first is already losing HP to the poison
+const KURCER = WEAPONS.kurcer;
+
+test('the dagger oar flies out through every enemy, comes back to where its owner is now, and poisons', () => {
+  const { w, p } = armed('kurcer');
+  const line = [3, 7].map((x) => addEnemy(w, 'tank', x, 0, 1e4));
+  const away = addEnemy(w, 'tank', 0, 6, 1e4);
+  const hold = () => {
+    line.forEach((e, i) => Object.assign(e, { x: [3, 7][i], y: 0 }));
+    Object.assign(away, { x: 0, y: 6 });
+  };
+  const steps = (seconds: number) => {
+    for (let i = 0; i < Math.round(seconds / DT); i++) {
+      hold();
+      w.step();
+    }
+  };
+  steps(KURCER.out);
+  expect(w.shots).toHaveLength(1);
+  expect(w.shots[0]!.x).toBeGreaterThan(KURCER.reach * 0.9);
+  expect(line.every((e) => e.poison)).toBe(true);
+  const once = line.map((e) => e.hp);
+  p.y = -4;
+  steps(KURCER.back - DT);
+  expect(Math.hypot(w.shots[0]!.x - p.x, w.shots[0]!.y - p.y)).toBeLessThan(2);
+  steps(2 * DT);
+  expect(w.shots).toHaveLength(0);
+  expect(line[1]!.hp).toBeLessThan(once[1]! - KURCER.damage * 0.9); // hit again on the way back
+  expect(away.hp).toBe(1e4);
+});
+
+test('more dagger oars go to different sides', () => {
+  const { w } = armed('kurcer', { amount: 2 });
+  addEnemy(w, 'tank', 5, 0, 1e4);
+  run(w, KURCER.out);
+  expect(w.shots).toHaveLength(3);
+  const angles = w.shots.map((s) => Math.atan2(s.y, s.x)).sort((a, b) => a - b);
+  expect(angles[1]! - angles[0]!).toBeGreaterThan(1.5);
+  expect(angles[2]! - angles[1]!).toBeGreaterThan(1.5);
+});
+
+test('the golden rings never pause', () => {
+  const { w } = armed('goldrings');
+  for (let i = 0; i < 7; i++) {
+    run(w, 1);
+    const { shots } = buildSnapshot(w, 'p0', 0);
+    expect(shots).toHaveLength(WEAPONS.goldrings.count * SHOT_STRIDE);
+    expect(shots[1]).toBe(SHOT_LOOKS.indexOf('goldring'));
+  }
 });
 
 test('rings and the aura are part of the picture sent to clients', () => {
