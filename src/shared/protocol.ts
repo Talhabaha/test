@@ -43,13 +43,16 @@ export const ENEMY_HIT_FLAG = 16;
 export const ENEMY_FROZEN_FLAG = 32;
 export const ENEMY_WET_FLAG = 64;
 export const ENEMY_POISON_FLAG = 128;
+/** A normal enemy with more HP, drawn in its own colors. */
+export const ENEMY_ELITE_FLAG = 256;
 export const SHOT_STRIDE = 5;
 export const SHOT_LOOKS = ['spark', 'hostile', 'knife', 'axe', 'ring', 'blade', 'goldaxe', 'pearl', 'needle'] as const;
 export const ZONE_STRIDE = 6;
 export const THROWN_STRIDE = 7;
 /** What lands: the last value of a 'land' effect; bottle, barrel and ink ball are also the kinds in thrown. */
 export const LANDINGS = ['oil', 'inferno', 'boss', 'water', 'ink'] as const;
-export const GEM_STRIDE = 3;
+export const GEM_STRIDE = 4;
+export const GEM_KINDS = ['normal', 'elite', 'miniboss'] as const;
 export const PACK_STRIDE = 3;
 export const COIN_STRIDE = 3;
 export const CHEST_STRIDE = 3;
@@ -73,7 +76,7 @@ export interface Snapshot {
   players: number[];
   /** Index in players of whoever the camera follows: yourself, or a teammate once you are dead. */
   view: number;
-  /** id, kind index (+ ENEMY_HIT_FLAG when just hit, + ENEMY_FROZEN_FLAG, + ENEMY_WET_FLAG, + ENEMY_POISON_FLAG), x, y */
+  /** id, kind index (+ ENEMY_HIT_FLAG when just hit, + ENEMY_FROZEN_FLAG, + ENEMY_WET_FLAG, + ENEMY_POISON_FLAG, + ENEMY_ELITE_FLAG), x, y */
   enemies: number[];
   /** All minibosses and elites, also off screen: id, x, y, hp, maxHp, facing * 100, kind index, % of the octopus's throw prepared */
   minibosses: number[];
@@ -83,7 +86,7 @@ export interface Snapshot {
   zones: number[];
   /** Bottles, barrels and ink balls in the air: id, index in LANDINGS, from x, y, to x, y, % of the flight done */
   thrown: number[];
-  /** id, x, y */
+  /** id, x, y, index in GEM_KINDS */
   gems: number[];
   /** x, y, 0 small / 1 large */
   packs: number[];
@@ -104,7 +107,7 @@ export interface Snapshot {
   };
   /**
    * ['arc', x, y, angle * 100, radius, 0 chain / 1 storm whip, a full turn] | ['bolt', x, y] | ['jump', x, y, toX, toY] | ['burst', x, y, radius, index in POWER_IDS]
-   * | ['kill', x, y, kind index, angle it was thrown * 100] | ['land', x, y, radius, index in LANDINGS] | ['chest', x, y, 0 paid / 1 free]
+   * | ['kill', x, y, kind index (+ ENEMY_ELITE_FLAG), angle it was thrown * 100] | ['land', x, y, radius, index in LANDINGS] | ['chest', x, y, 0 paid / 1 free]
    */
   effects: [kind: 'arc' | 'bolt' | 'jump' | 'burst' | 'kill' | 'land' | 'chest', ...values: number[]][];
   boss?: {

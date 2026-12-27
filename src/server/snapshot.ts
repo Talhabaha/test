@@ -70,7 +70,7 @@ export function buildSnapshot(w: World, viewerId: string, tick: number, portrait
       if (owned.id === 'aura') snap.zones.push(-(1 + i), 2, q(p.x), q(p.y), q(WEAPONS.aura.radius * statsOf(p).area), 0);
     }
   });
-  for (const g of w.gems) if (visible(g)) snap.gems.push(g.id, q(g.x), q(g.y));
+  for (const g of w.gems) if (visible(g)) snap.gems.push(g.id, q(g.x), q(g.y), 0);
   for (const p of w.packs) if (visible(p)) snap.packs.push(q(p.x), q(p.y), p.kind === 'small' ? 0 : 1);
   for (const c of w.coins) if (visible(c)) snap.coins.push(c.id, q(c.x), q(c.y));
   for (const c of w.chests) if (c.eligible instanceof Set || visible(c)) snap.chests.push(q(c.x), q(c.y), c.eligible ? 1 : 0);

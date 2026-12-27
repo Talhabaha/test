@@ -2,7 +2,7 @@ import {
   BOSS, CHARACTERS, CHESTS, ENEMIES, ENEMY_KINDS, ITEMS, MINIBOSS, PLAYER, POWERS, POWER_IDS, viewSize, WEAPONS, type EnemyKind, type ItemId, type PowerId,
 } from '../shared/config.ts';
 import {
-  CHEST_STRIDE, COIN_STRIDE, COORD_SCALE, ENEMY_FROZEN_FLAG, ENEMY_HIT_FLAG, ENEMY_POISON_FLAG, ENEMY_STRIDE, ENEMY_WET_FLAG, GEM_STRIDE,
+  CHEST_STRIDE, COIN_STRIDE, COORD_SCALE, ENEMY_ELITE_FLAG, ENEMY_FROZEN_FLAG, ENEMY_HIT_FLAG, ENEMY_POISON_FLAG, ENEMY_STRIDE, ENEMY_WET_FLAG, GEM_KINDS, GEM_STRIDE,
   LANDINGS, MINIBOSS_STRIDE, PACK_STRIDE, PLAYER_STRIDE, POWER_STRIDE, SHOT_LOOKS, SHOT_STRIDE, THROWN_STRIDE, ZONE_STRIDE, type Snapshot, type TeamMessage,
 } from '../shared/protocol.ts';
 import { townHash } from '../shared/town.ts';
@@ -402,7 +402,7 @@ export class Renderer {
     const before = indexById(from.gems, GEM_STRIDE);
     for (let i = 0; i < to.gems.length; i += GEM_STRIDE) {
       const o = before.get(to.gems[i]!) ?? -1;
-      this.put(shapes.gem(), blend(from.gems[o + 1], to.gems[i + 1]!, o < 0 ? 1 : t), blend(from.gems[o + 2], to.gems[i + 2]!, o < 0 ? 1 : t));
+      this.put(shapes.gem(GEM_KINDS[to.gems[i + 3]!]!), blend(from.gems[o + 1], to.gems[i + 1]!, o < 0 ? 1 : t), blend(from.gems[o + 2], to.gems[i + 2]!, o < 0 ? 1 : t));
     }
     const coin = frame('coin');
     const coinsBefore = indexById(from.coins, COIN_STRIDE);
@@ -479,7 +479,8 @@ export class Renderer {
       const x = effect[1]! / COORD_SCALE;
       const y = effect[2]! / COORD_SCALE;
       if (effect[0] === 'kill') {
-        const kind = ENEMY_KINDS[effect[3]!]!;
+        const kind = ENEMY_KINDS[effect[3]! & (ENEMY_HIT_FLAG - 1)]!;
+        const elite = (effect[3]! & ENEMY_ELITE_FLAG) !== 0;
         if (kind === 'boss') continue;
         const angle = effect[4]! / 100;
         const progress = age / EFFECT_SECONDS.kill;
@@ -487,7 +488,7 @@ export class Renderer {
         const fx = x + Math.cos(angle) * out;
         const fy = y + Math.sin(angle) * out;
         const { radius } = ENEMIES[kind];
-        if (progress < 0.6) this.add(walking(kind, facingOf(angle + Math.PI), 1), fx, fy + radius * 0.4 - Math.sin(progress * 5) * 0.25, 'hit', fy, 1 - progress);
+        if (progress < 0.6) this.add(walking(elite ? `elite${kind}` : kind, facingOf(angle + Math.PI), 1), fx, fy + radius * 0.4 - Math.sin(progress * 5) * 0.25, elite ? 'normal' : 'hit', fy, 1 - progress);
         if (progress > 0.35) this.stand(shapes.puff(radius * PPU * 1.1, Math.min(3, Math.floor((progress - 0.35) * 6)), '#fffaf0'), fx, fy);
       } else if (effect[0] === 'chest') {
         const free = effect[3] === 1;
@@ -530,7 +531,8 @@ export class Renderer {
       if (poisoned) this.addFumes(x, y, radius, id);
       const aiming = kind === 'octopus' && mini !== undefined && to.minibosses[mini + 7]! > 0;
       if (kind === 'octopus' && mini !== undefined) look = facingOf(to.minibosses[mini + 5]! / 100); // it backs away without turning around
-      this.add(walking(kind, look, aiming ? 3 : frozen ? 1 : this.step(id)), x, y + radius * 0.4, variant);
+      const picture = (flags & ENEMY_ELITE_FLAG) !== 0 ? `elite${kind}` : kind;
+      this.add(walking(picture, look, aiming ? 3 : frozen ? 1 : this.step(id)), x, y + radius * 0.4, variant);
     }
   }
 
@@ -977,7 +979,7 @@ export class Renderer {
       arrow(at.x, at.y, status === 1 ? '#ff4a4a' : PLAYER_COLORS[i % PLAYER_COLORS.length]!, status === 1 ? `YERDE ${bleed} s` : `${meters} u`);
     }
     for (let i = 0; i < to.minibosses.length; i += MINIBOSS_STRIDE) {
-      arrow(to.minibosses[i + 1]! / COORD_SCALE, to.minibosses[i + 2]! / COORD_SCALE, '#d9483b', ENEMY_KINDS[to.minibosses[i + 6]!] === 'elite' ? 'Elit' : 'Miniboss');
+      arrow(to.minibosses[i + 1]! / COORD_SCALE, to.minibosses[i + 2]! / COORD_SCALE, '#d9483b', ENEMY_KINDS[to.minibosses[i + 6]!] === 'elite' ? 'Köpekbalığı' : 'Miniboss');
     }
     for (let i = 0; i < to.chests.length; i += CHEST_STRIDE) {
       if (to.chests[i + 2] === 1) arrow(to.chests[i]! / COORD_SCALE, to.chests[i + 1]! / COORD_SCALE, '#b0483a', 'Ücretsiz sandık');

@@ -1,4 +1,5 @@
 /** Hard-edged pixel pictures whose size depends on the game: pools, rings, slashes. Drawn once per size, then reused. */
+import { GEM_KINDS } from '../../shared/protocol.ts';
 import { INK, packed, type Painter, type Shape } from './painter.ts';
 
 export type Paint = string | null;
@@ -109,7 +110,7 @@ const each = <T>(n: number, make: (i: number) => T): T[] => Array.from({ length:
 
 /** Shapes that every run needs. */
 export const common = (): Job[] => [
-  () => compass(5 * 16), () => cloud(false), () => cloud(true), gem,
+  () => compass(5 * 16), () => cloud(false), () => cloud(true), ...GEM_KINDS.map((kind) => () => gem(kind)),
 ];
 
 export const RIPPLES = 10;
@@ -317,10 +318,21 @@ export const compass = (r: number) =>
   });
 
 const GEM = ['...w...', '..wcc..', '.wcccb.', 'wcccbbd', 'ccccbbd', '.ccbbd.', '..cbd..', '...d...'];
-const GEM_COLORS: Record<string, string> = { w: '#e8ffff', c: '#5fe0f0', b: '#2aa7d8', d: '#1c6fb0' };
+const BIG_GEM = ['....w....', '...wcc...', '..wwccb..', '.wwcccbb.', 'wwccccbbb', 'ccccccbbd', '.ccccbbd.', '..cccbd..', '...cbd...', '....d....'];
+const HUGE_GEM = ['.....w.....', '....wcc....', '...wwccb...', '..wwcccbb..', '.wwwcccbbb.', 'wwwccccbbbb', 'ccccccbbbbd', '.ccccccbbd.', '..ccccbbd..', '...cccbd...', '....cbd....', '.....d.....'];
+/** What an enemy left behind: more XP is a bigger gem in another color. */
+const GEMS: Record<(typeof GEM_KINDS)[number], { rows: string[]; ink: Record<string, string> }> = {
+  normal: { rows: GEM, ink: { w: '#e8ffff', c: '#5fe0f0', b: '#2aa7d8', d: '#1c6fb0' } },
+  elite: { rows: BIG_GEM, ink: { w: '#dcffd8', c: '#3fd267', b: '#169a4c', d: '#0c6a3c' } },
+  miniboss: { rows: HUGE_GEM, ink: { w: '#ffd9cf', c: '#f5483f', b: '#c01f35', d: '#7d1230' } },
+};
 
-export const gem = () =>
-  stamp('gem', 4, 4, (x, y) => GEM_COLORS[GEM[Math.floor(y + 4)]?.[Math.floor(x + 3.5)] ?? ''] ?? null, true);
+export const gem = (kind: (typeof GEM_KINDS)[number]) => {
+  const { rows, ink } = GEMS[kind];
+  const half = rows.length / 2;
+  const wide = rows[0]!.length / 2;
+  return stamp(`gem${kind}`, Math.ceil(half), Math.ceil(half), (x, y) => ink[rows[Math.floor(y + half)]?.[Math.floor(x + wide)] ?? ''] ?? null, true);
+};
 
 const POWER_ART: Record<string, string[]> = {
   freeze: ['...w...', '.w.w.w.', '..www..', 'wwwwwww', '..www..', '.w.w.w.', '...w...'],
