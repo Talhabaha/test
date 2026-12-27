@@ -76,7 +76,7 @@ describe('test room', () => {
     w.setAll(true);
     expect(w.player.weapons.map((o) => o.id).sort()).toEqual(EVOLUTIONS.map((e) => e.to).sort());
     for (const id of ITEM_IDS) expect(w.player.items[id]).toBe(ITEMS[id].max);
-    expect(w.player.hp).toBe(CHARACTERS.guardian.hp * 2);
+    expect(w.player.hp).toBeCloseTo(CHARACTERS.guardian.hp * (1 + ITEMS.health.step * ITEMS.health.max));
     w.setAll(false);
     expect(w.player.weapons).toEqual([]);
     expect(w.player.items).toEqual({});

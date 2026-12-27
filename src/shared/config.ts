@@ -247,11 +247,11 @@ export const ITEMS = {
   shotSpeed: { label: 'Yelkenli', text: '+%10 mermi hızı', step: 0.1, max: 5 },
   duration: { label: 'Fener', text: '+%10 süre', step: 0.1, max: 3 },
   amount: { label: 'Gülleler', text: '+1 mermi', step: 1, max: 2 },
-  armor: { label: 'Zırh', text: 'alınan hasar -1', step: 1, max: 5 },
+  armor: { label: 'Zırh', text: 'alınan hasar -1', step: 1, max: 3 },
   health: { label: 'Can', text: '+%20 maksimum can', step: 0.2, max: 4 },
   speed: { label: 'Hareket hızı', text: '+%10 hız', step: 0.1, max: 2 },
   pickup: { label: 'Toplama mesafesi', text: '+%25 mesafe', step: 0.25, max: 2 },
-  regen: { label: 'Balık Çorbası', text: 'saniyede +%0,05 can', step: 0.0005, max: 5 }, // share of max HP per second, a little every tick; not a Vampire Survivors value
+  regen: { label: 'Balık Çorbası', text: 'saniyede +%0,05 can', step: 0.0005, max: 3 }, // share of max HP per second, a little every tick; not a Vampire Survivors value
   // The five below are our own ideas and numbers.
   treasure: { label: 'Define Haritası', text: '+%10 altın', step: 0.1, max: 2 },
   thorns: { label: 'Kirpi Balığı', text: 'değen düşmana 8 hasar', step: 8, max: 3 }, // to everything touching, each time contact hurts

@@ -91,7 +91,7 @@ test('random items skip maxed ones', () => {
   const p = player(w, 0);
   p.items = Object.fromEntries(ITEM_IDS.filter((id) => id !== 'armor').map((id) => [id, ITEMS[id].max]));
   for (let i = 0; i < 6; i++) giveItem(w, p);
-  expect(p.items.armor).toBe(5);
+  expect(p.items.armor).toBe(ITEMS.armor.max);
 });
 
 test('gold flies to its collector and belongs to them alone', () => {
