@@ -122,7 +122,7 @@ export const WEAPONS = {
   net: { label: 'Balık Ağı', text: 'Kalabalığa ağ atar, altındakileri 1,5 s tutar', damage: 7, interval: 2.8, flight: 0.45, range: 6, radius: 2, duration: 1.5, tick: 0.5 },
   // Birds rest beside the player at a height, fly out, hit or drop their net, and fly back; interval is from start to start.
   pelican: { label: 'Pelikan', text: 'Yanında uçar, en yakın düşmana dalar', damage: 18, push: 0.4, interval: 1.5, range: 8, radius: 0.8, out: 0.3, back: 0.55, rest: 1.7, height: 1.5 },
-  inferno: { label: 'Cehennem Çuvaldızı', text: 'Kalabalığa yağ fıçısı atar, düştüğü yer 3 s yanar', damage: 33, interval: 3, flight: 0.6, range: 10, radius: 3, duration: 3, tick: 0.5, heavyWeight: 5 },
+  inferno: { label: 'Molotof', text: 'Kalabalığa molotof atar, düştüğü yer 3 s yanar', damage: 33, interval: 3, flight: 0.6, range: 10, radius: 3, duration: 3, tick: 0.5, heavyWeight: 5 },
   stormwhip: { label: 'Fırtına Kırbacı', text: 'Çevrende tam tur döner, 3 düşmana sıçrar', damage: 60, push: 0.8, interval: 1, range: 4.5, arc: Math.PI * 2, jumps: 3, jumpsPerAmount: 1, jumpRange: 6, jumpDamage: 0.5 },
   goldrings: { label: 'Simiiiiiiiiiiit', text: 'Can simitleri hiç durmadan döner, Aura sürer', damage: 30, push: 0.5, count: 3, turn: 2.4, distance: 2.2, radius: 0.9 },
   // The net shrinks to this share of its size and takes everyone in it along.
@@ -241,22 +241,22 @@ export type PackKind = 'small' | 'large';
 
 /** Chest items, with Vampire Survivors values. step = change per level. */
 export const ITEMS = {
-  damage: { label: 'Bum', text: '+%10 hasar', step: 0.1, max: 5 },
-  cooldown: { label: 'Dune', text: '-%8 bekleme', step: -0.08, max: 5 },
-  area: { label: 'Zil', text: '+%10 alan', step: 0.1, max: 5 },
+  damage: { label: 'Bum', text: '+%10 hasar', step: 0.1, max: 3 },
+  cooldown: { label: 'Dune', text: '-%8 bekleme', step: -0.08, max: 3 },
+  area: { label: 'Zil', text: '+%10 alan', step: 0.1, max: 3 },
   shotSpeed: { label: 'Yelkenli', text: '+%10 mermi hızı', step: 0.1, max: 5 },
-  duration: { label: 'Fener', text: '+%10 süre', step: 0.1, max: 5 },
+  duration: { label: 'Fener', text: '+%10 süre', step: 0.1, max: 3 },
   amount: { label: 'Gülleler', text: '+1 mermi', step: 1, max: 2 },
   armor: { label: 'Zırh', text: 'alınan hasar -1', step: 1, max: 5 },
   health: { label: 'Can', text: '+%20 maksimum can', step: 0.2, max: 5 },
-  speed: { label: 'Hareket hızı', text: '+%10 hız', step: 0.1, max: 5 },
-  pickup: { label: 'Toplama mesafesi', text: '+%25 mesafe', step: 0.25, max: 5 },
+  speed: { label: 'Hareket hızı', text: '+%10 hız', step: 0.1, max: 2 },
+  pickup: { label: 'Toplama mesafesi', text: '+%25 mesafe', step: 0.25, max: 2 },
   regen: { label: 'Balık Çorbası', text: 'saniyede +%0,05 can', step: 0.0005, max: 5 }, // share of max HP per second, a little every tick; not a Vampire Survivors value
   // The five below are our own ideas and numbers.
-  treasure: { label: 'Define Haritası', text: '+%10 altın', step: 0.1, max: 5 },
-  thorns: { label: 'Kirpi Balığı', text: 'değen düşmana 8 hasar', step: 8, max: 5 }, // to everything touching, each time contact hurts
-  crit: { label: 'Pusula', text: '+%6 ihtimalle 2 kat hasar', step: 0.06, max: 5 }, // per hit; poison does not count
-  rage: { label: 'Rom', text: 'can yarının altındayken +%7 hasar', step: 0.07, max: 5 },
+  treasure: { label: 'Define Haritası', text: '+%10 altın', step: 0.1, max: 2 },
+  thorns: { label: 'Kirpi Balığı', text: 'değen düşmana 8 hasar', step: 8, max: 3 }, // to everything touching, each time contact hurts
+  crit: { label: 'Pusula', text: '+%6 ihtimalle 2 kat hasar', step: 0.06, max: 3 }, // per hit; poison does not count
+  rage: { label: 'Rom', text: 'can yarının altındayken +%7 hasar', step: 0.07, max: 3 },
   revive: { label: 'Can Yeleği', text: 'ölünce bir kez yarım canla kalkarsın', step: 1, max: 1 },
 } as const;
 export const CRITS_SHOWN = 6; // [code] doubled hits drawn per player and tick
