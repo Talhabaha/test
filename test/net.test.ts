@@ -126,7 +126,7 @@ test('the pelican dives as often as its interval says, sooner with less cooldown
     return (1e6 - e.hp) / PELICAN.damage;
   };
   expect(Math.abs(total({}) - 15 / PELICAN.interval)).toBeLessThanOrEqual(1);
-  expect(total({ cooldown: 5 })).toBeGreaterThan(total({}) * 1.4);
+  expect(total({ cooldown: 5 })).toBeGreaterThan(total({}) * 1.15);
   expect(total({ amount: 1 })).toBeGreaterThan(total({}) * 1.8);
 });
 

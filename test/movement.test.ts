@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { OwnMovement } from '../src/client/ownMovement.ts';
 import { stickVector } from '../src/client/input.ts';
-import { DT, PLAYER } from '../src/shared/config.ts';
+import { DT, ITEMS, PLAYER } from '../src/shared/config.ts';
 import { makeWorld, player, run } from './helpers.ts';
 
 const FRAME = 1 / 60;
@@ -64,7 +64,7 @@ test('the speed is the one the server uses, items included', () => {
   const own = new OwnMovement();
   own.reconcile(0, 0);
   own.steer(1, 0);
-  for (let i = 0; i < 60; i++) own.step(FRAME, WALK * 1.3, false);
+  for (let i = 0; i < 60; i++) own.step(FRAME, WALK * (1 + 3 * ITEMS.speed.step), false);
   expect(own.x).toBeCloseTo(player(w, 0).x, 3);
 });
 

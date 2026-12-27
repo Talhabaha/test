@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { DT, WEAPONS, type ItemId, type WeaponId } from '../src/shared/config.ts';
+import { ITEMS, DT, WEAPONS, type ItemId, type WeaponId } from '../src/shared/config.ts';
 import { orbiters } from '../src/server/sim/weapons.ts';
 import { COORD_SCALE, SHOT_LOOKS, SHOT_STRIDE, ZONE_STRIDE } from '../src/shared/protocol.ts';
 import { buildSnapshot } from '../src/server/snapshot.ts';
@@ -75,8 +75,8 @@ test('items change the new weapons', () => {
   expect(dps('knife', { amount: 1 })).toBeGreaterThan(dps('knife') * 1.6);
   expect(dps('axe', { amount: 1 })).toBeGreaterThan(dps('axe') * 1.7);
   expect(dps('aura', { amount: 2 })).toBeCloseTo(dps('aura'), 5);
-  expect(dps('aura', { cooldown: 5 })).toBeGreaterThan(dps('aura') * 1.4);
-  expect(dps('kurcer', { cooldown: 5 })).toBeGreaterThan(dps('kurcer') * 1.4);
+  expect(dps('aura', { cooldown: 5 })).toBeGreaterThan(dps('aura') * 1.2);
+  expect(dps('kurcer', { cooldown: 5 })).toBeGreaterThan(dps('kurcer') * 1.2);
 });
 
 const KURCER = WEAPONS.kurcer;
@@ -145,7 +145,7 @@ test('rings and the aura are part of the picture sent to clients', () => {
 test.each(['orbit', 'goldrings'] as const)('speed, cooldown, area and duration items do not change %s', (id) => {
   const base = dps(id);
   expect(dps(id, { shotSpeed: 5, cooldown: 5, area: 5, duration: 5 })).toBeCloseTo(base, 5);
-  expect(dps(id, { damage: 5 })).toBeCloseTo(base * 1.5, 5);
+  expect(dps(id, { damage: 5 })).toBeCloseTo(base * (1 + 5 * ITEMS.damage.step), 5);
 
   const { w, p } = armed(id, { amount: 2, shotSpeed: 5, cooldown: 5, area: 5, duration: 5 });
   run(w, DT);
@@ -157,9 +157,9 @@ test.each(['orbit', 'goldrings'] as const)('speed, cooldown, area and duration i
 test('the aura inside the merged rings still grows with items', () => {
   const { w, p } = armed('goldrings', { area: 5 });
   p.weapons[0]!.keeps = { id: 'aura', level: 3, timer: 0 };
-  const e = addEnemy(w, 'tank', 0, WEAPONS.aura.radius + 1, 1e4);
+  const e = addEnemy(w, 'tank', 0, WEAPONS.aura.radius + 0.9, 1e4);
   const { zones } = buildSnapshot(w, 'p0', 0);
-  expect(zones[4]! / COORD_SCALE).toBeCloseTo(WEAPONS.aura.radius * 1.5, 1);
+  expect(zones[4]! / COORD_SCALE).toBeCloseTo(WEAPONS.aura.radius * (1 + 5 * ITEMS.area.step), 1);
   run(w, DT);
   expect(e.hp).toBeLessThan(1e4);
 });

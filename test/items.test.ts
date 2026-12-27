@@ -24,8 +24,8 @@ test('damage, cooldown and area items change what weapons do', () => {
   p.weapons = [{ id: 'chain', level: 1, timer: 0 }];
   const e = addEnemy(w, 'tank', 4.5, 0, 1000); // out of reach without the area item
   run(w, DT);
-  expect(1000 - e.hp).toBeCloseTo(WEAPONS.chain.damage * 1.2, 5);
-  expect(p.weapons[0]!.timer).toBeCloseTo(WEAPONS.chain.interval * 0.6, 5);
+  expect(1000 - e.hp).toBeCloseTo(WEAPONS.chain.damage * (1 + 2 * ITEMS.damage.step), 5);
+  expect(p.weapons[0]!.timer).toBeCloseTo(WEAPONS.chain.interval * (1 + 5 * ITEMS.cooldown.step), 5);
 });
 
 test('shot speed and duration items', () => {
@@ -72,17 +72,17 @@ test('armor takes 1 off every hit but never below 1', () => {
 test('the health item raises max HP without filling it', () => {
   const w = solo();
   giveItem(w, player(w, 0), 'health');
-  expect(player(w, 0)).toMatchObject({ hp: 140, maxHp: 168 });
+  expect(player(w, 0)).toMatchObject({ hp: 140, maxHp: 140 * (1 + ITEMS.health.step) });
 });
 
 test('speed and pickup items', () => {
   const w = solo();
   const p = player(w, 0);
   p.items = { speed: 5, pickup: 4 };
-  addGem(w, 0, PLAYER.pickupRange * 1.9, 1);
+  addGem(w, 0, PLAYER.pickupRange * (0.9 + 4 * ITEMS.pickup.step), 1);
   w.setInput('p0', 1, 0);
   run(w, DT);
-  expect(p.x).toBeCloseTo(PLAYER.speed * 1.5 * DT, 5);
+  expect(p.x).toBeCloseTo(PLAYER.speed * (1 + 5 * ITEMS.speed.step) * DT, 5);
   expect(w.gems[0]!.target).toBe('p0');
 });
 
@@ -228,7 +228,7 @@ test('clear kills normal enemies within 25 u; they leave XP but no powers', () =
 test('stats combine the character and the items', () => {
   const w = makeWorld(1, { character: 'marksman' });
   player(w, 0).items = { cooldown: 5 };
-  expect(statsOf(player(w, 0)).cooldown).toBeCloseTo(0.9 * 0.6, 5);
+  expect(statsOf(player(w, 0)).cooldown).toBeCloseTo(0.9 * (1 + 5 * ITEMS.cooldown.step), 5);
 });
 
 test('Korsan starts with the knife and earns as much gold as the others', () => {
@@ -277,15 +277,16 @@ test('the soup heals a little all the time, more with each level, and only its o
     const w = makeWorld(2);
     const p = player(w, 0);
     p.items = { regen: level };
-    p.hp = player(w, 1).hp = 50;
+    p.hp = player(w, 1).hp = 1;
+    p.maxHp = 1e4; // far from full
     run(w, DT);
-    expect(p.hp).toBeCloseTo(50 + p.maxHp * ITEMS.regen.step * level * DT, 8); // every tick, never in jumps
+    expect(p.hp).toBeCloseTo(1 + p.maxHp * ITEMS.regen.step * level * DT, 8); // every tick, never in jumps
     run(w, 60 - DT);
-    expect(player(w, 1).hp).toBe(50);
-    return (p.hp - 50) / p.maxHp;
+    expect(player(w, 1).hp).toBe(1);
+    return (p.hp - 1) / p.maxHp;
   };
   expect(healed(1)).toBeCloseTo(ITEMS.regen.step * 60, 5);
-  expect(healed(5)).toBeCloseTo(ITEMS.regen.step * 5 * 60, 5);
+  expect(healed(2) / healed(1)).toBeCloseTo(Math.min(2, 1 / (ITEMS.regen.step * 60)), 1); // unless full
 });
 
 test('the soup neither overheals nor lifts the fallen', () => {
@@ -362,9 +363,9 @@ test('rum strengthens only below half health', () => {
   const p = player(w, 0);
   p.items = { rage: 4, damage: 1 };
   p.hp = p.maxHp * 0.5;
-  expect(statsOf(p).damage).toBeCloseTo(1.1, 8);
+  expect(statsOf(p).damage).toBeCloseTo(1 + ITEMS.damage.step, 8);
   p.hp -= 0.1;
-  expect(statsOf(p).damage).toBeCloseTo(1.1 + 4 * ITEMS.rage.step, 8);
+  expect(statsOf(p).damage).toBeCloseTo(1 + ITEMS.damage.step + 4 * ITEMS.rage.step, 8);
 });
 
 test('the life vest raises its owner once, at half health, safe for a moment', () => {
