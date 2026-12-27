@@ -1,5 +1,5 @@
 import { BOSS, ENEMY_KINDS, ITEM_IDS, PLAYER, POWER_IDS, VIEW, viewSize, WEAPONS, type ItemId } from '../shared/config.ts';
-import { LANDINGS, COORD_SCALE, ENEMY_FROZEN_FLAG, ENEMY_HIT_FLAG, ENEMY_WET_FLAG, PLAYER_STATUS, SHOT_LOOKS, type Snapshot, type TeamMessage } from '../shared/protocol.ts';
+import { LANDINGS, COORD_SCALE, ENEMY_FROZEN_FLAG, ENEMY_HIT_FLAG, ENEMY_POISON_FLAG, ENEMY_WET_FLAG, PLAYER_STATUS, SHOT_LOOKS, type Snapshot, type TeamMessage } from '../shared/protocol.ts';
 import { statsOf } from './sim/items.ts';
 import { chestPrice } from './sim/pickups.ts';
 import { xpNeeded } from './sim/progression.ts';
@@ -47,7 +47,7 @@ export function buildSnapshot(w: World, viewerId: string, tick: number, portrait
     if (e.kind === 'shielded' || e.kind === 'hive') {
       snap.minibosses.push(e.id, q(e.x), q(e.y), Math.ceil(e.hp), e.maxHp, Math.round(e.facing * 100));
     }
-    if (visible(e)) snap.enemies.push(e.id, ENEMY_KINDS.indexOf(e.kind) + (e.hit > 1e-9 ? ENEMY_HIT_FLAG : 0) + (e.frozen > 0 ? ENEMY_FROZEN_FLAG : 0) + (e.wet > 1e-9 ? ENEMY_WET_FLAG : 0), q(e.x), q(e.y));
+    if (visible(e)) snap.enemies.push(e.id, ENEMY_KINDS.indexOf(e.kind) + (e.hit > 1e-9 ? ENEMY_HIT_FLAG : 0) + (e.frozen > 0 ? ENEMY_FROZEN_FLAG : 0) + (e.wet > 1e-9 ? ENEMY_WET_FLAG : 0) + (e.poison ? ENEMY_POISON_FLAG : 0), q(e.x), q(e.y));
   }
   for (const s of w.shots) if (visible(s)) snap.shots.push(s.id, SHOT_LOOKS.indexOf(s.look), q(s.x), q(s.y), q(s.radius));
   for (const z of w.zones) if (visible(z, z.radius)) snap.zones.push(z.id, z.kind === 'oil' ? 0 : 1, q(z.x), q(z.y), q(z.radius), Math.ceil(z.life * 10));

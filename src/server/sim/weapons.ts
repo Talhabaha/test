@@ -1,7 +1,7 @@
 import {
-  ENEMIES, PLAYER, WEAPONS, WET, WEAPON_DAMAGE_PER_LEVEL, type WeaponId,
+  ENEMIES, PLAYER, POISON, WEAPONS, WET, WEAPON_DAMAGE_PER_LEVEL, type WeaponId,
 } from '../../shared/config.ts';
-import { damageEnemy } from './enemies.ts';
+import { damageEnemy, poison } from './enemies.ts';
 import { statsOf, type Stats } from './items.ts';
 import type { Enemy, OwnedWeapon, Player, Zone } from './types.ts';
 import type { World } from './world.ts';
@@ -37,9 +37,10 @@ export function stepWeapons(w: World, dt: number): void {
   }
 }
 
-function damageOf(owned: OwnedWeapon, stats: Stats): number {
-  return WEAPONS[owned.id].damage * (1 + WEAPON_DAMAGE_PER_LEVEL * (owned.level - 1)) * stats.damage;
-}
+/** What weapon level and items multiply damage by. */
+const strengthOf = (owned: OwnedWeapon, stats: Stats) => (1 + WEAPON_DAMAGE_PER_LEVEL * (owned.level - 1)) * stats.damage;
+
+const damageOf = (owned: OwnedWeapon, stats: Stats) => WEAPONS[owned.id].damage * strengthOf(owned, stats);
 
 const byDistance = (from: { x: number; y: number }, enemies: Enemy[]) => [...enemies].sort((a, b) => gap(from, a) - gap(from, b));
 
@@ -114,7 +115,7 @@ function fire(w: World, p: Player, owned: OwnedWeapon, stats: Stats): boolean {
         const side = (i - (count - 1) / 2) * 0.4; // several fly next to each other
         w.shots.push({
           id: w.nextId++, hostile: false, x: p.x - dy * side, y: p.y + dx * side, vx: dx * speed, vy: dy * speed,
-          radius: c.radius, life: c.life, damage, push: c.push, owner: p.id, look: 'knife',
+          radius: c.radius, life: c.life, damage, push: c.push, poison: POISON.damage * strengthOf(owned, stats), owner: p.id, look: 'knife',
         });
       }
       return true;
@@ -156,7 +157,7 @@ function fire(w: World, p: Player, owned: OwnedWeapon, stats: Stats): boolean {
         const angle = aim + (i / blades) * Math.PI * 2;
         w.shots.push({
           id: w.nextId++, hostile: false, x: p.x, y: p.y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
-          radius: c.throwRadius * stats.area, life: c.life, damage: damage * c.throwDamage, push: c.push, owner: p.id, look: 'knife', pierced: new Set(),
+          radius: c.throwRadius * stats.area, life: c.life, damage: damage * c.throwDamage, push: c.push, poison: POISON.damage * strengthOf(owned, stats), owner: p.id, look: 'knife', pierced: new Set(),
         });
       }
       return true;
@@ -329,15 +330,20 @@ export function stepShots(w: World, dt: number): void {
       continue;
     }
     // Damage comes from where the shot was, so a shield is judged by the side it hits.
+    const strike = (e: Enemy) => {
+      const through = damageEnemy(w, e, s.damage, before.x, before.y, s.owner, s.push);
+      if (through && s.poison) poison(e, s.poison, s.owner);
+      return through;
+    };
     if (s.pierced) {
       for (const e of w.grid.within(s, s.radius)) {
-        if (!s.pierced.has(e.id) && damageEnemy(w, e, s.damage, before.x, before.y, s.owner, s.push)) s.pierced.add(e.id);
+        if (!s.pierced.has(e.id) && strike(e)) s.pierced.add(e.id);
       }
       continue;
     }
     const hit = nearest(s, w.grid.within(s, s.radius));
     if (!hit) continue;
-    damageEnemy(w, hit, s.damage, before.x, before.y, s.owner, s.push);
+    strike(hit);
     s.life = 0;
   }
   w.shots = w.shots.filter((s) => s.life > EPS);

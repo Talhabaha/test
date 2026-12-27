@@ -25,7 +25,7 @@ test.each([
   ['inferno', 66],
   ['stormwhip', 60],
   ['orbit', 14],
-  ['knife', 13.3],
+  ['knife', 19],
   ['aura', 8],
   ['axe', 12],
   ['bladestorm', 64],

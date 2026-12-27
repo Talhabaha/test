@@ -81,6 +81,9 @@ export const EVOLUTIONS: { from: readonly [BaseWeaponId, BaseWeaponId]; to: Evol
 /** Hits by the hook and the storm whip wet enemies, bosses excepted. speed = share of their pace left. */
 export const WET = { seconds: 0.5, speed: 0.5 }; // speed [code]
 
+/** Daggers poison what they hit; a new hit starts it over. damage = per tick at weapon level 1. */
+export const POISON = { seconds: 3, tick: 0.5, damage: 3 }; // [code]
+
 export const HIT_FLASH_SECONDS = 0.1;
 export const HIT_FLASH_PAUSE = 0.2; // before the next flash, so constant fire makes an enemy blink, not stay white
 
@@ -107,13 +110,13 @@ export const WEAPONS = {
   chain: { label: 'Kanca', text: 'Önündeki yayı süpürür, ıslatıp yavaşlatır', damage: 12, push: 0.8, interval: 1.2, range: 3.5, arc: (120 * Math.PI) / 180 },
   lightning: { label: 'Yıldırım', text: 'Rastgele bir düşmana düşer', damage: 30, push: 0.4, interval: 2.5, range: 12 },
   orbit: { label: 'Simiiit', text: 'Çevrende döner, 4 s çıkar, 2 s kaybolur', damage: 8, push: 0.4, count: 4, turn: 1.6, active: 4, pause: 2, distance: 1.9, radius: 0.55 },
-  knife: { label: 'Bıçak', text: 'Hareket yönüne hızlı atış', damage: 8, push: 0.3, interval: 0.6, range: 14, speed: 18, radius: 0.2, life: 0.9 },
+  knife: { label: 'Hançer', text: 'Hareket yönüne hızlı atış, 3 s zehirler', damage: 8, push: 0.3, interval: 0.6, range: 14, speed: 18, radius: 0.2, life: 0.9 },
   aura: { label: 'Aura', text: 'Yakın çevrene sürekli hasar', damage: 4, interval: 0.5, radius: 2.2 },
-  axe: { label: 'Balta', text: 'Yukarı atılır, düşerken düşmanları deler', damage: 24, push: 0.8, interval: 2, range: 8, speed: 14, gravity: 22, maxSideSpeed: 7, radius: 0.6, life: 2 },
+  axe: { label: 'Kürek', text: 'Yukarı atılır, düşerken düşmanları deler', damage: 24, push: 0.8, interval: 2, range: 8, speed: 14, gravity: 22, maxSideSpeed: 7, radius: 0.6, life: 2 },
   inferno: { label: 'Cehennem Çuvaldızı', text: 'Kalabalığa yağ fıçısı atar, düştüğü yer 3 s yanar', damage: 33, interval: 3, flight: 0.6, range: 10, radius: 3, duration: 3, tick: 0.5, heavyWeight: 5 },
   stormwhip: { label: 'Fırtına Kırbacı', text: 'Çevrende tam tur döner, 6 düşmana sıçrar', damage: 60, push: 0.8, interval: 1, range: 4.5, arc: Math.PI * 2, jumps: 6, jumpsPerAmount: 2, jumpRange: 6, jumpDamage: 0.5 },
-  bladestorm: { label: 'Simiiiiiiiiiiit', text: 'Çevrende döner, 2 s\'de bir dışarı zıpkın atar', damage: 24, push: 0.5, count: 4, turn: 2.4, distance: 2.2, radius: 0.9, interval: 2, range: 10, throwDamage: 2, throwRadius: 0.35, speed: 16, life: 0.8 },
-  axehalo: { label: 'Kıyım Halesi', text: 'Baltalar genişleyen sarmalda döner, Aura sürer', damage: 44, push: 0.8, interval: 0.8, range: 7, count: 5, reach: 6, speed: 6, turn: 2.1, radius: 0.8 },
+  bladestorm: { label: 'Simiiiiiiiiiiit', text: 'Çevrende döner, 2 s\'de bir dışarı zehirli hançer atar', damage: 24, push: 0.5, count: 4, turn: 2.4, distance: 2.2, radius: 0.9, interval: 2, range: 10, throwDamage: 2, throwRadius: 0.35, speed: 16, life: 0.8 },
+  axehalo: { label: 'Kıyım Halesi', text: 'Kürekler genişleyen sarmalda döner, Aura sürer', damage: 44, push: 0.8, interval: 0.8, range: 7, count: 5, reach: 6, speed: 6, turn: 2.1, radius: 0.8 },
 } as const;
 
 export const ENEMY_KINDS = ['walker', 'runner', 'weaver', 'tank', 'swarm', 'shielded', 'hive', 'boss'] as const;
