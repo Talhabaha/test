@@ -214,14 +214,14 @@ export function orbiters(p: Player, owned: OwnedWeapon): { x: number; y: number;
   if ((owned.id !== 'orbit' && owned.id !== 'goldrings') || !owned.spin?.out) return [];
   const c = WEAPONS[owned.id];
   const { angle } = owned.spin;
-  const count = c.count + (owned.id === 'orbit' ? statsOf(p).amount : 0);
+  const count = c.count + statsOf(p).amount;
   return Array.from({ length: count }, (_, i) => {
     const a = angle + (i / count) * Math.PI * 2;
     return { x: p.x + Math.cos(a) * c.distance, y: p.y + Math.sin(a) * c.distance, radius: c.radius };
   });
 }
 
-/** Of the items only damage strengthens rings, and the projectile count adds some before the merge: speed, size and time out multiplied into far too much. */
+/** Of the items only the projectile count and damage strengthen rings: speed, size and time out multiplied into far too much. */
 function stepOrbit(w: World, p: Player, owned: OwnedWeapon, stats: Stats, dt: number): void {
   const c = WEAPONS[owned.id as 'orbit' | 'goldrings'];
   const spin = (owned.spin ??= { angle: 0, clock: 0, out: true, rehit: new Map() });

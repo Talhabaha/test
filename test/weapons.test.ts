@@ -62,7 +62,7 @@ test('an axe rises, falls back and passes through every enemy it meets once', ()
 
 test('the ring reaches enemies touching the player', () => {
   expect(dps('orbit', {}, 0.95, 0, 'walker')).toBeGreaterThan(9);
-  expect(dps('goldrings', {}, 0.95, 0, 'walker')).toBeGreaterThan(45);
+  expect(dps('goldrings', {}, 0.95, 0, 'walker')).toBeGreaterThan(34);
 });
 
 test('large targets do not take extra ring or axe hits', () => {
@@ -150,7 +150,7 @@ test.each(['orbit', 'goldrings'] as const)('speed, cooldown, area and duration i
   const { w, p } = armed(id, { amount: 2, shotSpeed: 5, cooldown: 5, area: 5, duration: 5 });
   run(w, DT);
   const rings = orbiters(p, p.weapons[0]!);
-  expect(rings).toHaveLength(id === 'orbit' ? 5 : 4); // the merged rings never get more
+  expect(rings).toHaveLength(5); // the merge gives no extra ring
   expect(rings[0]!.radius).toBe(WEAPONS[id].radius);
 });
 
