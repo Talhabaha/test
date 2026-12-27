@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { CHARACTERS, CHESTS, CRITS_SHOWN, DT, GOLD, ITEMS, ITEM_IDS, PLAYER, POWERS, REVIVE, WEAPONS } from '../src/shared/config.ts';
+import { CHARACTERS, CHESTS, CRITS_SHOWN, DT, GOLD, ITEMS, ITEM_IDS, PLAYER, POWERS, RARITIES, REVIVE, WEAPONS, type ItemId } from '../src/shared/config.ts';
 import { startBoss } from '../src/server/sim/boss.ts';
 import { COORD_SCALE } from '../src/shared/protocol.ts';
 import { damageEnemy } from '../src/server/sim/enemies.ts';
@@ -92,6 +92,23 @@ test('random items skip maxed ones', () => {
   p.items = Object.fromEntries(ITEM_IDS.filter((id) => id !== 'armor').map((id) => [id, ITEMS[id].max]));
   for (let i = 0; i < 6; i++) giveItem(w, p);
   expect(p.items.armor).toBe(ITEMS.armor.max);
+});
+
+test('chests give rarer colors less often, as their weights say', () => {
+  const w = solo();
+  const p = player(w, 0);
+  const total = ITEM_IDS.reduce((sum, id) => sum + RARITIES[ITEMS[id].rarity].weight, 0);
+  const seen: Partial<Record<ItemId, number>> = {};
+  const n = 20000;
+  for (let i = 0; i < n; i++) {
+    p.items = {};
+    giveItem(w, p);
+    const [id] = Object.keys(p.items) as ItemId[];
+    seen[id!] = (seen[id!] ?? 0) + 1;
+  }
+  for (const id of ITEM_IDS) expect(Math.abs((seen[id] ?? 0) / n - RARITIES[ITEMS[id].rarity].weight / total), id).toBeLessThan(0.012);
+  const weights = Object.values(RARITIES).map((r) => r.weight);
+  expect(weights).toEqual([...weights].sort((a, b) => b - a));
 });
 
 test('gold flies to its collector and belongs to them alone', () => {

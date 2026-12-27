@@ -1,5 +1,5 @@
 import {
-  BOSS, CHARACTERS, CHESTS, ENEMIES, ENEMY_KINDS, ITEMS, MINIBOSS, PLAYER, POWERS, POWER_IDS, viewSize, WEAPONS, type EnemyKind, type ItemId, type PowerId,
+  BOSS, CHARACTERS, CHESTS, ENEMIES, ENEMY_KINDS, ITEMS, MINIBOSS, PLAYER, POWERS, POWER_IDS, RARITIES, viewSize, WEAPONS, type EnemyKind, type ItemId, type PowerId,
 } from '../shared/config.ts';
 import {
   BIRD_STRIDE, CHEST_STRIDE, COIN_STRIDE, COORD_SCALE, ENEMY_ELITE_FLAG, ENEMY_FROZEN_FLAG, ENEMY_HIT_FLAG, ENEMY_POISON_FLAG, ENEMY_STRIDE, ENEMY_WET_FLAG, GEM_KINDS, GEM_STRIDE,
@@ -967,14 +967,14 @@ export class Renderer {
       const x = this.px(g.x);
       const y = this.px(g.y - up);
       if (g === top) {
+        const { label, text, max, rarity } = ITEMS[g.item];
         const long = 26 * rise * alpha;
         for (let k = 0; k < 8; k++) {
           const angle = (k / 8) * Math.PI * 2 + g.age * 0.9;
           const [c1, s1, c2, s2] = [Math.cos(angle - 0.17), Math.sin(angle - 0.17), Math.cos(angle + 0.17), Math.sin(angle + 0.17)];
-          painter.quad([x, y, x + c1 * long, y + s1 * long, x + c2 * long, y + s2 * long, x, y], '#ffe58a80');
+          painter.quad([x, y, x + c1 * long, y + s1 * long, x + c2 * long, y + s2 * long, x, y], `${RARITIES[rarity].glow}90`);
         }
         painter.disc(x, y, 13 * rise, '#fff6cc90');
-        const { label, text, max } = ITEMS[g.item];
         if (rise > 0.6) {
           this.text(`${label} ${g.level}/${max}`, g.x, g.y - up - 2, 0.66, alpha);
           this.text(text, g.x, g.y - up - 1.25, 0.55, alpha);

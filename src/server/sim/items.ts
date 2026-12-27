@@ -1,4 +1,4 @@
-import { CHARACTERS, ITEMS, ITEM_IDS, type ItemId } from '../../shared/config.ts';
+import { CHARACTERS, ITEMS, ITEM_IDS, RARITIES, type ItemId } from '../../shared/config.ts';
 import type { Player } from './types.ts';
 import type { World } from './world.ts';
 
@@ -40,10 +40,16 @@ export function statsOf(p: Player): Stats {
   };
 }
 
-/** Raises an item by one level; a random one that is not maxed yet if none is named. */
+function pickByRarity(items: ItemId[], rng: () => number): ItemId | undefined {
+  const weight = (id: ItemId) => RARITIES[ITEMS[id].rarity].weight;
+  let roll = rng() * items.reduce((sum, id) => sum + weight(id), 0);
+  return items.find((id) => (roll -= weight(id)) < 0) ?? items.at(-1);
+}
+
+/** Raises an item by one level; if none is named, a random one that is not maxed yet, by rarity. */
 export function giveItem(w: World, p: Player, id?: ItemId, from: { x: number; y: number } = p): void {
   const open = ITEM_IDS.filter((item) => (p.items[item] ?? 0) < ITEMS[item].max);
-  const item = id ?? open[Math.floor(w.rng() * open.length)];
+  const item = id ?? pickByRarity(open, w.rng);
   if (!item || !open.includes(item)) return;
   const level = (p.items[item] ?? 0) + 1;
   p.items[item] = level;
