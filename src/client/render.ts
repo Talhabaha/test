@@ -760,14 +760,14 @@ export class Renderer {
       } else if (kind === 'land') this.drawSplash(x, y, a, raw[3]!, progress);
       else {
         const seed = Math.floor(x * 7 + y * 13) + Math.floor(progress * 3);
-        if (kind === 'jump') shapes.zigzag(this.painter, x * PPU, y * PPU, a * PPU, b * PPU, seed, 1);
+        if (kind === 'jump') shapes.zigzag(this.painter, x * PPU, y * PPU, a * PPU, b * PPU, seed, 1, ['#4fb8ff', '#ffffff'], false);
         else {
           this.put(shapes.cloud(progress < 0.3), x, y - 5.6);
           shapes.zigzag(this.painter, (x + 0.2) * PPU, (y - 5.1) * PPU, x * PPU, y * PPU, seed, progress < 0.6 ? 3 : 1);
         }
         const [hx, hy] = kind === 'jump' ? [a, b] : [x, y];
-        this.put(shapes.orb(kind === 'jump' ? 4 : 6, '#ffe58a', '#f2b632'), hx, hy);
-        this.spread(hx, hy, 6, 0.3 + progress * 1.1, seed, 2, ['#fffaf0', '#ffe58a']);
+        if (kind === 'bolt') this.put(shapes.orb(6, '#ffe58a', '#f2b632'), hx, hy);
+        this.spread(hx, hy, kind === 'jump' ? 4 : 6, 0.3 + progress * (kind === 'jump' ? 0.7 : 1.1), seed, 2, kind === 'jump' ? ['#ffffff', '#4fb8ff'] : ['#fffaf0', '#ffe58a']);
       }
     }
   }
@@ -871,7 +871,7 @@ export class Renderer {
     }
   }
 
-  /** The storm whip's anchor goes once around its player; the spray behind it breaks up as it falls back. */
+  /** The storm whip's hook goes once around its player; the spray behind it breaks up as it falls back. */
   private drawStorm(x: number, y: number, start: number, radius: number, half: number, progress: number): void {
     const gone = (progress / 0.8) * Math.PI * 2; // the last fifth only shows the spray
     for (let k = 2; k >= 0; k--) {
@@ -888,10 +888,11 @@ export class Renderer {
       const lx = Math.round(this.px(x) + Math.cos(angle) * k * 0.26 * PPU);
       const ly = Math.round(this.px(y) + Math.sin(angle) * k * 0.26 * PPU);
       this.painter.rect(lx - 2, ly - 2, 4, 4, INK);
-      this.painter.rect(lx - 1, ly - 1, 2, 2, charged ? (k + Math.floor(this.now / 40)) % 3 ? '#ffe58a' : '#fffaf0' : k % 2 ? '#8fa3bd' : '#5f7490');
+      this.painter.rect(lx - 1, ly - 1, 2, 2, charged && (k + Math.floor(this.now / 40)) % 5 === 0 ? '#7fe8ff' : k % 2 ? '#8fa3bd' : '#5f7490');
     }
-    const list = turns('anchor');
-    this.painter.sprite(list[turnOf(angle, list.length)]!, this.px(x + Math.cos(angle) * length), this.px(y + Math.sin(angle) * length));
+    const list = turns(charged ? 'stormhook' : 'anchor');
+    const [hx, hy] = [x + Math.cos(angle) * length, y + Math.sin(angle) * length];
+    this.painter.sprite(list[turnOf(angle, list.length)]!, this.px(hx), this.px(hy));
   }
 
   /** Names, bars and prices, above everything that could cover them. */

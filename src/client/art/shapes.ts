@@ -250,8 +250,7 @@ export const buoy = (r: number, step: number) =>
   }, true);
 
 const SPRAY = ['#ffffff', '#cdeeee', '#7fc4cf'] as const;
-const CHARGE = ['#fffaf0', '#ffe58a', '#f2a832'] as const;
-/** Sea spray thrown up by a swing; breaks into drops over its steps 0, 1, 2. charged is the lightning version. */
+/** Sea spray thrown up by a swing; breaks into drops over its steps 0, 1, 2. charged leaves jagged arcs of electricity instead. */
 export const spray = (r: number, turn: number, turns: number, half: number, step: number, charged: boolean) => {
   const middle = (turn / turns) * Math.PI * 2;
   const mx = Math.cos(middle);
@@ -259,7 +258,7 @@ export const spray = (r: number, turn: number, turns: number, half: number, step
   const reach = Math.cos(half);
   const thick = [0.3, 0.26, 0.2][step]!;
   const holes = [0.12, 0.42, 0.74][step]!;
-  const [crest, body, deep] = charged ? CHARGE : SPRAY;
+  const [crest, body, deep] = SPRAY;
   return stamp(`spray${Math.round(r / 2)}/${turn}/${step}/${charged}`, r, r, (x, y) => {
     const far = Math.sqrt(x * x + y * y);
     const d = far / r;
@@ -267,6 +266,12 @@ export const spray = (r: number, turn: number, turns: number, half: number, step
     const along = (x * mx + y * my) / far;
     if (along <= reach) return null;
     const u = Math.acos(Math.min(1, along)) / half;
+    if (charged) { // one thin bolt along the way of the hook
+      const bend = Math.atan2(y, x) * 8;
+      const saw = Math.abs((((bend / Math.PI) % 2) + 2) % 2 - 1) - 0.5 + (noise(Math.floor(bend / Math.PI), 0, 0) - 0.5) * 0.8;
+      const off = Math.abs(far - r * 0.86 - saw * r * 0.07);
+      return off < 0.8 ? ['#ffffff', '#bff4ff', '#8fdcff'][step]! : off < 1.8 && step < 2 ? '#4fb8ff' : null;
+    }
     const inside = (1 - d) / ((1 - u * u) * thick);
     if (inside > 1 || noise(Math.floor(x / 2), Math.floor(y / 2), step) < holes * (0.35 + inside)) return null;
     return inside < 0.3 ? crest : inside < 0.65 ? body : deep;
@@ -334,7 +339,7 @@ export const bubble = (id: string, color: string) =>
   }, true);
 
 /** Lightning between two points, in steps of whole pixels. */
-export function zigzag(painter: Painter, x1: number, y1: number, x2: number, y2: number, seed: number, width: number): void {
+export function zigzag(painter: Painter, x1: number, y1: number, x2: number, y2: number, seed: number, width: number, colors: readonly [string, string] = ['#f2b632', '#fff4c4'], outlined = true): void {
   const length = Math.hypot(x2 - x1, y2 - y1);
   const bends = Math.max(2, Math.round(length / 18));
   const points: [number, number][] = [];
@@ -343,7 +348,8 @@ export function zigzag(painter: Painter, x1: number, y1: number, x2: number, y2:
     const side = i === 0 || i === bends ? 0 : (Math.sin(seed * 12.9 + i * 78.2) * 0.5) * Math.min(16, length * 0.3);
     points.push([x1 + (x2 - x1) * t - ((y2 - y1) / (length || 1)) * side, y1 + (y2 - y1) * t + ((x2 - x1) / (length || 1)) * side]);
   }
-  for (const [color, extra] of [[INK, 4], ['#f2b632', 2], ['#fff4c4', 0]] as const) {
+  for (const [color, extra] of [[INK, 4], [colors[0], 2], [colors[1], 0]] as const) {
+    if (!outlined && color === INK) continue;
     const size = width + extra;
     for (let i = 1; i < points.length; i++) {
       const [ax, ay] = points[i - 1]!;
