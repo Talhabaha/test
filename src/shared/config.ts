@@ -106,24 +106,24 @@ export const KNOCKBACK = {
 };
 
 /**
- * damage and interval come from the doc; ranges, radii and speeds are [code].
+ * damage and interval started from the doc and were balanced with bot runs; ranges, radii and speeds are [code].
  * Things that circle the player hit once per turn each. The ring's doc interval of 0.8 s is an average:
  * 3 rings at 1.6 s a turn, out for 4 of every 6 s. Items other than the projectile count and damage do not change rings.
  */
 export const WEAPONS = {
-  oil: { label: 'Yağ şişesi', text: 'Düşmana şişe atar, kırılınca 3 s kalan yağ yayılır', damage: 6, interval: 4, flight: 0.5, range: 8, radius: 2, duration: 3, tick: 0.5 },
+  oil: { label: 'Yağ şişesi', text: 'Düşmana şişe atar, kırılınca 3 s kalan yağ yayılır', damage: 7, interval: 4, flight: 0.5, range: 8, radius: 2, duration: 3, tick: 0.5 },
   spark: { label: 'Fişek', text: 'En yakın düşmana tek mermi', damage: 15, push: 0.45, interval: 1, range: 14, speed: 14, radius: 0.25, life: 1.2 },
-  chain: { label: 'Kanca', text: 'Önündeki yayı süpürür, ıslatıp yavaşlatır', damage: 12, push: 0.8, interval: 1.2, range: 3.5, arc: (120 * Math.PI) / 180 },
-  lightning: { label: 'Yıldırım', text: 'Rastgele bir düşmana düşer', damage: 30, push: 0.4, interval: 2.5, range: 12 },
-  orbit: { label: 'Simiiit', text: 'Çevrende döner, 4 s çıkar, 2 s kaybolur', damage: 8, push: 0.4, count: 3, turn: 1.6, active: 4, pause: 2, distance: 1.9, radius: 0.55 },
-  knife: { label: 'Hançer', text: 'En yakın düşmana hızlı atış, 3 s zehirler', damage: 8, push: 0.3, interval: 0.6, range: 14, speed: 18, radius: 0.2, life: 0.9 },
-  aura: { label: 'Aura', text: 'Yakın çevrene sürekli hasar', damage: 4, interval: 0.5, radius: 2.2 },
+  chain: { label: 'Kanca', text: 'Önündeki yayı süpürür, ıslatıp yavaşlatır', damage: 14, push: 0.4, interval: 1, range: 3, arc: (240 * Math.PI) / 180 },
+  lightning: { label: 'Yıldırım', text: 'Rastgele bir düşmana düşer', damage: 30, push: 0.4, interval: 1.5, range: 12 },
+  orbit: { label: 'Simiiit', text: 'Çevrende döner, 4 s çıkar, 2 s kaybolur', damage: 12, push: 0.4, count: 3, turn: 1.6, active: 4, pause: 2, distance: 2, radius: 0.7 },
+  knife: { label: 'Hançer', text: 'En yakın düşmana hızlı atış, 3 s zehirler', damage: 7, push: 0.3, interval: 0.6, range: 14, speed: 18, radius: 0.2, life: 0.9 },
+  aura: { label: 'Aura', text: 'Yakın çevrene sürekli hasar', damage: 5, interval: 0.5, radius: 2.7 },
   axe: { label: 'Kürek', text: 'Yukarı atılır, düşerken düşmanları deler', damage: 24, push: 0.8, interval: 2, range: 8, speed: 14, gravity: 22, maxSideSpeed: 7, radius: 0.6, life: 2 },
-  net: { label: 'Balık Ağı', text: 'Kalabalığa ağ atar, altındakileri 1,5 s tutar', damage: 7, interval: 2.8, flight: 0.45, range: 6, radius: 2, duration: 1.5, tick: 0.5 },
+  net: { label: 'Balık Ağı', text: 'Kalabalığa ağ atar, altındakileri 1,5 s tutar', damage: 8, interval: 2.8, flight: 0.45, range: 6, radius: 2, duration: 1.5, tick: 0.5 },
   // Birds rest beside the player at a height, fly out, hit or drop their net, and fly back; interval is from start to start.
   pelican: { label: 'Pelikan', text: 'Yanında uçar, en yakın düşmana dalar', damage: 18, push: 0.4, interval: 1.5, range: 8, radius: 0.8, out: 0.3, back: 0.55, rest: 1.7, height: 1.5 },
   inferno: { label: 'Molotof', text: 'Kalabalığa molotof atar, düştüğü yer 3 s yanar', damage: 33, interval: 3, flight: 0.6, range: 10, radius: 3, duration: 3, tick: 0.5, heavyWeight: 5 },
-  stormwhip: { label: 'Fırtına Kırbacı', text: 'Çevrende tam tur döner, 3 düşmana sıçrar', damage: 60, push: 0.8, interval: 1, range: 4.5, arc: Math.PI * 2, jumps: 3, jumpsPerAmount: 1, jumpRange: 6, jumpDamage: 0.5 },
+  stormwhip: { label: 'Fırtına Kırbacı', text: 'Çevrende tam tur döner, 3 düşmana sıçrar', damage: 45, push: 0.8, interval: 1, range: 4.5, arc: Math.PI * 2, jumps: 3, jumpsPerAmount: 1, jumpRange: 6, jumpDamage: 0.5 },
   goldrings: { label: 'Simiiiiiiiiiiit', text: 'Can simitleri hiç durmadan döner, Aura sürer', damage: 30, push: 0.5, count: 3, turn: 2.4, distance: 2.2, radius: 0.9 },
   // The net shrinks to this share of its size and takes everyone in it along.
   stork: { label: 'Ak Leylek', text: 'Dev ağı kalabalığa bırakır, ağ herkesi ortasına toplar', damage: 50, interval: 3.4, range: 9, radius: 3.1, shrink: 0.55, duration: 1.7, tick: 0.5, out: 1, back: 0.9, rest: 1.7, height: 2.4 },

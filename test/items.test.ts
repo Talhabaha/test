@@ -24,8 +24,8 @@ test('damage, cooldown and area items change what weapons do', () => {
   p.weapons = [{ id: 'chain', level: 1, timer: 0 }];
   const e = addEnemy(w, 'tank', 5, 0, 1000); // out of reach without the area item
   run(w, DT);
-  expect(1000 - e.hp).toBeCloseTo(12 * 1.2, 5);
-  expect(p.weapons[0]!.timer).toBeCloseTo(1.2 * 0.6, 5);
+  expect(1000 - e.hp).toBeCloseTo(WEAPONS.chain.damage * 1.2, 5);
+  expect(p.weapons[0]!.timer).toBeCloseTo(WEAPONS.chain.interval * 0.6, 5);
 });
 
 test('shot speed and duration items', () => {
@@ -56,7 +56,7 @@ test('the amount item adds shots, puddles, bolts and a sweep behind', () => {
   player(v, 0).weapons = [{ id: 'chain', level: 1, timer: 0 }];
   const behind = addEnemy(v, 'tank', -2, 0, 1000);
   run(v, DT);
-  expect(behind.hp).toBe(988);
+  expect(behind.hp).toBe(1000 - WEAPONS.chain.damage);
 });
 
 test('armor takes 1 off every hit but never below 1', () => {

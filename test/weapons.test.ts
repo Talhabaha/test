@@ -31,7 +31,7 @@ test('the aura hits everything around the player, but nothing outside it', () =>
   const inside = [addEnemy(w, 'tank', 2, 0), addEnemy(w, 'tank', -2, 0)];
   const outside = addEnemy(w, 'tank', 0, WEAPONS.aura.radius + 1);
   run(w, DT);
-  expect(inside.map((e) => e.hp)).toEqual([76, 76]);
+  expect(inside.map((e) => e.hp)).toEqual(Array(2).fill(80 - WEAPONS.aura.damage));
   expect(outside.hp).toBe(80);
 });
 
@@ -42,7 +42,7 @@ test('knives fly at the nearest enemy, wherever the player faces, and stop at th
   const behind = addEnemy(w, 'tank', -5, 0);
   const faced = addEnemy(w, 'tank', 5, 0);
   run(w, 0.4);
-  expect([near.hp, behind.hp, faced.hp]).toEqual([72, 80, 80]);
+  expect([near.hp, behind.hp, faced.hp]).toEqual([80 - WEAPONS.knife.damage, 80, 80]);
 });
 
 test('an axe rises, falls back and passes through every enemy it meets once', () => {
@@ -66,7 +66,7 @@ test('the ring reaches enemies touching the player', () => {
 });
 
 test('large targets do not take extra ring or axe hits', () => {
-  expect(dps('orbit', {}, 3, 0, 'boss')).toBeLessThan(16); // every 4 s phase may start with one hit per ring
+  expect(dps('orbit', {}, 3, 0, 'boss')).toBeLessThan(24); // every 4 s phase may start with one hit per ring
   expect(dps('kurcer', {}, 3, 0, 'boss')).toBeLessThan(70);
 });
 

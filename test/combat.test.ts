@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { PACKS, type CharacterId, type WeaponId } from '../src/shared/config.ts';
+import { PACKS, WEAPONS, type CharacterId, type WeaponId } from '../src/shared/config.ts';
 import { damageEnemy, spawnEnemy } from '../src/server/sim/enemies.ts';
 import { addEnemy, makeWorld, player, run } from './helpers.ts';
 
@@ -18,19 +18,19 @@ function damageIn12s(id: WeaponId, level = 1, character: CharacterId = 'guardian
 }
 
 test.each([
-  ['oil', 10.5], // the breaking bottle hurts too
+  ['oil', 12.3], // the breaking bottle hurts too
   ['spark', 15],
-  ['chain', 10],
-  ['lightning', 12],
+  ['chain', 14],
+  ['lightning', 20],
   ['inferno', 66],
-  ['stormwhip', 60],
-  ['orbit', 10.7],
+  ['stormwhip', 45],
+  ['orbit', 16],
   ['knife', 19],
-  ['aura', 8],
+  ['aura', 10],
   ['axe', 12],
   ['goldrings', 37.5], // its aura is not counted here
   ['kurcer', 62],
-  ['net', 10],
+  ['net', 11.3],
   ['pelican', 12],
   ['stork', 58],
 ] as const)('%s deals about %d DPS to a single target', (id, dps) => {
@@ -53,9 +53,11 @@ test('chain only hits enemies in front', () => {
   const front = addEnemy(w, 'tank', 2, 0);
   const back = addEnemy(w, 'tank', -2, 0);
   run(w, 0.05);
-  expect(front.hp).toBe(68);
+  expect(front.hp).toBe(80 - WEAPONS.chain.damage);
   expect(back.hp).toBe(80);
 });
+
+const jumped = 80 - WEAPONS.stormwhip.damage * WEAPONS.stormwhip.jumpDamage;
 
 test('storm whip jumps to 3 more enemies for half damage', () => {
   const w = makeWorld(1);
@@ -63,7 +65,7 @@ test('storm whip jumps to 3 more enemies for half damage', () => {
   addEnemy(w, 'tank', 3, 0);
   const others = [6, 6.5, 7, 7.5, 8, 8.5, 9].map((x) => addEnemy(w, 'tank', x, 0, 80));
   run(w, 0.05);
-  expect(others.map((e) => e.hp)).toEqual([50, 50, 50, 80, 80, 80, 80]);
+  expect(others.map((e) => e.hp)).toEqual([jumped, jumped, jumped, 80, 80, 80, 80]);
 });
 
 test('more shots give the storm whip more jumps, not a second turn', () => {
@@ -73,8 +75,8 @@ test('more shots give the storm whip more jumps, not a second turn', () => {
   const near = addEnemy(w, 'tank', 3, 0, 100);
   const others = Array.from({ length: 9 }, (_, i) => addEnemy(w, 'tank', 6 + i * 0.3, 0, 80));
   run(w, 0.05);
-  expect(near.hp).toBe(40);
-  expect(others.filter((e) => e.hp === 50)).toHaveLength(4);
+  expect(near.hp).toBe(100 - WEAPONS.stormwhip.damage);
+  expect(others.filter((e) => e.hp === jumped)).toHaveLength(4);
 });
 
 test('storm whip swings all the way around', () => {
@@ -82,7 +84,7 @@ test('storm whip swings all the way around', () => {
   player(w, 0).weapons = [{ id: 'stormwhip', level: 1, timer: 0 }];
   const around = [[3, 0], [-3, 0], [0, 3], [0, -3]].map(([x, y]) => addEnemy(w, 'tank', x!, y!, 100));
   run(w, 0.05);
-  expect(around.map((e) => e.hp)).toEqual([40, 40, 40, 40]);
+  expect(around.map((e) => e.hp)).toEqual(Array(4).fill(100 - WEAPONS.stormwhip.damage));
 });
 
 test.each(['chain', 'stormwhip'] as const)('%s wets enemies: they walk at half speed for 0.5 s', (id) => {
