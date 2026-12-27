@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { addXp, autoPick, drawCards, gainWeapon, xpNeeded } from '../src/server/sim/progression.ts';
-import { BASE_WEAPON_IDS, EVOLUTIONS, PLAYER, RUN, WEAPONS } from '../src/shared/config.ts';
+import { BASE_WEAPON_IDS, EVOLUTIONS, EVOLVE_LEVEL, PLAYER, RUN, WEAPONS } from '../src/shared/config.ts';
 import { addGem } from '../src/server/sim/pickups.ts';
 import { buildSnapshot } from '../src/server/snapshot.ts';
 import { addEnemy, makeWorld, player, run, seeded } from './helpers.ts';
@@ -106,12 +106,11 @@ test('two level-ups earned at once are resolved one after the other', () => {
   expect(w.phase).toBe('levelup');
 });
 
-test('paired weapons at level 3 merge into the evolved weapon and free a slot', () => {
+test('paired weapons at level 4 merge into the evolved weapon and free a slot', () => {
   const w = makeWorld(1);
   const p = player(w, 0);
-  for (let i = 0; i < 3; i++) gainWeapon(p, 'oil');
-  gainWeapon(p, 'spark');
-  gainWeapon(p, 'spark');
+  for (let i = 0; i < 4; i++) gainWeapon(p, 'oil');
+  for (let i = 0; i < 3; i++) gainWeapon(p, 'spark');
   expect(p.weapons).toHaveLength(2);
   gainWeapon(p, 'spark');
   expect(p.weapons.map((o) => o.id)).toEqual(['inferno']);
@@ -131,7 +130,7 @@ test('cards are distinct, never offer evolved or maxed weapons, and include an o
     expect(cards).not.toContain('chain');
     expect(cards).toContain('lightning');
   }
-  for (let i = 0; i < 3; i++) gainWeapon(p, 'lightning');
+  for (let i = 0; i < EVOLVE_LEVEL; i++) gainWeapon(p, 'lightning');
   for (let seed = 0; seed < 50; seed++) {
     const cards = drawCards(p, seeded(seed));
     expect(cards).not.toContain('chain');
@@ -142,14 +141,14 @@ test('cards are distinct, never offer evolved or maxed weapons, and include an o
 test('auto pick takes the card closest to an evolution', () => {
   const w = makeWorld(1);
   const p = player(w, 0);
-  for (let i = 0; i < 3; i++) gainWeapon(p, 'chain');
+  for (let i = 0; i < EVOLVE_LEVEL; i++) gainWeapon(p, 'chain');
   gainWeapon(p, 'oil');
   expect(autoPick(p, ['spark', 'chain', 'lightning'])).toBe(2);
 });
 
 test('with every evolution owned, a level-up does not pause the game', () => {
   const w = makeWorld(1);
-  for (const id of BASE_WEAPON_IDS) for (let i = 0; i < 3; i++) gainWeapon(player(w, 0), id);
+  for (const id of BASE_WEAPON_IDS) for (let i = 0; i < EVOLVE_LEVEL; i++) gainWeapon(player(w, 0), id);
   player(w, 0).weapons.forEach((o) => (o.timer = 99));
   addXp(w, 8);
   run(w, 0.05);
@@ -161,7 +160,7 @@ test('the aura keeps burning at its level after it merges with the rings', () =>
   const w = makeWorld(1);
   const p = player(w, 0);
   for (let i = 0; i < 4; i++) gainWeapon(p, 'aura');
-  for (let i = 0; i < 3; i++) gainWeapon(p, 'orbit');
+  for (let i = 0; i < 4; i++) gainWeapon(p, 'orbit');
   expect(p.weapons.map((o) => o.id)).toEqual(['goldrings']);
   p.weapons[0]!.timer = 100;
   const e = addEnemy(w, 'tank', 0.4, 0, 1000); // inside the rings' circle, only the aura reaches it

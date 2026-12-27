@@ -130,10 +130,10 @@ test('the pelican dives as often as its interval says, sooner with less cooldown
   expect(total({ amount: 1 })).toBeGreaterThan(total({}) * 1.8);
 });
 
-test('net and pelican become the stork at level 3', () => {
+test('net and pelican become the stork at level 4', () => {
   const { p } = armed('net');
-  p.weapons[0]!.level = 3;
-  for (let i = 0; i < 3; i++) gainWeapon(p, 'pelican');
+  p.weapons[0]!.level = 4;
+  for (let i = 0; i < 4; i++) gainWeapon(p, 'pelican');
   expect(p.weapons.map((o) => o.id)).toEqual(['stork']);
 });
 

@@ -74,7 +74,7 @@ export type WeaponId = BaseWeaponId | EvolvedWeaponId;
 
 export const WEAPON_MAX_LEVEL = 5;
 export const WEAPON_DAMAGE_PER_LEVEL = 0.4; // of base damage
-export const EVOLVE_LEVEL = 3;
+export const EVOLVE_LEVEL = 4;
 
 export const EVOLUTIONS: { from: readonly [BaseWeaponId, BaseWeaponId]; to: EvolvedWeaponId }[] = [
   { from: ['oil', 'spark'], to: 'inferno' },
@@ -113,7 +113,7 @@ export const KNOCKBACK = {
 export const WEAPONS = {
   oil: { label: 'Yağ şişesi', text: 'Düşmana şişe atar, kırılınca 3 s kalan yağ yayılır', damage: 7, interval: 4, flight: 0.5, range: 8, radius: 2, duration: 3, tick: 0.5 },
   spark: { label: 'Fişek', text: 'En yakın düşmana tek mermi', damage: 15, push: 0.45, interval: 1, range: 14, speed: 14, radius: 0.25, life: 1.2 },
-  chain: { label: 'Kanca', text: 'Önündeki yayı süpürür, ıslatıp yavaşlatır', damage: 12, push: 0.3, interval: 1.2, range: 2.8, arc: (240 * Math.PI) / 180 },
+  chain: { label: 'Kanca', text: 'Önündeki yayı süpürür, ıslatıp yavaşlatır', damage: 12, push: 0.3, interval: 1.2, range: 2.8, arc: (180 * Math.PI) / 180 },
   lightning: { label: 'Yıldırım', text: 'Rastgele bir düşmana düşer', damage: 30, push: 0.4, interval: 2, range: 12 },
   orbit: { label: 'Simiiit', text: 'Çevrende döner, 4 s çıkar, 2 s kaybolur', damage: 12, push: 0.4, count: 3, turn: 1.6, active: 4, pause: 2, distance: 2, radius: 0.7 },
   knife: { label: 'Hançer', text: 'En yakın düşmana hızlı atış, 3 s zehirler', damage: 7, push: 0.3, interval: 0.6, range: 14, speed: 18, radius: 0.2, life: 0.9 },
@@ -122,12 +122,12 @@ export const WEAPONS = {
   net: { label: 'Balık Ağı', text: 'Kalabalığa ağ atar, altındakileri 1,5 s tutar', damage: 8, interval: 2.8, flight: 0.45, range: 6, radius: 2, duration: 1.5, tick: 0.5 },
   // Birds rest beside the player at a height, fly out, hit or drop their net, and fly back; interval is from start to start.
   pelican: { label: 'Pelikan', text: 'Yanında uçar, en yakın düşmana dalar', damage: 18, push: 0.4, interval: 1.5, range: 8, radius: 0.8, out: 0.3, back: 0.55, rest: 1.7, height: 1.5 },
-  inferno: { label: 'Molotof', text: 'Kalabalığa molotof atar, düştüğü yer 3 s yanar', damage: 33, interval: 3, flight: 0.6, range: 10, radius: 3, duration: 3, tick: 0.5, heavyWeight: 5 },
-  stormwhip: { label: 'Fırtına Kırbacı', text: 'Çevrende tam tur döner, 3 düşmana sıçrar', damage: 45, push: 0.8, interval: 1, range: 4.5, arc: Math.PI * 2, jumps: 3, jumpsPerAmount: 1, jumpRange: 6, jumpDamage: 0.5 },
-  goldrings: { label: 'Simiiiiiiiiiiit', text: 'Can simitleri hiç durmadan döner, Aura sürer', damage: 30, push: 0.5, count: 3, turn: 2.4, distance: 2.2, radius: 0.9 },
+  inferno: { label: 'Molotof', text: 'Kalabalığa molotof atar, düştüğü yer 3 s yanar', damage: 29.7, interval: 3, flight: 0.6, range: 10, radius: 3, duration: 3, tick: 0.5, heavyWeight: 5 },
+  stormwhip: { label: 'Fırtına Kırbacı', text: 'Çevrende tam tur döner, 3 düşmana sıçrar', damage: 40.5, push: 0.8, interval: 1, range: 4.5, arc: Math.PI * 2, jumps: 3, jumpsPerAmount: 1, jumpRange: 6, jumpDamage: 0.5 },
+  goldrings: { label: 'Simiiiiiiiiiiit', text: 'Can simitleri hiç durmadan döner, Aura sürer', damage: 27, push: 0.5, count: 3, turn: 2.4, distance: 2.2, radius: 0.9 },
   // The net shrinks to this share of its size and takes everyone in it along.
-  stork: { label: 'Ak Leylek', text: 'Dev ağı kalabalığa bırakır, ağ herkesi ortasına toplar', damage: 50, interval: 3.4, range: 9, radius: 3.1, shrink: 0.55, duration: 1.7, tick: 0.5, out: 1, back: 0.9, rest: 1.7, height: 2.4 },
-  kurcer: { label: 'Kürçer', text: 'Zehirli kürek gider, döner, herkesi deler', damage: 44, push: 0.8, interval: 1.6, range: 9, reach: 8.5, out: 0.65, back: 0.7, curve: 1.2, radius: 1 },
+  stork: { label: 'Ak Leylek', text: 'Dev ağı kalabalığa bırakır, ağ herkesi ortasına toplar', damage: 45, interval: 3.4, range: 9, radius: 3.1, shrink: 0.55, duration: 1.7, tick: 0.5, out: 1, back: 0.9, rest: 1.7, height: 2.4 },
+  kurcer: { label: 'Kürçer', text: 'Zehirli kürek gider, döner, herkesi deler', damage: 39.6, push: 0.8, interval: 1.6, range: 9, reach: 8.5, out: 0.65, back: 0.7, curve: 1.2, radius: 1 },
 } as const;
 
 export const ENEMY_KINDS = ['walker', 'runner', 'weaver', 'tank', 'swarm', 'shielded', 'hive', 'boss', 'octopus', 'elite'] as const;

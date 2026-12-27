@@ -22,17 +22,17 @@ test.each([
   ['spark', 15],
   ['chain', 10],
   ['lightning', 15],
-  ['inferno', 66],
-  ['stormwhip', 45],
+  ['inferno', 59.4],
+  ['stormwhip', 40.5],
   ['orbit', 16],
   ['knife', 19],
   ['aura', 10],
   ['axe', 12],
-  ['goldrings', 37.5], // its aura is not counted here
-  ['kurcer', 62],
+  ['goldrings', 33.75], // its aura is not counted here
+  ['kurcer', 57],
   ['net', 11.3],
   ['pelican', 12],
-  ['stork', 58],
+  ['stork', 52],
 ] as const)('%s deals about %d DPS to a single target', (id, dps) => {
   const measured = damageIn12s(id) / 12;
   expect(measured).toBeGreaterThan(dps * 0.9);
