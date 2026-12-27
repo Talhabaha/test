@@ -114,7 +114,7 @@ export function prepareHud(): void {
 
 const ICON = 32;
 const WEAPON_FRAMES: Partial<Record<WeaponId, string>> = {
-  oil: 'bottle/12', spark: 'flare/14', chain: 'anchor/4', knife: 'dagger/14', axe: 'oar/14', inferno: 'keg/12', stormwhip: 'anchor/4', bladestorm: 'helm/0', axehalo: 'goldoar/14',
+  oil: 'bottle/12', spark: 'flare/14', chain: 'anchor/4', knife: 'dagger/14', axe: 'oar/14', inferno: 'keg/12', stormwhip: 'stormhookIcon', bladestorm: 'helm/0', axehalo: 'goldoar/14',
 };
 
 export const weaponIcon = (id: WeaponId): HTMLCanvasElement => canvasOf(ICON, ICON, (ctx) => {
@@ -139,13 +139,7 @@ export const weaponIcon = (id: WeaponId): HTMLCanvasElement => canvasOf(ICON, IC
   }
   if (!name) return;
   const f = frame(name);
-  const shown = drawFrame(ctx, name, Math.round((ICON - f.w) / 2), Math.round((ICON - f.h) / 2));
-  if (id === 'stormwhip') {
-    void shown.then(() => {
-      plot(ctx, BOLT, 0, 2);
-      plot(ctx, BOLT, 23, 11);
-    });
-  }
+  void drawFrame(ctx, name, Math.round((ICON - f.w) / 2), Math.round((ICON - f.h) / 2));
 });
 
 /** Head and shoulders of a character in their player color. */
