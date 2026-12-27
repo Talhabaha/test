@@ -1,0 +1,91 @@
+import { WEAPONS } from '../../shared/config.ts';
+import { damageEnemy } from './enemies.ts';
+import type { Stats } from './items.ts';
+import type { Bird, Enemy, OwnedWeapon, Player } from './types.ts';
+import { densest } from './weapons.ts';
+import type { World } from './world.ts';
+
+const EPS = 1e-9;
+const CIRCLE_SPEED = 0.5; // radians a second a resting bird drifts around its player
+
+type Place = { x: number; y: number };
+
+/** Moves a player's pelicans or storks: out to an enemy together, down on it or dropping the net, and back beside the player. */
+export function stepBirds(w: World, p: Player, owned: OwnedWeapon, stats: Stats, damage: number, dt: number): void {
+  const id = owned.id as 'pelican' | 'stork';
+  const c = WEAPONS[id];
+  const count = 1 + stats.amount;
+  const birds = (owned.birds ??= []);
+  const restPlace = (i: number): Place => {
+    const a = w.clock * CIRCLE_SPEED + (i / count) * Math.PI * 2;
+    return { x: p.x + Math.cos(a) * c.rest, y: p.y + Math.sin(a) * c.rest };
+  };
+  birds.length = Math.min(birds.length, count);
+  while (birds.length < count) {
+    const at = restPlace(birds.length);
+    birds.push({ ...at, height: c.height, angle: p.facing, carrying: id === 'stork', state: 'rest', time: 0, from: at, to: at });
+  }
+
+  owned.timer = Math.max(0, owned.timer - dt);
+  if (owned.timer <= EPS && birds.every((b) => b.state === 'rest') && send(w, p, id, birds)) owned.timer += c.interval * stats.cooldown;
+
+  birds.forEach((b, i) => {
+    const home = restPlace(i);
+    if (b.state === 'rest') {
+      Object.assign(b, home, { angle: p.facing });
+      return;
+    }
+    if (b.state === 'back') b.to = home;
+    else if (b.target && b.target.hp > 0) b.to = { x: b.target.x, y: b.target.y };
+    b.time += dt;
+    const part = Math.min(1, (b.time * stats.shotSpeed) / (b.state === 'out' ? c.out : c.back) + EPS);
+    b.x = b.from.x + (b.to.x - b.from.x) * part;
+    b.y = b.from.y + (b.to.y - b.from.y) * part;
+    b.angle = Math.atan2(b.to.y - b.from.y, b.to.x - b.from.x);
+    if (id === 'pelican') b.height = c.height * (b.state === 'out' ? 1 - part : part);
+    if (part < 1) return;
+    Object.assign(b, { time: 0, from: { x: b.x, y: b.y }, target: undefined });
+    if (b.state === 'back') {
+      b.state = 'rest';
+      b.carrying = id === 'stork';
+      return;
+    }
+    b.state = 'back';
+    b.carrying = false;
+    if (id === 'pelican') peck(w, p, b, stats, damage);
+    else dropNet(w, p, b, stats, damage);
+  });
+}
+
+/** Gives every bird a target of its own. Pelicans too many for the enemies follow the nearest; storks stay, as two nets on one crowd are wasted. */
+function send(w: World, p: Player, id: 'pelican' | 'stork', birds: Bird[]): boolean {
+  const { range, radius } = WEAPONS[id];
+  const near = w.grid.within(p, range);
+  let open = near;
+  if (near.length === 0) return false;
+  for (const b of birds) {
+    if (open.length === 0 && id === 'pelican') open = near;
+    const target: Enemy | undefined = id === 'stork'
+      ? densest(w, open, radius)
+      : open.reduce<Enemy | undefined>((best, e) => (!best || Math.hypot(e.x - p.x, e.y - p.y) < Math.hypot(best.x - p.x, best.y - p.y) ? e : best), undefined);
+    if (!target) break;
+    open = open.filter((e) => e !== target && Math.hypot(e.x - target.x, e.y - target.y) > radius * 1.5);
+    Object.assign(b, { state: 'out', time: 0, from: { x: b.x, y: b.y }, to: { x: target.x, y: target.y }, target });
+  }
+  return true;
+}
+
+function peck(w: World, p: Player, b: Bird, stats: Stats, damage: number): void {
+  const c = WEAPONS.pelican;
+  const radius = c.radius * stats.area;
+  for (const e of w.grid.within(b, radius)) damageEnemy(w, e, damage, p.x, p.y, p.id, c.push);
+  w.effects.push({ kind: 'land', x: b.x, y: b.y, radius, what: 'peck' });
+}
+
+function dropNet(w: World, p: Player, b: Bird, stats: Stats, damage: number): void {
+  const c = WEAPONS.stork;
+  const radius = c.radius * stats.area;
+  const life = c.duration * stats.duration;
+  w.zones.push({ id: w.nextId++, kind: 'stork', x: b.x, y: b.y, radius, life, tick: 0, every: c.tick, damage, owner: p.id, start: { radius, life } });
+  w.effects.push({ kind: 'land', x: b.x, y: b.y, radius, what: 'net' });
+}

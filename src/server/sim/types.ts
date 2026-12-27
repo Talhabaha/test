@@ -10,6 +10,25 @@ export interface OwnedWeapon {
   spin?: Spin;
   /** Weapon that went into this one and keeps working. */
   keeps?: OwnedWeapon;
+  /** Only for pelicans and storks. */
+  birds?: Bird[];
+}
+
+export interface Bird {
+  /** The point on the ground it is above. */
+  x: number;
+  y: number;
+  height: number;
+  /** Direction it flies in; at rest the one its player faces. */
+  angle: number;
+  /** The stork, while it has the net. */
+  carrying: boolean;
+  state: 'rest' | 'out' | 'back';
+  /** Seconds since it set off or turned back. */
+  time: number;
+  from: { x: number; y: number };
+  to: { x: number; y: number };
+  target?: Enemy;
 }
 
 export interface Spin {
@@ -78,6 +97,8 @@ export interface Enemy {
   spawnTimer: number;
   /** Seconds left standing still. */
   frozen: number;
+  /** Whose net it lies under, which holds it; null when free. Minibosses and the boss are never held. */
+  net: string | null;
   /** Seconds left walking slower. */
   wet: number;
   poison?: { left: number; next: number; damage: number; by: string };
@@ -112,7 +133,7 @@ export interface Shot {
 
 export interface Zone {
   id: number;
-  kind: 'oil' | 'inferno' | 'ink';
+  kind: 'oil' | 'inferno' | 'ink' | 'net' | 'stork';
   x: number;
   y: number;
   radius: number;
@@ -122,6 +143,8 @@ export interface Zone {
   every: number;
   damage: number;
   owner: string;
+  /** Size and seconds the stork's net began with; it shrinks from there. */
+  start?: { radius: number; life: number };
 }
 
 /** A bottle or barrel in the air; becomes its zone where it lands. */
@@ -131,7 +154,7 @@ export interface Thrown {
   /** Seconds in the air so far, and in all. */
   time: number;
   flight: number;
-  zone: Zone;
+  zone: Zone & { kind: Exclude<Zone['kind'], 'stork'> };
 }
 
 /** Something that flies to a player once they are close. */

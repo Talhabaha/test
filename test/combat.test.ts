@@ -30,6 +30,9 @@ test.each([
   ['axe', 12],
   ['goldrings', 37.5], // its aura is not counted here
   ['kurcer', 62],
+  ['net', 10],
+  ['pelican', 12],
+  ['stork', 58],
 ] as const)('%s deals about %d DPS to a single target', (id, dps) => {
   const measured = damageIn12s(id) / 12;
   expect(measured).toBeGreaterThan(dps * 0.9);

@@ -265,7 +265,7 @@ export class World {
       let damage = 0;
       const touching = this.grid.within(p, PLAYER.radius);
       for (const e of touching) {
-        if (e.frozen <= 1e-9) damage = Math.max(damage, ENEMIES[e.kind].contact * (e.elite ? ELITE.contact : 1));
+        if (e.frozen <= 1e-9 && !e.net) damage = Math.max(damage, ENEMIES[e.kind].contact * (e.elite ? ELITE.contact : 1));
       }
       if (damage === 0) continue;
       p.hurtTimer = PLAYER.contactInterval;

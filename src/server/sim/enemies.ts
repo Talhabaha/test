@@ -1,5 +1,5 @@
 import {
-  BOSS, CRITS_SHOWN, ELITE, ENEMIES, ENEMY_HP_GROWTH, GOLD, HIT_FLASH_PAUSE, HIT_FLASH_SECONDS, ITEMS, KNOCKBACK, MINIBOSS, MINIBOSS_WAVES, PACKS, POISON, POWER_DROP_CHANCE, RUN, SHARKS, SPAWN, WAVES, WAVE_SECONDS, WEAVER, WET,
+  BOSS, CHARACTERS, CRITS_SHOWN, ELITE, ENEMIES, ENEMY_HP_GROWTH, GOLD, HIT_FLASH_PAUSE, HIT_FLASH_SECONDS, ITEMS, KNOCKBACK, MINIBOSS, MINIBOSS_WAVES, PACKS, POISON, POWER_DROP_CHANCE, RUN, SHARKS, SPAWN, WAVES, WAVE_SECONDS, WEAVER, WET,
   type EnemyKind, type Wave, type WaveKind,
 } from '../../shared/config.ts';
 import { addCoin, addGem, dropChest } from './pickups.ts';
@@ -17,7 +17,7 @@ export function spawnEnemy(
   const enemy: Enemy = {
     id: w.nextId++, kind, elite: opts.elite ?? false, x, y, hp, maxHp: hp, age: 0, facing: 0,
     loot: opts.loot ?? true, owner: opts.owner ?? null, hit: -HIT_FLASH_PAUSE, steady: 0, spawnTimer: MINIBOSS.hiveInterval,
-    frozen: 0, wet: 0, slide: 0, damagedBy: new Set(),
+    frozen: 0, net: null, wet: 0, slide: 0, damagedBy: new Set(),
   };
   w.enemies.push(enemy);
   return enemy;
@@ -50,7 +50,7 @@ export function damageEnemy(w: World, e: Enemy, amount: number, fromX: number, f
     w.kills++;
     w.effects.push({ kind: 'kill', x: e.x, y: e.y, enemy: e.kind, elite: e.elite, angle });
     dropLoot(w, e);
-  } else if (push > 0 && e.steady <= 1e-9 && e.kind !== 'boss' && e.frozen <= 1e-9) {
+  } else if (push > 0 && e.steady <= 1e-9 && e.kind !== 'boss' && e.frozen <= 1e-9 && !e.net) {
     const share = e.kind === 'tank' ? KNOCKBACK.tank : ENEMIES[e.kind].heavy ? KNOCKBACK.miniboss : 1;
     e.push = { x: Math.cos(angle), y: Math.sin(angle), left: Math.min(KNOCKBACK.max, push) * share };
     e.steady = KNOCKBACK.pause;
@@ -86,7 +86,8 @@ export function dropLoot(w: World, e: Enemy, powers = true): void {
   }
   const xp = ENEMIES[e.kind].xp;
   if (!e.loot || xp === 0) return;
-  addGem(w, e.x, e.y, xp * (e.elite ? ELITE.xp : 1), e.elite ? 'elite' : 'normal');
+  const catcher = e.net ? w.players.get(e.net) : undefined;
+  addGem(w, e.x, e.y, xp * (e.elite ? ELITE.xp : 1) * (1 + (catcher ? CHARACTERS[catcher.character].netXp : 0)), e.elite ? 'elite' : 'normal');
   addCoin(w, e.x, e.y, GOLD.perEnemy * (e.elite ? ELITE.gold : 1));
   dropChest(w, e.x, e.y);
   if (w.rng() < (e.elite ? ELITE.packChance : PACKS.dropChance)) w.packs.push({ x: e.x, y: e.y, kind: 'small' });
@@ -276,6 +277,7 @@ export function stepEnemies(w: World, dt: number): void {
       e.frozen -= dt;
       continue;
     }
+    if (e.net) continue;
     e.age += dt;
     e.steady = Math.max(0, e.steady - dt);
     const pace = e.wet > 1e-9 ? dt * WET.speed : dt;

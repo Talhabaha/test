@@ -42,7 +42,7 @@ export const PLAYER = {
 /** [code] An attracted gem speeds up until it touches the player, so nobody outruns it. */
 export const GEM = { startSpeed: 4, acceleration: 30, touch: 0.6 };
 
-export const CHARACTER_IDS = ['guardian', 'marksman', 'alchemist', 'pirate'] as const;
+export const CHARACTER_IDS = ['guardian', 'marksman', 'alchemist', 'pirate', 'fisher'] as const;
 export type CharacterId = (typeof CHARACTER_IDS)[number];
 
 export interface CharacterConfig {
@@ -54,17 +54,20 @@ export interface CharacterConfig {
   area: number;
   /** Chance that a chest gives this character a second item. */
   secondItem: number;
+  /** Share of XP added to enemies that die in this character's net. */
+  netXp: number;
 }
 
 export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
-  guardian: { label: 'Harry', perk: 'Yüksek can (140)', weapon: 'chain', hp: 140, cooldown: 1, area: 1, secondItem: 0 },
-  marksman: { label: 'Flappy', perk: 'Bekleme süresi -%10', weapon: 'spark', hp: 100, cooldown: 0.9, area: 1, secondItem: 0 },
-  alchemist: { label: 'Don', perk: 'Etki alanı +%15', weapon: 'oil', hp: 100, cooldown: 1, area: 1.15, secondItem: 0 },
-  pirate: { label: 'Korsan', perk: 'Sandıktan %5 ihtimalle 2 item', weapon: 'knife', hp: 100, cooldown: 1, area: 1, secondItem: 0.05 },
+  guardian: { label: 'Harry', perk: 'Yüksek can (140)', weapon: 'chain', hp: 140, cooldown: 1, area: 1, secondItem: 0, netXp: 0 },
+  marksman: { label: 'Flappy', perk: 'Bekleme süresi -%10', weapon: 'spark', hp: 100, cooldown: 0.9, area: 1, secondItem: 0, netXp: 0 },
+  alchemist: { label: 'Don', perk: 'Etki alanı +%15', weapon: 'oil', hp: 100, cooldown: 1, area: 1.15, secondItem: 0, netXp: 0 },
+  pirate: { label: 'Korsan', perk: 'Sandıktan %5 ihtimalle 2 item', weapon: 'knife', hp: 100, cooldown: 1, area: 1, secondItem: 0.05, netXp: 0 },
+  fisher: { label: 'Balıkçı', perk: 'Ağda ölenler +%5 XP verir', weapon: 'net', hp: 100, cooldown: 1, area: 1, secondItem: 0, netXp: 0.05 },
 };
 
-export const BASE_WEAPON_IDS = ['oil', 'spark', 'chain', 'lightning', 'orbit', 'knife', 'aura', 'axe'] as const;
-export const EVOLVED_WEAPON_IDS = ['inferno', 'stormwhip', 'goldrings', 'kurcer'] as const;
+export const BASE_WEAPON_IDS = ['oil', 'spark', 'chain', 'lightning', 'orbit', 'knife', 'aura', 'axe', 'net', 'pelican'] as const;
+export const EVOLVED_WEAPON_IDS = ['inferno', 'stormwhip', 'goldrings', 'kurcer', 'stork'] as const;
 export type BaseWeaponId = (typeof BASE_WEAPON_IDS)[number];
 export type EvolvedWeaponId = (typeof EVOLVED_WEAPON_IDS)[number];
 export type WeaponId = BaseWeaponId | EvolvedWeaponId;
@@ -78,6 +81,7 @@ export const EVOLUTIONS: { from: readonly [BaseWeaponId, BaseWeaponId]; to: Evol
   { from: ['chain', 'lightning'], to: 'stormwhip' },
   { from: ['aura', 'orbit'], to: 'goldrings' },
   { from: ['knife', 'axe'], to: 'kurcer' },
+  { from: ['net', 'pelican'], to: 'stork' },
 ];
 
 /** Hits by the hook and the storm whip wet enemies, bosses excepted. speed = share of their pace left. */
@@ -115,9 +119,14 @@ export const WEAPONS = {
   knife: { label: 'Hançer', text: 'En yakın düşmana hızlı atış, 3 s zehirler', damage: 8, push: 0.3, interval: 0.6, range: 14, speed: 18, radius: 0.2, life: 0.9 },
   aura: { label: 'Aura', text: 'Yakın çevrene sürekli hasar', damage: 4, interval: 0.5, radius: 2.2 },
   axe: { label: 'Kürek', text: 'Yukarı atılır, düşerken düşmanları deler', damage: 24, push: 0.8, interval: 2, range: 8, speed: 14, gravity: 22, maxSideSpeed: 7, radius: 0.6, life: 2 },
+  net: { label: 'Balık Ağı', text: 'Kalabalığa ağ atar, altındakileri 1,5 s tutar', damage: 7, interval: 2.8, flight: 0.45, range: 6, radius: 2, duration: 1.5, tick: 0.5 },
+  // Birds rest beside the player at a height, fly out, hit or drop their net, and fly back; interval is from start to start.
+  pelican: { label: 'Pelikan', text: 'Yanında uçar, en yakın düşmana dalar', damage: 18, push: 0.4, interval: 1.5, range: 8, radius: 0.8, out: 0.3, back: 0.55, rest: 1.7, height: 1.5 },
   inferno: { label: 'Cehennem Çuvaldızı', text: 'Kalabalığa yağ fıçısı atar, düştüğü yer 3 s yanar', damage: 33, interval: 3, flight: 0.6, range: 10, radius: 3, duration: 3, tick: 0.5, heavyWeight: 5 },
   stormwhip: { label: 'Fırtına Kırbacı', text: 'Çevrende tam tur döner, 3 düşmana sıçrar', damage: 60, push: 0.8, interval: 1, range: 4.5, arc: Math.PI * 2, jumps: 3, jumpsPerAmount: 1, jumpRange: 6, jumpDamage: 0.5 },
   goldrings: { label: 'Simiiiiiiiiiiit', text: 'Can simitleri hiç durmadan döner, Aura sürer', damage: 30, push: 0.5, count: 3, turn: 2.4, distance: 2.2, radius: 0.9 },
+  // The net shrinks to this share of its size and takes everyone in it along.
+  stork: { label: 'Ak Leylek', text: 'Dev ağı kalabalığa bırakır, ağ herkesi ortasına toplar', damage: 50, interval: 3.4, range: 9, radius: 3.1, shrink: 0.55, duration: 1.7, tick: 0.5, out: 1, back: 0.9, rest: 1.7, height: 2.4 },
   kurcer: { label: 'Kürçer', text: 'Zehirli kürek gider, döner, herkesi deler', damage: 44, push: 0.8, interval: 1.6, range: 9, reach: 8.5, out: 0.65, back: 0.7, curve: 1.2, radius: 1 },
 } as const;
 

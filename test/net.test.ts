@@ -1,0 +1,155 @@
+import { expect, test } from 'vitest';
+import { CHARACTERS, DT, WEAPONS, type ItemId, type WeaponId } from '../src/shared/config.ts';
+import { damageEnemy } from '../src/server/sim/enemies.ts';
+import { gainWeapon } from '../src/server/sim/progression.ts';
+import type { Enemy } from '../src/server/sim/types.ts';
+import { addEnemy, makeWorld, player, run } from './helpers.ts';
+
+const { net: NET, pelican: PELICAN, stork: STORK } = WEAPONS;
+
+function armed(id: WeaponId, items: Partial<Record<ItemId, number>> = {}, character: 'fisher' | 'guardian' = 'guardian') {
+  const w = makeWorld(1, { character });
+  w.chests = [];
+  const p = player(w, 0);
+  p.weapons = [{ id, level: 1, timer: 0 }];
+  p.items = items;
+  p.maxHp = p.hp = 1e6;
+  return { w, p };
+}
+
+const steps = (seconds: number) => Math.round(seconds / DT);
+const place = (e: Enemy) => [e.x, e.y];
+
+test('the net flies onto the densest crowd, holds it and hurts it a few times', () => {
+  const { w, p } = armed('net');
+  p.weapons[0]!.timer = 0;
+  addEnemy(w, 'tank', -2.5, 0, 1000); // nearer, but alone
+  const crowd = [0, 1, 2].map((i) => addEnemy(w, 'tank', 5, i * 1.7 - 1.7, 1000));
+  run(w, NET.flight + DT);
+  expect(w.zones.map((z) => z.kind)).toEqual(['net']);
+  const at = crowd.map(place);
+  run(w, 1);
+  crowd.forEach((e, i) => expect(Math.hypot(e.x - at[i]![0]!, e.y - at[i]![1]!)).toBeLessThan(0.05));
+  run(w, NET.duration - 1);
+  expect(crowd.map((e) => 1000 - e.hp)).toEqual(crowd.map(() => 4 * NET.damage));
+  expect(w.zones).toEqual([]);
+  run(w, 0.5);
+  expect(crowd[1]!.x).toBeLessThan(at[1]![0]!); // walks again
+});
+
+test('who is in the net neither bites nor flies off when hit, minibosses do both', () => {
+  const { w, p } = armed('net');
+  const near = addEnemy(w, 'tank', 1, 0, 1e4);
+  run(w, NET.flight + 2 * DT);
+  const hp = p.hp;
+  const at = near.x;
+  damageEnemy(w, near, 1, 0, 0, 'p0', 0.8);
+  run(w, 1);
+  expect([p.hp, near.x]).toEqual([hp, at]);
+
+  const big = armed('net');
+  const hive = addEnemy(big.w, 'elite', 4, 0, 1e4);
+  run(big.w, NET.flight + DT);
+  const before = hive.x;
+  run(big.w, 0.5);
+  expect(hive.hp).toBeLessThan(1e4);
+  expect(hive.x).toBeLessThan(before);
+});
+
+test('swarms get stuck in the net too', () => {
+  const { w } = armed('net');
+  const e = addEnemy(w, 'swarm', 4, 0, 1e4);
+  e.facing = Math.PI;
+  run(w, NET.flight + 2 * DT);
+  const at = e.x;
+  run(w, 0.5);
+  expect(e.x).toBe(at);
+});
+
+test('with two nets the second one goes to another crowd', () => {
+  const { w } = armed('net', { amount: 1 });
+  addEnemy(w, 'tank', 5, 0, 1000);
+  addEnemy(w, 'tank', -5, 0, 1000);
+  run(w, NET.flight + DT);
+  expect(w.zones.map((z) => Math.sign(z.x)).sort()).toEqual([-1, 1]);
+});
+
+test('the fisher gets a little more XP from what dies in the net, and only there', () => {
+  const xpOf = (character: 'fisher' | 'guardian', caught: boolean) => {
+    const { w } = armed('net', {}, character);
+    const e = addEnemy(w, 'tank', 5, 0, 1000);
+    if (caught) run(w, NET.flight + 2 * DT);
+    else player(w, 0).weapons = [];
+    run(w, DT);
+    damageEnemy(w, e, 1e5, 0, 0, 'p0');
+    return w.gems[0]!.xp;
+  };
+  const plain = xpOf('guardian', true);
+  expect(xpOf('fisher', false)).toBe(plain);
+  expect(xpOf('fisher', true)).toBeCloseTo(plain * 1.05, 8);
+  expect(CHARACTERS.fisher).toMatchObject({ weapon: 'net', netXp: 0.05 });
+});
+
+test('the pelican rests beside its player, dives on the nearest enemy and comes back', () => {
+  const { w, p } = armed('pelican');
+  run(w, DT);
+  const bird = p.weapons[0]!.birds![0]!;
+  expect(Math.hypot(bird.x - p.x, bird.y - p.y)).toBeCloseTo(PELICAN.rest, 5);
+  expect(bird.height).toBe(PELICAN.height);
+  addEnemy(w, 'tank', -6, 0, 1000);
+  const near = addEnemy(w, 'tank', 4, 0, 1000);
+  run(w, PELICAN.out + 2 * DT);
+  expect(near.hp).toBe(1000 - PELICAN.damage);
+  expect(bird.height).toBeLessThan(0.5);
+  run(w, PELICAN.back);
+  expect(bird.height).toBe(PELICAN.height);
+  expect(Math.hypot(bird.x - p.x, bird.y - p.y)).toBeCloseTo(PELICAN.rest, 5);
+});
+
+test('a dive hits a small group once each and follows an enemy that walks', () => {
+  const { w } = armed('pelican');
+  const group = [addEnemy(w, 'runner', 5, 0, 1000), addEnemy(w, 'runner', 5, 0.5, 1000)];
+  run(w, PELICAN.out + 2 * DT);
+  expect(group.map((e) => 1000 - e.hp)).toEqual([PELICAN.damage, PELICAN.damage]);
+});
+
+test('the pelican dives as often as its interval says, sooner with less cooldown; more shots are more birds', () => {
+  const total = (items: Partial<Record<ItemId, number>>) => {
+    const { w } = armed('pelican', items);
+    const e = addEnemy(w, 'tank', 3, 0, 1e6);
+    for (let i = 0; i < steps(15); i++) {
+      Object.assign(e, { x: 3, y: 0, push: undefined });
+      w.step();
+    }
+    return (1e6 - e.hp) / PELICAN.damage;
+  };
+  expect(Math.abs(total({}) - 15 / PELICAN.interval)).toBeLessThanOrEqual(1);
+  expect(total({ cooldown: 5 })).toBeGreaterThan(total({}) * 1.4);
+  expect(total({ amount: 1 })).toBeGreaterThan(total({}) * 1.8);
+});
+
+test('net and pelican become the stork at level 3', () => {
+  const { p } = armed('net');
+  p.weapons[0]!.level = 3;
+  for (let i = 0; i < 3; i++) gainWeapon(p, 'pelican');
+  expect(p.weapons.map((o) => o.id)).toEqual(['stork']);
+});
+
+test('the stork carries a net to the crowd, which pulls everyone to its middle', () => {
+  const { w, p } = armed('stork');
+  const crowd = [-2, 0, 2].map((y) => addEnemy(w, 'walker', 6, y, 1e4));
+  run(w, 2 * DT);
+  const bird = p.weapons[0]!.birds![0]!;
+  expect(bird.carrying).toBe(true);
+  run(w, STORK.out);
+  expect(bird.carrying).toBe(false);
+  const zone = w.zones[0]!;
+  expect(zone.kind).toBe('stork');
+  const spread = () => Math.abs(crowd[0]!.y - crowd[2]!.y);
+  const before = spread();
+  run(w, STORK.duration - 4 * DT);
+  expect(spread()).toBeLessThan(before * 0.75);
+  expect(zone.radius).toBeLessThan(STORK.radius * 0.65);
+  for (const e of crowd) expect(Math.hypot(e.x - zone.x, e.y - zone.y)).toBeLessThan(zone.radius + 0.8);
+  for (const e of crowd) expect(1e4 - e.hp).toBeGreaterThanOrEqual(3 * STORK.damage);
+});

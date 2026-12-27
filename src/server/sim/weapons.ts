@@ -1,9 +1,10 @@
 import {
   ENEMIES, PLAYER, POISON, WEAPONS, WET, WEAPON_DAMAGE_PER_LEVEL, type WeaponId,
 } from '../../shared/config.ts';
+import { stepBirds } from './birds.ts';
 import { damageEnemy, poison } from './enemies.ts';
 import { statsOf, type Stats } from './items.ts';
-import type { Enemy, OwnedWeapon, Player, Shot, Zone } from './types.ts';
+import type { Enemy, OwnedWeapon, Player, Shot, Thrown, Zone } from './types.ts';
 import type { World } from './world.ts';
 
 const EPS = 1e-9;
@@ -31,6 +32,10 @@ export function stepWeapons(w: World, dt: number): void {
         stepOrbit(w, p, owned, stats, dt);
         continue;
       }
+      if (owned.id === 'pelican' || owned.id === 'stork') {
+        stepBirds(w, p, owned, stats, damageOf(owned, stats), dt);
+        continue;
+      }
       owned.timer = Math.max(0, owned.timer - dt);
       // Without a target the weapon stays loaded.
       if (owned.timer > EPS || !fire(w, p, owned, stats)) continue;
@@ -49,7 +54,7 @@ const byDistance = (from: { x: number; y: number }, enemies: Enemy[]) => [...ene
 function fire(w: World, p: Player, owned: OwnedWeapon, stats: Stats): boolean {
   const damage = damageOf(owned, stats);
   const count = 1 + stats.amount;
-  switch (owned.id as Exclude<WeaponId, 'orbit' | 'goldrings'>) {
+  switch (owned.id as Exclude<WeaponId, 'orbit' | 'goldrings' | 'pelican' | 'stork'>) {
     case 'spark': {
       const c = WEAPONS.spark;
       const targets = byDistance(p, w.grid.within(p, c.range));
@@ -79,6 +84,22 @@ function fire(w: World, p: Player, owned: OwnedWeapon, stats: Stats): boolean {
         throwAt(w, p, target, c.flight, { kind: 'oil', radius, life: c.duration * stats.duration, tick: c.tick, damage });
       }
       return true;
+    }
+    case 'net': {
+      const c = WEAPONS.net;
+      const radius = c.radius * stats.area;
+      const near = w.grid.within(p, c.range);
+      let open = near.filter((e) => !e.net); // those already held can wait
+      if (open.length === 0) open = near;
+      let threw = false;
+      for (let i = 0; i < count; i++) {
+        const target = densest(w, open, c.radius);
+        if (!target) break;
+        open = open.filter((e) => distance(e, target) > radius * 1.5);
+        throwAt(w, p, target, c.flight, { kind: 'net', radius, life: c.duration * stats.duration, tick: c.tick, damage });
+        threw = true;
+      }
+      return threw;
     }
     case 'inferno': {
       const c = WEAPONS.inferno;
@@ -242,7 +263,7 @@ function stepOrbit(w: World, p: Player, owned: OwnedWeapon, stats: Stats, dt: nu
 }
 
 /** Throws a bottle or barrel to where the enemy will have walked by then. */
-function throwAt(w: World, p: Player, target: Enemy, flight: number, zone: Pick<Zone, 'kind' | 'radius' | 'life' | 'tick' | 'damage'>): void {
+function throwAt(w: World, p: Player, target: Enemy, flight: number, zone: Pick<Thrown['zone'], 'kind' | 'radius' | 'life' | 'tick' | 'damage'>): void {
   const d = distance(p, target);
   const lead = ENEMIES[target.kind].heavy || target.frozen > 0 ? 0 : Math.min(d * 0.5, ENEMIES[target.kind].speed * flight);
   const x = target.x + ((p.x - target.x) / (d || 1)) * lead;
@@ -254,7 +275,7 @@ export function stepThrown(w: World, dt: number): void {
   for (const t of w.thrown) {
     t.time += dt;
     if (t.time < t.flight - EPS) continue;
-    if (t.zone.kind === 'oil') t.zone.tick = 0; // the breaking bottle hurts at once
+    if (t.zone.kind === 'oil' || t.zone.kind === 'net') t.zone.tick = 0; // these hurt as they land
     if (t.zone.kind === 'ink') {
       for (const p of w.standing()) if (distance(p, t.zone) <= t.zone.radius) w.hurtPlayer(p, t.zone.damage);
     }
@@ -264,7 +285,7 @@ export function stepThrown(w: World, dt: number): void {
   w.thrown = w.thrown.filter((t) => t.time < t.flight - EPS);
 }
 
-function densest(w: World, candidates: Enemy[], radius: number): Enemy | undefined {
+export function densest(w: World, candidates: Enemy[], radius: number): Enemy | undefined {
   let best: Enemy | undefined;
   let bestScore = -1;
   for (const c of candidates) {
@@ -275,9 +296,27 @@ function densest(w: World, candidates: Enemy[], radius: number): Enemy | undefin
   return best;
 }
 
+/** Keeps the enemies under a net where they are; the stork's net shrinks and takes them along. */
+function hold(w: World, z: Zone): void {
+  const before = z.radius;
+  if (z.start) {
+    const gone = 1 - Math.max(0, z.life) / z.start.life;
+    z.radius = z.start.radius * (1 - (1 - WEAPONS.stork.shrink) * gone);
+  }
+  const pull = z.radius / before;
+  for (const e of w.grid.within(z, before)) {
+    if (ENEMIES[e.kind].heavy) continue;
+    e.net = z.owner;
+    e.x = z.x + (e.x - z.x) * pull;
+    e.y = z.y + (e.y - z.y) * pull;
+  }
+}
+
 export function stepZones(w: World, dt: number): void {
+  for (const e of w.enemies) e.net = null;
   for (const z of w.zones) {
     z.life -= dt;
+    if (z.kind === 'net' || z.kind === 'stork') hold(w, z);
     z.tick -= dt;
     if (z.tick > EPS || z.kind === 'ink') continue;
     z.tick += z.every;
