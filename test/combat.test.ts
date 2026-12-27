@@ -63,6 +63,17 @@ test('storm whip jumps to 6 more enemies for half damage', () => {
   expect(others.map((e) => e.hp)).toEqual([50, 50, 50, 50, 50, 50, 80]);
 });
 
+test('more shots give the storm whip more jumps, not a second turn', () => {
+  const w = makeWorld(1);
+  player(w, 0).weapons = [{ id: 'stormwhip', level: 1, timer: 0 }];
+  player(w, 0).items = { amount: 1 };
+  const near = addEnemy(w, 'tank', 3, 0, 100);
+  const others = Array.from({ length: 9 }, (_, i) => addEnemy(w, 'tank', 6 + i * 0.3, 0, 80));
+  run(w, 0.05);
+  expect(near.hp).toBe(40);
+  expect(others.filter((e) => e.hp === 50)).toHaveLength(8);
+});
+
 test('storm whip swings all the way around', () => {
   const w = makeWorld(1);
   player(w, 0).weapons = [{ id: 'stormwhip', level: 1, timer: 0 }];

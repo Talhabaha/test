@@ -109,7 +109,7 @@ export const WEAPONS = {
   aura: { label: 'Aura', text: 'Yakın çevrene sürekli hasar', damage: 4, interval: 0.5, radius: 2.2 },
   axe: { label: 'Balta', text: 'Yukarı atılır, düşerken düşmanları deler', damage: 24, push: 0.8, interval: 2, range: 8, speed: 14, gravity: 22, maxSideSpeed: 7, radius: 0.6, life: 2 },
   inferno: { label: 'Cehennem Çuvaldızı', text: 'Kalabalığa yağ fıçısı atar, düştüğü yer 3 s yanar', damage: 33, interval: 3, flight: 0.6, range: 10, radius: 3, duration: 3, tick: 0.5, heavyWeight: 5 },
-  stormwhip: { label: 'Fırtına Kırbacı', text: 'Çevrende tam tur döner, 6 düşmana sıçrar', damage: 60, push: 0.8, interval: 1, range: 4.5, arc: Math.PI * 2, jumps: 6, jumpRange: 6, jumpDamage: 0.5 },
+  stormwhip: { label: 'Fırtına Kırbacı', text: 'Çevrende tam tur döner, 6 düşmana sıçrar', damage: 60, push: 0.8, interval: 1, range: 4.5, arc: Math.PI * 2, jumps: 6, jumpsPerAmount: 2, jumpRange: 6, jumpDamage: 0.5 },
   bladestorm: { label: 'Simiiiiiiiiiiit', text: 'Çevrende döner, 2 s\'de bir dışarı zıpkın atar', damage: 24, push: 0.5, count: 4, turn: 2.4, distance: 2.2, radius: 0.9, interval: 2, range: 10, throwDamage: 2, throwRadius: 0.35, speed: 16, life: 0.8 },
   axehalo: { label: 'Kıyım Halesi', text: 'Baltalar genişleyen sarmalda döner, Aura sürer', damage: 44, push: 0.8, interval: 0.8, range: 7, count: 5, reach: 6, speed: 6, turn: 2.1, radius: 0.8 },
 } as const;

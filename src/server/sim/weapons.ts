@@ -185,11 +185,11 @@ function fire(w: World, p: Player, owned: OwnedWeapon, stats: Stats): boolean {
       return sweeps(w, p, WEAPONS.chain, stats.area, damage, count) !== null;
     case 'stormwhip': {
       const c = WEAPONS.stormwhip;
-      const hits = sweeps(w, p, c, stats.area, damage, count);
+      const hits = sweeps(w, p, c, stats.area, damage, 1);
       if (!hits) return false;
       const source = nearest(p, hits);
       if (!source) return true;
-      const next = byDistance(source, w.grid.within(source, c.jumpRange * stats.area).filter((e) => !hits.includes(e))).slice(0, c.jumps);
+      const next = byDistance(source, w.grid.within(source, c.jumpRange * stats.area).filter((e) => !hits.includes(e))).slice(0, c.jumps + c.jumpsPerAmount * stats.amount);
       for (const e of next) {
         damageEnemy(w, e, damage * c.jumpDamage, source.x, source.y, p.id, c.push);
         w.effects.push({ kind: 'jump', x: source.x, y: source.y, toX: e.x, toY: e.y });
