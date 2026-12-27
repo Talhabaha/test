@@ -251,7 +251,7 @@ export const ITEMS = {
   health: { label: 'Can', text: '+%10 maksimum can', step: 0.1, max: 5 },
   speed: { label: 'Hareket hızı', text: '+%5 hız', step: 0.05, max: 3 },
   pickup: { label: 'Toplama mesafesi', text: '+%20 mesafe', step: 0.2, max: 2 },
-  regen: { label: 'Balık Çorbası', text: 'saniyede +%1 can', step: 0.01, max: 3 }, // share of max HP per second, a little every tick; not a Vampire Survivors value
+  regen: { label: 'Balık Çorbası', text: 'saniyede +%0,5 can', step: 0.005, max: 3 }, // share of max HP per second, a little every tick; not a Vampire Survivors value
   // The five below are our own ideas and numbers.
   treasure: { label: 'Define Haritası', text: '+%10 altın', step: 0.1, max: 2 },
   thorns: { label: 'Kirpi Balığı', text: 'değen düşmana 8 hasar', step: 8, max: 3 }, // to everything touching, each time contact hurts
