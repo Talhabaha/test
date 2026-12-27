@@ -209,7 +209,7 @@ let shownCards = '';
 let shownAt = 0;
 const TAP_GUARD_MS = 350; // a thumb landing to steer must not pick the card that just appeared there
 
-export function renderCards(snap: Snapshot, onPick: (index: number) => void): void {
+export function renderCards(snap: Snapshot, onPick: (index: number) => void, onReroll: () => void): void {
   const { choice } = snap;
   $('cards').hidden = !choice;
   if (!choice) {
@@ -222,6 +222,13 @@ export function renderCards(snap: Snapshot, onPick: (index: number) => void): vo
   if (key === shownCards) return; // rebuilding every tick would swallow clicks
   if (!shownCards) shownAt = performance.now();
   shownCards = key;
+  const reroll = $<HTMLButtonElement>('reroll');
+  reroll.textContent = `Kartları yenile (${choice.rerolls})`;
+  reroll.disabled = choice.picked !== null || choice.rerolls === 0;
+  reroll.onclick = () => {
+    if (performance.now() - shownAt > TAP_GUARD_MS) onReroll();
+    reroll.blur();
+  };
   $('card-list').replaceChildren(
     ...choice.cards.map(([id, level], i) => {
       const evolution = EVOLUTIONS.find((e) => e.from.includes(id))!;

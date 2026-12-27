@@ -2,7 +2,7 @@ import { BOSS, ENEMIES, ENEMY_KINDS, MINIBOSS, ITEM_IDS, PLAYER, POWER_IDS, VIEW
 import { LANDINGS, COORD_SCALE, ENEMY_FROZEN_FLAG, ENEMY_HIT_FLAG, ENEMY_POISON_FLAG, ENEMY_WET_FLAG, PLAYER_STATUS, SHOT_LOOKS, type Snapshot, type TeamMessage } from '../shared/protocol.ts';
 import { statsOf } from './sim/items.ts';
 import { chestPrice } from './sim/pickups.ts';
-import { xpNeeded } from './sim/progression.ts';
+import { rerollsLeft, xpNeeded } from './sim/progression.ts';
 import type { Enemy, Player, Zone } from './sim/types.ts';
 import { activeWeapons, orbiters } from './sim/weapons.ts';
 import type { World } from './sim/world.ts';
@@ -127,7 +127,7 @@ export function buildSnapshot(w: World, viewerId: string, tick: number, portrait
     const choice = w.choices.get(viewerId);
     if (choice && viewer) {
       const levelOf = (id: string) => viewer.weapons.find((o) => o.id === id)?.level ?? 0;
-      snap.choice = { picked: choice.picked, rerolls: viewer.rerolls, cards: choice.cards.map((id) => [id, levelOf(id) + 1]) };
+      snap.choice = { picked: choice.picked, rerolls: rerollsLeft(viewer, choice), cards: choice.cards.map((id) => [id, levelOf(id) + 1]) };
     }
   }
   return snap;

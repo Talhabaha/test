@@ -34,6 +34,7 @@ button[aria-pressed='true'] { border-color: var(--accent); background: #3a3120; 
 #characters span, #card-list span { color: var(--muted); font-size: 14px; }
 #cards { top: auto; bottom: 24px; translate: -50% 0; }
 #cards h2 { font-size: 18px; }
+#reroll { display: block; margin: 10px auto 0; }
 #cards-left { color: var(--accent); font-variant-numeric: tabular-nums; }
 #lobby-team { display: grid; gap: 4px; }
 

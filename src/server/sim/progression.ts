@@ -1,7 +1,7 @@
 import {
   BASE_WEAPON_IDS, EVOLUTIONS, EVOLVE_LEVEL, PLAYER, RUN, WEAPON_MAX_LEVEL, type BaseWeaponId,
 } from '../../shared/config.ts';
-import type { Player } from './types.ts';
+import type { Choice, Player } from './types.ts';
 import type { World } from './world.ts';
 
 export function xpNeeded(w: World): number {
@@ -48,12 +48,18 @@ function shuffle<T>(items: T[], rng: () => number): T[] {
   return items;
 }
 
-/** Up to 3 distinct cards; one of them is an owned weapon or the partner of one, if any is left. */
-export function drawCards(p: Player, rng: () => number): BaseWeaponId[] {
-  const pool = shuffle(offerable(p), rng);
+/** Up to 3 distinct cards; one of them is an owned weapon or the partner of one, if any is left. Those in seen come only if nothing else is. */
+export function drawCards(p: Player, rng: () => number, seen: BaseWeaponId[] = []): BaseWeaponId[] {
+  const offer = offerable(p);
+  const pool = [...shuffle(offer.filter((id) => !seen.includes(id)), rng), ...shuffle(offer.filter((id) => seen.includes(id)), rng)];
   const related = pool.find((id) => levelOf(p, id) > 0 || evolutionOf(id)?.from.some((part) => levelOf(p, part) > 0));
   const ordered = related ? [related, ...pool.filter((id) => id !== related)] : pool;
   return shuffle(ordered.slice(0, RUN.cardsPerLevelUp), rng);
+}
+
+/** How often this player may still ask for other cards; 0 when there are none. */
+export function rerollsLeft(p: Player, choice: Choice): number {
+  return offerable(p).some((id) => !choice.cards.includes(id)) ? p.rerolls : 0;
 }
 
 /** Index of the card that leaves the fewest level-ups to an evolution. */

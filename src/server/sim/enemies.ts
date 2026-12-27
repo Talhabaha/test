@@ -1,5 +1,5 @@
 import {
-  BOSS, ENEMIES, ENEMY_HP_GROWTH, GOLD, HIT_FLASH_PAUSE, HIT_FLASH_SECONDS, KNOCKBACK, MINIBOSS, MINIBOSS_WAVES, PACKS, POISON, POWER_DROP_CHANCE, RUN, SPAWN, WAVES, WAVE_SECONDS, WEAVER, WET,
+  BOSS, ELITES, ENEMIES, ENEMY_HP_GROWTH, GOLD, HIT_FLASH_PAUSE, HIT_FLASH_SECONDS, KNOCKBACK, MINIBOSS, MINIBOSS_WAVES, PACKS, POISON, POWER_DROP_CHANCE, RUN, SPAWN, WAVES, WAVE_SECONDS, WEAVER, WET,
   type EnemyKind, type Wave, type WaveKind,
 } from '../../shared/config.ts';
 import { addCoin, addGem, dropChest } from './pickups.ts';
@@ -72,8 +72,8 @@ export function stepPoison(w: World, dt: number): void {
 }
 
 export function dropLoot(w: World, e: Enemy, powers = true): void {
-  if (e.kind === 'shielded' || e.kind === 'hive') {
-    w.packs.push({ x: e.x, y: e.y, kind: 'large' });
+  if (ENEMIES[e.kind].heavy && e.kind !== 'boss') {
+    if (e.kind !== 'elite') w.packs.push({ x: e.x, y: e.y, kind: 'large' });
     w.chests.push({ x: e.x, y: e.y, eligible: e.damagedBy });
     return;
   }
@@ -190,15 +190,33 @@ export function stepSpawns(w: World, dt: number): void {
   }
 
   const next = MINIBOSS_WAVES[w.minibossIndex];
-  if (!next || w.clock < next.at) return;
-  w.minibossIndex++;
+  if (next && w.clock >= next.at) {
+    w.minibossIndex++;
+    spawnBig(w, next.kind, next.hp);
+  }
+  if (elitesDue(w.clock) > w.elitesSent) {
+    const { from, every, until, hp } = ELITES;
+    const part = (w.elitesSent * every) / (until - from);
+    w.elitesSent++;
+    spawnBig(w, 'elite', Math.round(hp.start + (hp.end - hp.start) * part));
+  }
+}
+
+/** Elites that should have come by then. */
+export function elitesDue(clock: number): number {
+  const { from, every, until } = ELITES;
+  return clock < from ? 0 : Math.floor((Math.min(clock, until) - from + 1e-6) / every) + 1;
+}
+
+/** One miniboss or elite near a random player, two for big teams. */
+function spawnBig(w: World, kind: EnemyKind, hp: number): void {
   const targets = w.living();
   const count = w.players.size >= MINIBOSS.bigTeamSize ? 2 : 1;
   for (let i = 0; i < count; i++) {
     const [target] = targets.splice(Math.floor(w.rng() * targets.length), 1);
     if (!target) break;
     const at = ringPoint(w, target);
-    spawnEnemy(w, next.kind, at.x, at.y, next.hp);
+    spawnEnemy(w, kind, at.x, at.y, hp);
   }
 }
 
@@ -277,6 +295,13 @@ export function stepEnemies(w: World, dt: number): void {
     const speed = ENEMIES[e.kind].speed;
 
     e.facing = e.kind === 'shielded' ? turnToward(e.facing, angle, MINIBOSS.shieldTurnRate * dt) : angle;
+    if (e.kind === 'octopus') {
+      const way = stepOctopus(w, e, target, distance, dt);
+      e.x += (dx / (distance || 1)) * way * speed * pace;
+      e.y += (dy / (distance || 1)) * way * speed * pace;
+      walkAround(w, e, (dx / (distance || 1)) * way, (dy / (distance || 1)) * way, Math.abs(way) * speed * pace);
+      continue;
+    }
     if (distance > 0.1) {
       const step = Math.min(speed * pace, distance);
       e.x += (dx / distance) * step;
@@ -294,6 +319,29 @@ export function stepEnemies(w: World, dt: number): void {
   w.enemies = w.enemies.filter((e) => e.kind !== 'swarm' || (e.age < SPAWN.swarmLife && w.insideBounds(e.x, e.y)));
   for (const hive of hives) stepHive(w, hive, dt);
   separate(w);
+}
+
+/** Throws ink now and then; returns whether it walks to its target (1), away from it (-1) or stands (0). */
+function stepOctopus(w: World, e: Enemy, target: Player, distance: number, dt: number): number {
+  const { near, far } = MINIBOSS.keepDistance;
+  const { every, windup, flight, balls, spread, radius, damage, seconds } = MINIBOSS.ink;
+  e.spawnTimer -= dt;
+  if (distance > far + 4) e.spawnTimer = Math.max(e.spawnTimer, windup); // too far to throw
+  if (e.spawnTimer <= 1e-9) {
+    e.spawnTimer += every;
+    for (let i = 0; i < balls; i++) {
+      // The first on the target, the others around it, so that running straight on is not always safe.
+      const angle = w.rng() * Math.PI * 2;
+      const r = i === 0 ? 0 : radius + w.rng() * (spread - radius);
+      const at = w.clampToBounds(target.x + Math.cos(angle) * r, target.y + Math.sin(angle) * r);
+      w.thrown.push({
+        fromX: e.x, fromY: e.y, time: 0, flight,
+        zone: { id: w.nextId++, kind: 'ink', x: at.x, y: at.y, radius, life: seconds, tick: 0, every: 1, damage, owner: '' },
+      });
+    }
+  }
+  if (e.spawnTimer < windup) return 0;
+  return distance > far ? 1 : distance < near ? -1 : 0;
 }
 
 function stepHive(w: World, hive: Enemy, dt: number): void {

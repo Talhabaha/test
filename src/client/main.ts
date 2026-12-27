@@ -1,6 +1,7 @@
 import { ITEMS, PLAYER } from '../shared/config.ts';
 import type { ClientMessages, Snapshot, TeamMessage } from '../shared/protocol.ts';
-import { COORD_SCALE, PLAYER_STRIDE } from '../shared/protocol.ts';
+import { groundPace } from '../shared/movement.ts';
+import { COORD_SCALE, PLAYER_STRIDE, ZONE_STRIDE } from '../shared/protocol.ts';
 import { prepareHud } from './hudArt.ts';
 import { listenInput } from './input.ts';
 import { SnapshotBuffer } from './interpolation.ts';
@@ -80,7 +81,7 @@ function enter(joined: GameRoom): void {
     measure('hud', () => {
       renderHud(snap, shown, joined.sessionId);
       announceGains(snap);
-      renderCards(snap, (index) => send('choose', index));
+      renderCards(snap, (index) => send('choose', index), () => send('reroll', null));
       renderEnd(snap, shown);
     });
   });
@@ -111,6 +112,15 @@ function followServer(snap: Snapshot, { players }: TeamMessage, id: string): voi
   const level = players[index]!.items.find(([item]) => item === 'speed')?.[1] ?? 0;
   ownSpeed = PLAYER.speed * (1 + level * ITEMS.speed.step);
   own.reconcile(x / COORD_SCALE, y / COORD_SCALE);
+}
+
+/** Puddles that slow players down. */
+function inkIn({ zones }: Snapshot): { x: number; y: number; radius: number }[] {
+  const ink = [];
+  for (let i = 0; i < zones.length; i += ZONE_STRIDE) {
+    if (zones[i + 1] === 3) ink.push({ x: zones[i + 2]! / COORD_SCALE, y: zones[i + 3]! / COORD_SCALE, radius: zones[i + 4]! / COORD_SCALE });
+  }
+  return ink;
 }
 
 function sendOrientation(): void {
@@ -157,7 +167,7 @@ $('again').onclick = () => send('lobby', null);
 listenInput($('game'), $('stick'), (x, y) => {
   own.steer(x, y);
   send('input', [x, y]);
-}, (index) => send('choose', index));
+}, (index) => send('choose', index), () => send('reroll', null));
 
 let last = performance.now();
 function frame(now: number): void {
@@ -177,7 +187,7 @@ function frame(now: number): void {
   if (!view || !team) return;
   const { phase, boss } = buffer.latest!;
   const walking = phase === 'run' || phase === 'boss';
-  if (walking) own.step(dt, ownSpeed, boss !== undefined);
+  if (walking) own.step(dt, ownSpeed * groundPace(own.x, own.y, inkIn(buffer.latest!)), boss !== undefined);
   const self = ownIndex < 0 ? null : { index: ownIndex, x: own.x, y: own.y, angle: walking ? own.angle : null };
   const players = team;
   measure('draw', () => renderer.draw(view.from, view.to, view.t, players, dt, self));

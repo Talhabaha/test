@@ -51,7 +51,8 @@ test('enemies never exceed the per-player and total caps', () => {
     const w = makeWorld(n, { waves: true });
     immortal(w);
     w.clock = 540.1;
-    w.minibossIndex = 4;
+    w.minibossIndex = 5;
+    w.elitesSent = 6;
     let most = 0;
     for (let i = 0; i < 20 * 50; i++) {
       w.step();

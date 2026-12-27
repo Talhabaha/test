@@ -1,4 +1,4 @@
-import { BOSS, MAP_HALF_SIZE, PLAYER } from './config.ts';
+import { BOSS, MAP_HALF_SIZE, MINIBOSS, PLAYER } from './config.ts';
 import { pushOut } from './town.ts';
 
 export function insideBounds(x: number, y: number, arena: boolean): boolean {
@@ -13,6 +13,11 @@ export function clampToBounds(x: number, y: number, arena: boolean): { x: number
   }
   const limit = (v: number) => Math.max(-MAP_HALF_SIZE, Math.min(MAP_HALF_SIZE, v));
   return { x: limit(x), y: limit(y) };
+}
+
+/** Share of their speed a player keeps where they stand: ink slows them down. */
+export function groundPace(x: number, y: number, ink: { x: number; y: number; radius: number }[]): number {
+  return ink.some((o) => Math.hypot(o.x - x, o.y - y) <= o.radius) ? MINIBOSS.ink.slow : 1;
 }
 
 /** Where a player ends up after walking by (dx, dy). Server and client both use it, so they agree. */

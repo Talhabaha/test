@@ -55,6 +55,7 @@ export class SurvivorsRoom extends Room {
     this.onMessage('choose', (client, message: unknown) => {
       if (Number.isInteger(message)) this.world?.choose(client.sessionId, message as number);
     });
+    this.onMessage('reroll', (client) => this.world?.reroll(client.sessionId));
     this.onMessage('lobby', () => {
       if (this.world && (this.world.phase === 'won' || this.world.phase === 'lost')) this.endRun();
     });
