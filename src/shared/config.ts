@@ -284,7 +284,7 @@ export const MINIBOSS_WAVES: { at: number; kind: 'shielded' | 'hive'; hp: number
 ];
 
 export const BOSS = {
-  hpPerPlayer: 20000, // for a fight of about 2 min; bots arrive at level ~20 with about 20 items
+  hpPerPlayer: 14000, // for a fight of about 1.5 min plus the minute in the water; bots arrive at level ~20 with about 20 items
   arenaRadius: 20,
   playerRing: 12, // [code] where players are placed when the fight starts
   returnHpRatio: 0.5,
@@ -294,6 +294,15 @@ export const BOSS = {
   /** [code] Jumps onto where a player stands when it crouches; 1.4 s to walk 4 u away takes 0.75 s. */
   leap: { every: 11, crouch: 0.5, flight: 0.9, radius: 3.5, damage: 25, ringPause: 0.8 },
   summon: { every: 20, perPlayer: 4 },
+  /**
+   * At half its HP the boss jumps into the water above the arena, cannot be hurt and fires for a minute, then leaps
+   * back and does everything haste times as fast. look = share of half a screen the camera moves up meanwhile.
+   */
+  water: {
+    at: 0.5, seconds: 60, haste: 1.3, damage: 4, // haste, damage [code]
+    dive: 0.9, y: -24, muzzle: 2, drift: 8, driftPeriod: 20, rest: 1.3, look: 0.5, // [code]
+    radius: { hostile: 0.35, pearl: 0.4, needle: 0.28 }, // [code]
+  },
   enrage: { after: 180, every: 10, step: 0.1 },
 };
 

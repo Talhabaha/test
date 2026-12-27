@@ -24,9 +24,10 @@ export function buildSnapshot(w: World, viewerId: string, tick: number, portrait
   const watched = viewer && viewer.status !== 'dead' ? viewer : (w.standing()[0] ?? viewer);
   const cx = watched?.x ?? 0;
   const cy = watched?.y ?? 0;
+  const above = w.boss?.safe ? 1 + BOSS.water.look : 1; // the camera looks up at the boss in the water
   const visible = (o: { x: number; y: number }, extra = 0) =>
     Math.abs(o.x - cx) <= view.halfWidth + VIEW.cullMargin + extra &&
-    Math.abs(o.y - cy) <= view.halfHeight + VIEW.cullMargin + extra;
+    o.y - cy <= view.halfHeight + VIEW.cullMargin + extra && cy - o.y <= view.halfHeight * above + VIEW.cullMargin + extra;
 
   const snap: Snapshot = {
     phase: w.phase, tick, clock: Math.floor(w.clock * 10) / 10, level: w.level, xp: w.xp, xpNeeded: xpNeeded(w),
@@ -101,9 +102,12 @@ export function buildSnapshot(w: World, viewerId: string, tick: number, portrait
     snap.boss = {
       x: q(enemy.x), y: q(enemy.y), hp: Math.max(0, Math.ceil(enemy.hp)), maxHp: enemy.maxHp, state,
       angle: Math.round((charging ? Math.atan2(dirY, dirX) : enemy.facing) * 100),
-      hit: enemy.hit > 1e-9,
+      hit: enemy.hit > 1e-9 && !w.boss.safe, safe: w.boss.safe,
     };
-    if (state === 'crouch' || state === 'leap') {
+    if (state === 'dive') {
+      const air = Math.round((1 - Math.max(0, stateTimer) / BOSS.water.dive) * 100);
+      snap.boss.leap = { x: q(leap.x), y: q(leap.y), radius: 0, warning: air, air };
+    } else if (state === 'crouch' || state === 'leap') {
       const { crouch, flight, radius } = BOSS.leap;
       const air = state === 'leap' ? flight - stateTimer : 0;
       const gone = state === 'leap' ? crouch + air : crouch - stateTimer;

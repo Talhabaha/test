@@ -98,7 +98,10 @@ export function renderHud(snap: Snapshot, team: TeamMessage, selfId: string): vo
   setText('xp-text', snap.boss ? `Level ${snap.level}` : `Level ${snap.level} (${snap.xp} / ${snap.xpNeeded} XP)`);
   setText('clock', formatClock(snap.clock));
   $('boss').hidden = !snap.boss;
-  if (snap.boss) $('boss-fill').style.width = `${(snap.boss.hp / snap.boss.maxHp) * 100}%`;
+  if (snap.boss) {
+    $('boss-fill').style.width = `${(snap.boss.hp / snap.boss.maxHp) * 100}%`;
+    $('boss').classList.toggle('safe', snap.boss.safe);
+  }
 
   const rows = team.players.map((p, i) => {
     const [hp = 0, maxHp = 1, status = 2, bleed = 0] = snap.players.slice(i * PLAYER_STRIDE + 2);

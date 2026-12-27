@@ -1,5 +1,5 @@
 import type { BaseWeaponId, CharacterId, EnemyKind, ItemId, PackKind, PowerId, WeaponId } from '../../shared/config.ts';
-import type { SHOT_LOOKS } from '../../shared/protocol.ts';
+import type { LANDINGS, SHOT_LOOKS } from '../../shared/protocol.ts';
 
 export interface OwnedWeapon {
   id: WeaponId;
@@ -176,7 +176,11 @@ export interface Choice {
 
 export interface Boss {
   enemy: Enemy;
-  state: 'walk' | 'windup' | 'charge' | 'crouch' | 'leap';
+  state: 'walk' | 'windup' | 'charge' | 'crouch' | 'leap' | 'dive' | 'water';
+  /** Cannot be hurt: from half HP until it is back from the water. */
+  safe: boolean;
+  /** Set once it has been in the water: seconds there, until the next volley, volleys of this pattern, gap in the last wall. */
+  water?: { time: number; next: number; volley: number; gap: number };
   stateTimer: number;
   chargeTimer: number;
   ringTimer: number;
@@ -197,7 +201,7 @@ export type Effect =
   | { kind: 'arc'; x: number; y: number; angle: number; radius: number; storm: boolean }
   | { kind: 'bolt'; x: number; y: number }
   | { kind: 'kill'; x: number; y: number; enemy: EnemyKind; angle: number }
-  | { kind: 'land'; x: number; y: number; radius: number; what: 'oil' | 'inferno' | 'boss' }
+  | { kind: 'land'; x: number; y: number; radius: number; what: (typeof LANDINGS)[number] }
   | { kind: 'chest'; x: number; y: number; free: boolean }
   | { kind: 'burst'; x: number; y: number; radius: number; power: PowerId }
   | { kind: 'jump'; x: number; y: number; toX: number; toY: number };

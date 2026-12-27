@@ -2,6 +2,7 @@ import { BOSS, ENEMIES, PLAYER, SPAWN } from '../../shared/config.ts';
 import { enemyHpScale, spawnEnemy } from './enemies.ts';
 import { payMinibossChest } from './pickups.ts';
 import type { Boss } from './types.ts';
+import { stepWater } from './water.ts';
 import type { World } from './world.ts';
 
 export function startBoss(w: World): void {
@@ -31,16 +32,28 @@ export function startBoss(w: World): void {
 
   w.boss = {
     enemy: spawnEnemy(w, 'boss', 0, 0, BOSS.hpPerPlayer * players.length, { loot: false }),
-    state: 'walk', stateTimer: 0, dirX: 1, dirY: 0, chargeHits: new Set(),
+    state: 'walk', safe: false, stateTimer: 0, dirX: 1, dirY: 0, chargeHits: new Set(),
     chargeTimer: BOSS.charge.every, ringTimer: BOSS.ring.every, ringWave: 0, ringAngle: 0, summonTimer: BOSS.summon.every,
     leapTimer: BOSS.leap.every, leap: { fromX: 0, fromY: 0, x: 0, y: 0 },
   };
 }
 
-export function stepBoss(w: World, dt: number): void {
+export function stepBoss(w: World, time: number): void {
   const b = w.boss;
   if (!b || b.enemy.hp <= 0) return;
   const e = b.enemy;
+  if (b.state === 'water') {
+    stepWater(w, b, time);
+    if (b.water!.time >= BOSS.water.seconds - 1e-9) crouch(w, b);
+    return;
+  }
+  if (b.safe && !b.water && (b.state === 'walk' || b.state === 'windup')) {
+    b.state = 'dive';
+    b.stateTimer = BOSS.water.dive;
+    b.leap = { fromX: e.x, fromY: e.y, x: 0, y: BOSS.water.y };
+    e.facing = Math.atan2(b.leap.y - e.y, -e.x);
+  }
+  const dt = b.water && !b.safe ? time * BOSS.water.haste : time;
   b.chargeTimer -= dt;
   b.ringTimer -= dt;
   b.summonTimer -= dt;
@@ -77,11 +90,11 @@ export function stepBoss(w: World, dt: number): void {
       b.state = 'leap';
       b.stateTimer = BOSS.leap.flight;
     }
-  } else if (b.state === 'leap') {
-    const done = Math.min(1, 1 - Math.max(0, b.stateTimer) / BOSS.leap.flight);
+  } else if (b.state === 'leap' || b.state === 'dive') {
+    const done = Math.min(1, 1 - Math.max(0, b.stateTimer) / (b.state === 'leap' ? BOSS.leap.flight : BOSS.water.dive));
     e.x = b.leap.fromX + (b.leap.x - b.leap.fromX) * done;
     e.y = b.leap.fromY + (b.leap.y - b.leap.fromY) * done;
-    if (b.stateTimer <= 1e-9) land(w, b);
+    if (b.stateTimer <= 1e-9) (b.state === 'leap' ? land : splash)(w, b);
   } else {
     e.x += b.dirX * BOSS.charge.speed * dt;
     e.y += b.dirY * BOSS.charge.speed * dt;
@@ -92,6 +105,7 @@ export function stepBoss(w: World, dt: number): void {
     }
     if (b.stateTimer <= 1e-9) b.state = 'walk';
   }
+  if (b.safe) return;
   Object.assign(e, w.clampToBounds(e.x, e.y));
 
   if (b.ringTimer <= 1e-9 && b.state !== 'leap') {
@@ -125,14 +139,24 @@ function crouch(w: World, b: Boss): void {
   const standing = w.standing();
   const target = standing[Math.floor(w.rng() * standing.length)]!;
   b.leapTimer = BOSS.leap.every;
+  if (b.state === 'water') w.effects.push({ kind: 'land', x: b.enemy.x, y: b.enemy.y, radius: ENEMIES.boss.radius, what: 'water' });
   b.state = 'crouch';
   b.stateTimer = BOSS.leap.crouch;
   b.leap = { fromX: b.enemy.x, fromY: b.enemy.y, x: target.x, y: target.y };
   b.enemy.facing = Math.atan2(target.y - b.enemy.y, target.x - b.enemy.x);
 }
 
+/** Into the water. */
+function splash(w: World, b: Boss): void {
+  b.state = 'water';
+  b.water = { time: 0, next: BOSS.water.rest, volley: 0, gap: 0 };
+  b.enemy.facing = Math.PI / 2;
+  w.effects.push({ kind: 'land', x: b.leap.x, y: b.leap.y, radius: ENEMIES.boss.radius, what: 'water' });
+}
+
 function land(w: World, b: Boss): void {
   b.state = 'walk';
+  if (b.water) b.safe = false;
   b.ringTimer = Math.max(b.ringTimer, BOSS.leap.ringPause); // no bullets right into those who just got away
   b.chargeTimer = Math.max(b.chargeTimer, BOSS.leap.ringPause);
   w.effects.push({ kind: 'land', x: b.leap.x, y: b.leap.y, radius: BOSS.leap.radius, what: 'boss' });

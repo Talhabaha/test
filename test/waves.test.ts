@@ -166,6 +166,7 @@ test('boss damage grows 10% of base every 10 s after 3:00', () => {
 test('killing the boss wins for those still standing', () => {
   const w = bossWorld();
   w.hurtPlayer(player(w, 0), 999);
+  w.boss!.water = { time: BOSS.water.seconds, next: 0, volley: 0, gap: 0 }; // already back from the water
   damageEnemy(w, w.boss!.enemy, 1e9, 0, 0, 'p0');
   run(w, 0.05);
   expect(w.phase).toBe('won');

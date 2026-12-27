@@ -2,6 +2,7 @@
  * Plays whole runs with bots, without a network, and prints balance and server cost.
  * npm run simulate -- --players=6 --runs=5 --spread=40 --immortal
  */
+import { dodge } from './dodge.ts';
 import { parseArgs } from 'node:util';
 import { pack } from 'msgpackr';
 import { BOSS, CHARACTER_IDS, DT, ENEMIES, EVOLVED_WEAPON_IDS, MAP_HALF_SIZE, TICK_RATE } from '../src/shared/config.ts';
@@ -61,6 +62,10 @@ function steer(w: World, p: Player, home: { x: number; y: number }): void {
     x += ((-s.vy * side) / speed) * (8 / Math.max(1, ahead));
     y += ((s.vx * side) / speed) * (8 / Math.max(1, ahead));
   }
+  if (w.boss?.state === 'water') {
+    if (w.rng() < 0.2) w.setInput(p.id, ...dodge(w, p)); // changes direction about 4 times a second, like a person
+    return;
+  }
   if (w.boss?.state === 'crouch' || w.boss?.state === 'leap') {
     const { x: atX, y: atY } = w.boss.leap;
     if (Math.hypot(atX - p.x, atY - p.y) < BOSS.leap.radius + 1) pull({ x: atX + (p.x - atX) * -9 - 1, y: atY + (p.y - atY) * -9 }, -8); // straight away, also when standing on it
@@ -112,7 +117,7 @@ for (let run = 0; run < Number(values.runs); run++) {
   w.hurtPlayer = (p, amount) => {
     if (w.boss && p.status === 'up') {
       const base = Math.round(amount / w.bossDamageScale());
-      const source = base === BOSS.ring.damage ? 'bullets' : base < BOSS.ring.damage ? 'walkers' : w.boss.state;
+      const source = w.boss.safe && base === BOSS.water.damage ? 'water' : base === BOSS.ring.damage ? 'bullets' : base < BOSS.ring.damage ? 'walkers' : w.boss.state;
       taken.set(source, (taken.get(source) ?? 0) + Math.round(amount));
     }
     hurt(p, amount);

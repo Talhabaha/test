@@ -188,7 +188,7 @@ export class World {
     }
 
     this.clock += DT;
-    if (this.phase === 'boss') this.bossTime += DT;
+    if (this.phase === 'boss') this.bossTime += this.boss?.safe ? 0 : DT;
     else if (this.clock >= RUN.bossAt - 1e-6 && this.standing().length > 0) startBoss(this);
 
     this.stepMovement();

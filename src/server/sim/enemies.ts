@@ -1,5 +1,5 @@
 import {
-  ENEMIES, ENEMY_HP_GROWTH, GOLD, HIT_FLASH_PAUSE, HIT_FLASH_SECONDS, KNOCKBACK, MINIBOSS, MINIBOSS_WAVES, PACKS, POWER_DROP_CHANCE, RUN, SPAWN, WAVES, WAVE_SECONDS, WEAVER, WET,
+  BOSS, ENEMIES, ENEMY_HP_GROWTH, GOLD, HIT_FLASH_PAUSE, HIT_FLASH_SECONDS, KNOCKBACK, MINIBOSS, MINIBOSS_WAVES, PACKS, POWER_DROP_CHANCE, RUN, SPAWN, WAVES, WAVE_SECONDS, WEAVER, WET,
   type EnemyKind, type Wave, type WaveKind,
 } from '../../shared/config.ts';
 import { addCoin, addGem, dropChest } from './pickups.ts';
@@ -29,7 +29,13 @@ export function damageEnemy(w: World, e: Enemy, amount: number, fromX: number, f
     const inFront = (fromX - e.x) * Math.cos(e.facing) + (fromY - e.y) * Math.sin(e.facing) >= 0;
     if (inFront) return false;
   }
+  const boss = e.kind === 'boss' ? w.boss : null;
+  if (boss?.safe) return false;
   e.hp -= amount;
+  if (boss && !boss.water && e.hp <= e.maxHp * BOSS.water.at) {
+    e.hp = e.maxHp * BOSS.water.at;
+    boss.safe = true;
+  }
   if (e.hit <= 1e-9 - HIT_FLASH_PAUSE) e.hit = HIT_FLASH_SECONDS;
   const angle = Math.atan2(e.y - fromY, e.x - fromX);
   if (ENEMIES[e.kind].heavy) e.damagedBy.add(by);
@@ -308,6 +314,7 @@ function separate(w: World): void {
     }
   }
   for (const e of w.enemies) {
+    if (w.boss?.safe && e === w.boss.enemy) continue; // may be in the water
     const wall = e.kind === 'swarm' || e.kind === 'boss' ? null : w.wallAt(e.x, e.y, ENEMIES[e.kind].radius); // swarms fly over
     Object.assign(e, w.clampToBounds(wall?.x ?? e.x, wall?.y ?? e.y));
   }

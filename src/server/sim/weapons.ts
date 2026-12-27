@@ -325,7 +325,7 @@ export function stepShots(w: World, dt: number): void {
       if (victim) {
         w.hurtPlayer(victim, s.damage);
         s.life = 0;
-      } else if (!w.insideBounds(s.x, s.y)) s.life = 0;
+      } else if (!w.insideBounds(s.x, s.y) && s.x * s.vx + s.y * s.vy > 0) s.life = 0; // those from the water are still on their way in
       continue;
     }
     // Damage comes from where the shot was, so a shield is judged by the side it hits.
