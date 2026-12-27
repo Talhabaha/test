@@ -5,7 +5,7 @@ import townUrl from './town.png';
 
 /** Pixels of every picture per world unit. */
 export const PPU = 16;
-export type Variant = 'normal' | 'hit' | 'frozen' | 'wet';
+export type Variant = 'normal' | 'hit' | 'frozen' | 'wet' | 'poison';
 
 /** One picture in an atlas; ax, ay is the point inside it that stands on the ground. */
 export interface Frame {
@@ -20,7 +20,7 @@ export interface Frame {
 
 export const FACINGS = 8;
 /** Color laid over a figure; its last two digits say how strongly. */
-const TINTS = { hit: '#fffdf8f0', frozen: '#7fdcff8c', wet: '#2f7fd058' } as const;
+const TINTS = { hit: '#fffdf8f0', frozen: '#7fdcff8c', wet: '#2f7fd058', poison: '#6fe02a80' } as const;
 
 const frames = new Map<string, Frame>();
 for (const atlas of ['actors', 'town'] as const) {

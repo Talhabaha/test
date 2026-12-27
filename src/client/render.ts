@@ -2,13 +2,13 @@ import {
   BOSS, CHARACTERS, CHESTS, ENEMIES, ENEMY_KINDS, ITEMS, PLAYER, POWERS, POWER_IDS, viewSize, WEAPONS, type EnemyKind, type ItemId, type PowerId,
 } from '../shared/config.ts';
 import {
-  CHEST_STRIDE, COIN_STRIDE, COORD_SCALE, ENEMY_FROZEN_FLAG, ENEMY_HIT_FLAG, ENEMY_STRIDE, ENEMY_WET_FLAG, GEM_STRIDE,
+  CHEST_STRIDE, COIN_STRIDE, COORD_SCALE, ENEMY_FROZEN_FLAG, ENEMY_HIT_FLAG, ENEMY_POISON_FLAG, ENEMY_STRIDE, ENEMY_WET_FLAG, GEM_STRIDE,
   MINIBOSS_STRIDE, PACK_STRIDE, PLAYER_STRIDE, POWER_STRIDE, SHOT_LOOKS, SHOT_STRIDE, THROWN_STRIDE, ZONE_STRIDE, type Snapshot, type TeamMessage,
 } from '../shared/protocol.ts';
 import { townHash } from '../shared/town.ts';
 import { GlPainter } from './art/glPainter.ts';
 import { CanvasPainter, INK, type Corners, type Painter, type Shape } from './art/painter.ts';
-import { buildScenery, drawGround, type Rect, type Standing } from './art/scenery.ts';
+import { WATER, buildScenery, drawGround, type Rect, type Standing } from './art/scenery.ts';
 import * as shapes from './art/shapes.ts';
 import { facingOf, frame, PPU, Sprites, turnOf, turns, walking, type Frame, type Variant } from './art/sprites.ts';
 
@@ -18,6 +18,9 @@ type EffectKind = Snapshot['effects'][number][0];
 const EFFECT_SECONDS: Record<EffectKind, number> = { arc: 0.24, bolt: 0.26, jump: 0.22, burst: 0.5, kill: 0.26, land: 0.5, chest: 2.6 };
 const STORM_SECONDS = 0.45; // the storm whip's full turn, longer than the hook's swing
 const secondsOf = (e: Snapshot['effects'][number]) => (e[0] === 'arc' && e[5] === 1 ? STORM_SECONDS : EFFECT_SECONDS[e[0]]);
+const HOSTILE: ReadonlySet<string> = new Set(['hostile', 'pearl', 'needle']);
+/** The boss in the water, in picture pixels: how deep it stands, half widths of the wave before it and of its bubble. */
+const WADE = { depth: 7, wake: 60, bubble: 66, riseMs: 900 };
 const FLASH_MS = 100;
 const FLASH_PAUSE_MS = 160; // under constant fire a figure blinks instead of staying white
 const GAIN_SECONDS = 2.6;
@@ -115,6 +118,13 @@ export class Renderer {
   private watched: Figure | null = null;
   private view = viewSize(false);
   private camera: Point = { x: 0, y: 0 };
+  /** How far the view is moved up from whoever it follows, in world units. */
+  private lean = 0;
+  /** When the boss came up in the water; null while it is anywhere else. */
+  private surfaced: number | null = null;
+  private wateredBoss = false;
+  /** Where bullets just came out of the water around the arena, by bullet id. */
+  private readonly plops = new Map<number, { x: number; y: number; at: number }>();
   /** Upper limit for the zoom; drawing cost grows with its square. */
   maxZoom = MAX_ZOOM;
   zoom = MAX_ZOOM;
@@ -189,7 +199,11 @@ export class Renderer {
       const at = received(self.index);
       this.ahead = { x: self.x - at.x, y: self.y - at.y };
     }
-    const camera = (this.camera = to.view >= 0 ? playerAt(to.view) : { x: 0, y: 0 });
+    const watched = to.view >= 0 ? playerAt(to.view) : { x: 0, y: 0 };
+    // While the boss shoots from the water, more of what comes from there is shown.
+    const lean = to.boss?.state === 'water' ? BOSS.water.look * this.view.halfHeight : 0;
+    this.lean += (lean - this.lean) * (1 - Math.exp(-dt * 3));
+    const camera = (this.camera = { x: watched.x, y: watched.y - this.lean });
     const left = Math.round(camera.x * scale - width / 2) / zoom;
     const top = Math.round(camera.y * scale - height / 2) / zoom;
     this.see = { left, top, right: left + width / zoom, bottom: top + height / zoom };
@@ -202,7 +216,12 @@ export class Renderer {
     this.drawZones(from, to, t);
     this.addPickups(from, to, t);
     this.addEnemies(from, to, t);
+    if (to.boss && !this.prepared.has('water')) {
+      this.prepared.add('water');
+      shapes.prepare(shapes.forWater(WADE.wake, WADE.bubble, WATER));
+    }
     if (to.boss) this.addBoss(from, to, t);
+    else this.wateredBoss = false;
     team.players.forEach((p, i) => {
       if (to.players[i * PLAYER_STRIDE] !== undefined) this.addPlayer(playerAt(i), to, i, p.character);
     });
@@ -210,8 +229,10 @@ export class Renderer {
     this.addFallen(dt);
     if (!to.boss) this.addScenery(camera);
     this.drawFigures();
-    this.drawShots(from, to, t);
+    this.drawPlops();
+    this.drawShots(from, to, t, false);
     this.drawEffects(to, playerAt);
+    this.drawShots(from, to, t, true); // over everything that could hide them
     this.drawLabels(from, to, t, team, playerAt);
     this.drawGains(dt);
     this.drawArrows(to, camera, width / innerWidth / zoom, playerAt);
@@ -262,6 +283,11 @@ export class Renderer {
 
   private put(picture: Shape, x: number, y: number): void {
     this.painter.picture(picture, this.px(x), this.px(y));
+  }
+
+  /** A picture among the figures whose place in the order is not its own middle. */
+  private standAt(shape: Shape, x: number, y: number, line: number): void {
+    this.figures.push({ frame: null, shape, x: this.px(x), y: this.px(y), line, variant: 'normal', alpha: 1 });
   }
 
   private drawFigures(): void {
@@ -494,8 +520,10 @@ export class Renderer {
         this.drawShieldSide(x, y, radius + 0.35, angle);
       }
       const wet = (flags & ENEMY_WET_FLAG) !== 0;
-      const variant = this.flashing(heading, hit) ? 'hit' : frozen ? 'frozen' : wet ? 'wet' : 'normal';
+      const poisoned = (flags & ENEMY_POISON_FLAG) !== 0;
+      const variant = this.flashing(heading, hit) ? 'hit' : frozen ? 'frozen' : poisoned ? 'poison' : wet ? 'wet' : 'normal';
       if (wet) this.addDrops(x, y, radius, id);
+      if (poisoned) this.addFumes(x, y, radius, id);
       this.add(walking(kind, look, frozen ? 1 : this.step(id)), x, y + radius * 0.4, variant);
     }
   }
@@ -506,6 +534,17 @@ export class Renderer {
       const life = (this.now / 380 + townHash(k + seed, 51)) % 1;
       const side = (townHash(k + seed, 52) - 0.5) * radius * 2.4;
       this.embers.push([this.px(x + side * (0.8 + life * 0.4)), this.px(y + radius * 0.4 - (1 - life * life) * radius * 2.4), k & 1 ? '#e6fbff' : '#4fb4ea']);
+    }
+  }
+
+  /** Bubbles rising from something poisoned; water runs down instead. */
+  private addFumes(x: number, y: number, radius: number, seed: number): void {
+    for (let k = 0; k < 4; k++) {
+      const life = (this.now / 800 + townHash(k + seed, 53)) % 1;
+      const side = (townHash(k + seed, 54) - 0.5) * radius * 1.8 + Math.sin(life * 7 + k) * 0.12;
+      const [bx, by] = [this.px(x + side), this.px(y - radius * 1.2 - life * 1.3)];
+      this.embers.push([bx, by, k & 1 ? '#b6ff5c' : '#3f9e1c']);
+      if (life < 0.5) this.embers.push([bx + 1, by + 2, '#3f9e1c']);
     }
   }
 
@@ -524,6 +563,7 @@ export class Renderer {
     const x = blend(from.boss?.x, b.x, t);
     const y = blend(from.boss?.y, b.y, t);
     const angle = b.angle / 100;
+    if (this.addWading(b, x, y, angle)) return;
     if (b.state === 'windup') {
       const length = BOSS.charge.speed * BOSS.charge.duration * PPU;
       const half = ENEMIES.boss.radius * PPU;
@@ -535,18 +575,46 @@ export class Renderer {
       for (const v of [-half, half]) strip(-1, v - 1, end + 1, v + 1, '#fffaf0');
       for (const u of [0, end]) strip(u - 1, -half + 1, u + 1, half - 1, '#fffaf0');
     }
-    const air = b.state === 'leap' && b.leap ? lerp(from.boss?.state === 'leap' ? (from.boss.leap?.air ?? 0) : 0, b.leap.air, t) / 100 : 0;
+    const jumps = b.state === 'leap' || b.state === 'dive';
+    const air = jumps && b.leap ? lerp(from.boss?.state === b.state ? (from.boss.leap?.air ?? 0) : 0, b.leap.air, t) / 100 : 0;
     const height = Math.sin(air * Math.PI) * 6;
-    if (b.leap) this.drawLanding(b.leap, lerp(from.boss?.leap?.warning ?? 0, b.leap.warning, t) / 100);
+    if (b.leap && b.state !== 'dive') this.drawLanding(b.leap, lerp(from.boss?.leap?.warning ?? 0, b.leap.warning, t) / 100);
     this.put(shapes.shadow(ENEMIES.boss.radius * PPU * (1.3 - height * 0.08)), x, y);
-    const pace = b.state === 'charge' ? 70 : 220;
+    const pace = b.state === 'charge' ? 70 : this.wateredBoss ? 140 : 220;
     const waits = b.state === 'windup' || b.state === 'crouch';
-    const frameIndex = waits || b.state === 'leap' ? 0 : Math.floor(this.now / pace) & 1;
+    const frameIndex = waits || jumps ? 0 : Math.floor(this.now / pace) & 1;
     const shake = waits ? Math.sin(this.now / 18) * 0.06 : 0;
     const heading = this.heading(BOSS_KEY, 0, 0);
     const white = this.flashing(heading, b.hit) || (b.state === 'windup' && Math.floor(this.now / 90) % 3 === 0);
     const low = b.state === 'crouch' ? 0.35 : 0;
     this.add(walking('boss', facingOf(angle), frameIndex), x + shake, y + 0.8 + low - height, white ? 'hit' : 'normal', height > 0 ? Infinity : y);
+    if (b.safe) this.addBubble(x, y - height, height > 0 ? Infinity : y);
+  }
+
+  /** The boss standing in the water behind the arena. Says whether that is where it is. */
+  private addWading(b: NonNullable<Snapshot['boss']>, x: number, y: number, angle: number): boolean {
+    const wades = b.state === 'water' || (b.state === 'crouch' && y < -BOSS.arenaRadius);
+    if (!wades) {
+      this.surfaced = null;
+      return false;
+    }
+    this.wateredBoss = true;
+    this.surfaced ??= this.now;
+    if (b.leap) this.drawLanding(b.leap, b.leap.warning / 100);
+    const up = Math.min(1, (this.now - this.surfaced) / WADE.riseMs);
+    const f = walking('boss', facingOf(angle), Math.floor(this.now / 260) & 1);
+    const hidden = (1 - (1 - (1 - up)) ** 3) * (f.ay - WADE.depth);
+    const depth = Math.round(WADE.depth + hidden + (b.state === 'crouch' ? 14 : Math.sin(this.now / 420) * 1.5));
+    // Only the rows above the water are shown; the wave in front covers the straight cut.
+    this.add({ ...f, h: Math.max(1, Math.min(f.h, f.ay - depth + 4)) }, x, y + depth / PPU, this.flashing(this.heading(BOSS_KEY, 0, 0), b.hit) ? 'hit' : 'normal', y);
+    this.standAt(shapes.wake(WADE.wake, Math.floor(this.now / 130) % shapes.WAKES, WATER), x, y, y + 0.01);
+    if (b.safe && up === 1) this.addBubble(x, y - 0.5, y + 0.02);
+    return true;
+  }
+
+  /** Sign that hits do nothing now. */
+  private addBubble(x: number, y: number, line: number): void {
+    this.standAt(shapes.shield(WADE.bubble, Math.floor(this.now / 90) % shapes.SHINES), x, y - 2.7, line);
   }
 
   /** Where the boss will come down: the circle fills up until it does. */
@@ -587,12 +655,31 @@ export class Renderer {
     } else this.add(frame(`${character}${color}/down`), at.x, at.y + 0.25, 'normal', at.y, status === 1 ? 1 : 0.35);
   }
 
-  private drawShots(from: Snapshot, to: Snapshot, t: number): void {
-    for (const [x, y, color] of this.embers) this.painter.rect(x, y, 2, 2, color);
+  private drawPlops(): void {
+    for (const [id, { x, y, at }] of this.plops) {
+      const progress = (this.now - at) / 400;
+      if (progress >= 1) {
+        this.plops.delete(id);
+        continue;
+      }
+      this.put(shapes.ripple(6 + Math.floor(progress * 4) * 3), x, y);
+      for (let k = 0; k < 4; k++) this.painter.rect(this.px(x + (k - 1.5) * (0.2 + progress * 0.35)) - 1, this.px(y - (1.2 + (k & 1)) * 4 * progress * (1 - progress)) - 1, 2, 2, '#ffffff');
+    }
+  }
+
+  /** Either what players shot or what is shot at them. */
+  private drawShots(from: Snapshot, to: Snapshot, t: number, hostile: boolean): void {
+    if (!hostile) for (const [x, y, color] of this.embers) this.painter.rect(x, y, 2, 2, color);
     const before = indexById(from.shots, SHOT_STRIDE);
     for (let i = 0; i < to.shots.length; i += SHOT_STRIDE) {
       const o = before.get(to.shots[i]!) ?? -1;
       const look = SHOT_LOOKS[to.shots[i + 1]!]!;
+      if (HOSTILE.has(look) !== hostile) continue;
+      if (hostile && o < 0 && to.boss?.state === 'water' && !this.plops.has(to.shots[i]!)) {
+        const [sx, sy] = [to.shots[i + 2]! / COORD_SCALE, to.shots[i + 3]! / COORD_SCALE];
+        const nearBoss = Math.hypot(sx - to.boss.x / COORD_SCALE, sy - to.boss.y / COORD_SCALE) < 4;
+        if (!nearBoss && Math.hypot(sx, sy) > BOSS.arenaRadius + 0.8) this.plops.set(to.shots[i]!, { x: sx, y: sy, at: this.now });
+      }
       const r = (to.shots[i + 4]! / COORD_SCALE) * PPU;
       const carried = this.carried(to.shots[i]!, 32);
       const x = blend(from.shots[o + 2], to.shots[i + 2]!, o < 0 ? 1 : t) + carried.x;
@@ -600,6 +687,11 @@ export class Renderer {
       if (look === 'hostile') {
         this.put(shapes.shadow(r), x, y + 0.35);
         this.put(shapes.orb(r, '#e8402f', '#a92a3a'), x, y);
+      } else if (look === 'pearl') this.put(shapes.pearl(r), x, y);
+      else if (look === 'needle') {
+        if (o < 0) continue; // its direction shows only with the second message
+        const angle = Math.atan2(to.shots[i + 3]! - from.shots[o + 3]!, to.shots[i + 2]! - from.shots[o + 2]!);
+        this.put(shapes.needle(r, turnOf(angle, shapes.NEEDLES)), x, y);
       } else if (look === 'ring') this.put(shapes.buoy(r, Math.floor(this.now / 45) % shapes.BUOY_STEPS), x, y);
       else if (look === 'blade') {
         const list = turns('helm');
@@ -608,7 +700,7 @@ export class Renderer {
         if (o < 0) continue; // its direction shows only with the second message, 50 ms later
         const angle = Math.atan2(to.shots[i + 3]! - from.shots[o + 3]!, to.shots[i + 2]! - from.shots[o + 2]!);
         this.drawTrail(x, y, angle, look === 'spark');
-        const list = turns(look === 'spark' ? 'flare' : 'harpoon');
+        const list = turns(look === 'spark' ? 'flare' : 'dagger');
         this.painter.sprite(list[turnOf(angle, list.length)]!, this.px(x), this.px(y));
       } else {
         const list = turns(look);
@@ -617,7 +709,7 @@ export class Renderer {
     }
   }
 
-  /** Smoke and sparks behind a flare, or a streak behind a harpoon. */
+  /** Smoke and sparks behind a flare, or a streak behind a dagger. */
   private drawTrail(x: number, y: number, angle: number, burning: boolean): void {
     const [px, py, cos, sin] = [this.px(x), this.px(y), Math.cos(angle), Math.sin(angle)];
     for (let k = 1; k <= 5; k++) {
@@ -696,6 +788,18 @@ export class Renderer {
     const hop = Math.sin(progress * Math.PI) * 0.7;
     if (what === 0) {
       if (progress < 0.7) this.spread(x, y - hop, 12, radius * 0.8 * out + 0.2, seed, progress < 0.4 ? 3 : 2, ['#352b44', '#5c4a78', '#8fcf97']);
+      return;
+    }
+    if (what === 3) {
+      const ring = Math.floor(progress * shapes.RIPPLES);
+      for (const step of [ring, ring - 4]) if (step >= 0) this.put(shapes.ripple(shapes.rippleSize(WADE.wake, step)), x, y);
+      for (let k = 0; k < 34; k++) { // drops thrown up, falling back in
+        const side = (townHash(k + seed, 61) - 0.5) * 2;
+        const high = (3 + townHash(k + seed, 62) * 6) * 4 * progress * (1 - progress) * (1.2 - Math.abs(side) * 0.7);
+        const size = 2 + (k % 3) * 2;
+        this.painter.rect(this.px(x + side * radius * (0.3 + progress * 0.9)) - size / 2, this.px(y - high) - size / 2, size, size, k % 3 === 1 ? '#8fd0dc' : k % 3 ? '#d6f0ee' : '#ffffff');
+      }
+      if (progress < 0.75) for (let k = 0; k < 7; k++) this.put(shapes.puff(15, step, '#eaf8f7'), x + (k / 3 - 1) * radius * (0.45 + out * 0.4), y - Math.sin(progress * Math.PI) * (2.4 - Math.abs(k - 3) * 0.55));
       return;
     }
     const pictures = what === 1 ? 6 : 12;
@@ -844,7 +948,7 @@ export class Renderer {
       const status = to.players[i * PLAYER_STRIDE + 4];
       if (i === to.view || status === 2) continue;
       const at = playerAt(i);
-      const meters = Math.round(Math.hypot(at.x - camera.x, at.y - camera.y));
+      const meters = Math.round(Math.hypot(at.x - camera.x, at.y - camera.y - this.lean));
       const bleed = Math.ceil(to.players[i * PLAYER_STRIDE + 5]! / 10);
       arrow(at.x, at.y, status === 1 ? '#ff4a4a' : PLAYER_COLORS[i % PLAYER_COLORS.length]!, status === 1 ? `YERDE ${bleed} s` : `${meters} u`);
     }

@@ -76,7 +76,7 @@ export class GlPainter implements Painter {
 
   constructor(gl: WebGL2RenderingContext, sprites: Sprites) {
     this.gl = gl;
-    this.tints = { normal: 0, hit: packed(sprites.tints.hit), frozen: packed(sprites.tints.frozen), wet: packed(sprites.tints.wet) };
+    this.tints = { normal: 0, hit: packed(sprites.tints.hit), frozen: packed(sprites.tints.frozen), wet: packed(sprites.tints.wet), poison: packed(sprites.tints.poison) };
     const memory = new ArrayBuffer(MAX_QUADS * 4 * WORDS * 4);
     this.floats = new Float32Array(memory);
     this.words = new Uint32Array(memory);
