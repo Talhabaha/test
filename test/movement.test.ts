@@ -1,11 +1,11 @@
 import { expect, test } from 'vitest';
 import { OwnMovement } from '../src/client/ownMovement.ts';
 import { stickVector } from '../src/client/input.ts';
-import { CHARACTERS, DT, PLAYER } from '../src/shared/config.ts';
+import { DT, PLAYER } from '../src/shared/config.ts';
 import { makeWorld, player, run } from './helpers.ts';
 
 const FRAME = 1 / 60;
-const WALK = PLAYER.speed * CHARACTERS.guardian.speed;
+const WALK = PLAYER.speed;
 
 /** Plays the client against a server whose answers arrive late; returns the drawn x of every frame. */
 function play(seconds: number, late: number, input: (time: number) => [number, number]) {

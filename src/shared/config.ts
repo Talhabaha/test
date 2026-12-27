@@ -48,15 +48,14 @@ export interface CharacterConfig {
   perk: string;
   weapon: BaseWeaponId;
   hp: number;
-  speed: number;
   cooldown: number;
   area: number;
 }
 
 export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
-  guardian: { label: 'Harry', perk: 'Yüksek can (140), hız +%5', weapon: 'chain', hp: 140, speed: 1.05, cooldown: 1, area: 1 },
-  marksman: { label: 'Flappy', perk: 'Bekleme süresi -%10', weapon: 'spark', hp: 100, speed: 1, cooldown: 0.9, area: 1 },
-  alchemist: { label: 'Don', perk: 'Etki alanı +%15', weapon: 'oil', hp: 100, speed: 1, cooldown: 1, area: 1.15 },
+  guardian: { label: 'Harry', perk: 'Yüksek can (140)', weapon: 'chain', hp: 140, cooldown: 1, area: 1 },
+  marksman: { label: 'Flappy', perk: 'Bekleme süresi -%10', weapon: 'spark', hp: 100, cooldown: 0.9, area: 1 },
+  alchemist: { label: 'Don', perk: 'Etki alanı +%15', weapon: 'oil', hp: 100, cooldown: 1, area: 1.15 },
 };
 
 export const BASE_WEAPON_IDS = ['oil', 'spark', 'chain', 'lightning', 'orbit', 'knife', 'aura', 'axe'] as const;
