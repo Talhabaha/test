@@ -113,7 +113,7 @@ export const KNOCKBACK = {
 export const WEAPONS = {
   oil: { label: 'Yağ şişesi', text: 'Düşmana şişe atar, kırılınca 3 s kalan yağ yayılır', damage: 7, interval: 4, flight: 0.5, range: 8, radius: 2, duration: 3, tick: 0.5 },
   spark: { label: 'Fişek', text: 'En yakın düşmana tek mermi', damage: 15, push: 0.45, interval: 1, range: 14, speed: 14, radius: 0.25, life: 1.2 },
-  chain: { label: 'Kanca', text: 'Önündeki yayı süpürür, ıslatıp yavaşlatır', damage: 12, push: 0.3, interval: 1.2, range: 2.8, arc: (180 * Math.PI) / 180 },
+  chain: { label: 'Çapa', text: 'Önündeki yayı süpürür, ıslatıp yavaşlatır', damage: 12, push: 0.3, interval: 1.2, range: 2.8, arc: (180 * Math.PI) / 180 },
   lightning: { label: 'Yıldırım', text: 'Rastgele bir düşmana düşer', damage: 30, push: 0.4, interval: 2, range: 12 },
   orbit: { label: 'Simiiit', text: 'Çevrende döner, 4 s çıkar, 2 s kaybolur', damage: 12, push: 0.4, count: 3, turn: 1.6, active: 4, pause: 2, distance: 2, radius: 0.7 },
   knife: { label: 'Hançer', text: 'En yakın düşmana hızlı atış, 3 s zehirler', damage: 7, push: 0.3, interval: 0.6, range: 14, speed: 18, radius: 0.2, life: 0.9 },
