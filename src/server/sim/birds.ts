@@ -6,7 +6,8 @@ import { densest } from './weapons.ts';
 import type { World } from './world.ts';
 
 const EPS = 1e-9;
-const CIRCLE_SPEED = 0.5; // radians a second a resting bird drifts around its player
+/** Where birds rest, as angles from the player: left, right, above. Never below, where a bird in the air would cover the player's face. */
+const PERCHES = [-0.86 * Math.PI, -0.14 * Math.PI, -0.5 * Math.PI];
 
 type Place = { x: number; y: number };
 
@@ -17,7 +18,7 @@ export function stepBirds(w: World, p: Player, owned: OwnedWeapon, stats: Stats,
   const count = 1 + stats.amount;
   const birds = (owned.birds ??= []);
   const restPlace = (i: number): Place => {
-    const a = w.clock * CIRCLE_SPEED + (i / count) * Math.PI * 2;
+    const a = PERCHES[i % PERCHES.length]! + Math.sin(w.clock * 1.3 + i * 2) * 0.2;
     return { x: p.x + Math.cos(a) * c.rest, y: p.y + Math.sin(a) * c.rest };
   };
   birds.length = Math.min(birds.length, count);

@@ -279,7 +279,7 @@ export class Renderer {
           else if (id === 'oil') shapes.prepare(shapes.forWeapon('oil', r));
           else if (id === 'inferno') shapes.prepare(shapes.forWeapon('lava', r));
           else if (id === 'orbit') shapes.prepare(shapes.forWeapon('buoy', r));
-          else if ((id as string) === 'net' || (id as string) === 'stork') shapes.prepare(shapes.forWeapon('net', r));
+          else if (id === 'net' || id === 'stork') shapes.prepare(shapes.forWeapon('net', r));
         }
       }
     }
