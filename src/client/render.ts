@@ -974,7 +974,9 @@ export class Renderer {
           const [c1, s1, c2, s2] = [Math.cos(angle - 0.17), Math.sin(angle - 0.17), Math.cos(angle + 0.17), Math.sin(angle + 0.17)];
           painter.quad([x, y, x + c1 * long, y + s1 * long, x + c2 * long, y + s2 * long, x, y], `${RARITIES[rarity].glow}90`);
         }
-        painter.disc(x, y, 13 * rise, '#fff6cc90');
+        painter.disc(x, y, 14 * rise, `${RARITIES[rarity].glow}c0`);
+        painter.ring(x, y, 15 * rise, 4, INK);
+        painter.ring(x, y, 15 * rise, 2, RARITIES[rarity].glow);
         if (rise > 0.6) {
           this.text(`${label} ${g.level}/${max}`, g.x, g.y - up - 2, 0.66, alpha);
           this.text(text, g.x, g.y - up - 1.25, 0.55, alpha);

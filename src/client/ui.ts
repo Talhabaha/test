@@ -1,4 +1,4 @@
-import { BASE_WEAPON_IDS, CHARACTERS, CHARACTER_IDS, EVOLUTIONS, ITEMS, PLAYER, RUN, WEAPONS, WEAPON_MAX_LEVEL, type CharacterId } from '../shared/config.ts';
+import { BASE_WEAPON_IDS, CHARACTERS, CHARACTER_IDS, EVOLUTIONS, ITEMS, PLAYER, RARITIES, RUN, WEAPONS, WEAPON_MAX_LEVEL, type CharacterId } from '../shared/config.ts';
 import { PLAYER_STRIDE, type Snapshot, type TeamMessage } from '../shared/protocol.ts';
 import { pictureElement } from './art/sprites.ts';
 import { portrait, weaponIcon } from './hudArt.ts';
@@ -172,7 +172,10 @@ export function renderHud(snap: Snapshot, team: TeamMessage, selfId: string): vo
   whenChanged('items', items, () => $('items').replaceChildren(
     ...items.map(([id, level]) => {
       const slot = element('li', '', level === 0 ? 'spent' : '');
-      slot.append(pictureElement(`item/${id}`), pips(level, ITEMS[id].max));
+      const box = element('span', '', 'box');
+      box.append(pictureElement(`item/${id}`));
+      slot.style.setProperty('--rarity', RARITIES[ITEMS[id].rarity].glow);
+      slot.append(box, pips(level, ITEMS[id].max));
       return slot;
     }),
   ));
@@ -204,7 +207,9 @@ export function renderHud(snap: Snapshot, team: TeamMessage, selfId: string): vo
 export function announceGains(snap: Snapshot): void {
   for (const [id, level] of snap.self?.gains ?? []) {
     const notice = element('li', '');
-    notice.append(pictureElement(`item/${id}`), `${ITEMS[id].label} ${level}/${ITEMS[id].max}: ${ITEMS[id].text}`);
+    const name = element('b', `${ITEMS[id].label} ${level}/${ITEMS[id].max}`);
+    name.style.color = `color-mix(in srgb, ${RARITIES[ITEMS[id].rarity].glow} 60%, white)`; // the plain red is hard to read on wood
+    notice.append(pictureElement(`item/${id}`), name, ITEMS[id].text);
     $('gains').append(notice);
     setTimeout(() => notice.remove(), 3500);
   }
