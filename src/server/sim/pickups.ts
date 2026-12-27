@@ -113,7 +113,7 @@ export function payMinibossChest(w: World, chest: Chest): void {
 
 export function stepPickups(w: World, dt: number): void {
   w.gems = attract(w, w.gems, dt, (gem) => addXp(w, gem.xp));
-  w.coins = attract(w, w.coins, dt, (coin, p) => void (p.gold += coin.value));
+  w.coins = attract(w, w.coins, dt, (coin, p) => void (p.gold += coin.value * statsOf(p).gold));
 
   const standing = w.standing();
   const touching = (o: { x: number; y: number }, range: number) =>

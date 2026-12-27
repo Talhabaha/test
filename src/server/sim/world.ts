@@ -1,11 +1,11 @@
 import {
-  BOSS, CHARACTERS, DT, ELITE, ENEMIES, EXPECTED_ITEMS, EXPECTED_LEVEL_UPS, GOLD, HIT_FLASH_PAUSE, MINIBOSS_WAVES, PLAYER, RUN,
+  BOSS, CHARACTERS, DT, ELITE, ENEMIES, EXPECTED_ITEMS, EXPECTED_LEVEL_UPS, GOLD, HIT_FLASH_PAUSE, MINIBOSS_WAVES, PLAYER, REVIVE, RUN,
   type CharacterId,
 } from '../../shared/config.ts';
 import { clampToBounds, groundPace, insideBounds, walk } from '../../shared/movement.ts';
 import { pushOut } from '../../shared/town.ts';
 import { startBoss, stepBoss } from './boss.ts';
-import { sharksDue, stepEnemies, stepPoison, stepSpawns } from './enemies.ts';
+import { damageEnemy, sharksDue, stepEnemies, stepPoison, stepSpawns } from './enemies.ts';
 import { EnemyGrid } from './grid.ts';
 import { giveItem, statsOf } from './items.ts';
 import { placeChests, stepGoldSpawns, stepPickups } from './pickups.ts';
@@ -69,7 +69,7 @@ export class World {
       this.players.set(id, {
         id, name, character, connected: true,
         x: Math.cos(angle) * spread, y: Math.sin(angle) * spread, inputX: 0, inputY: 0, facing: 0,
-        hp, maxHp: hp, status: 'up', hurtTimer: 0, bleedOut: 0, reviveProgress: 0, revivesUsed: 0,
+        hp, maxHp: hp, status: 'up', hurtTimer: 0, bleedOut: 0, reviveProgress: 0, revivesUsed: 0, revived: false, safe: 0,
         weapons: [{ id: weapon, level: 1, timer: 0 }],
         items: {}, gold: 0, rerolls: RUN.rerolls, chestsOpened: 0,
       });
@@ -176,9 +176,13 @@ export class World {
   }
 
   hurtPlayer(p: Player, amount: number): void {
-    if (p.status !== 'up') return;
+    if (p.status !== 'up' || p.safe > 1e-9) return;
     p.hp = Math.max(0, p.hp - Math.max(1, amount - statsOf(p).armor));
     if (p.hp > 0) return;
+    if (p.items.revive && !p.revived) {
+      this.useVest(p);
+      return;
+    }
     if (this.boss || p.revivesUsed >= PLAYER.maxRevives) {
       p.status = 'dead';
       return;
@@ -186,6 +190,19 @@ export class World {
     p.status = 'down';
     p.bleedOut = PLAYER.bleedOutSeconds;
     p.reviveProgress = 0;
+  }
+
+  /** Up again at once; the crowd that did it is thrown back. */
+  private useVest(p: Player): void {
+    p.revived = true;
+    p.hp = p.maxHp * REVIVE.hp;
+    p.safe = REVIVE.safeSeconds;
+    for (const e of this.enemies) {
+      const distance = Math.hypot(e.x - p.x, e.y - p.y);
+      if (distance > REVIVE.radius || ENEMIES[e.kind].heavy) continue;
+      e.push = { x: (e.x - p.x) / (distance || 1), y: (e.y - p.y) / (distance || 1), left: REVIVE.push };
+    }
+    this.effects.push({ kind: 'burst', x: p.x, y: p.y, radius: REVIVE.radius, power: 'clear' });
   }
 
   step(): void {
@@ -218,7 +235,10 @@ export class World {
     stepBoss(this, DT);
     this.stepContact();
     stepPickups(this, DT);
-    for (const p of this.standing()) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * statsOf(p).regen * DT);
+    for (const p of this.standing()) {
+      p.hp = Math.min(p.maxHp, p.hp + p.maxHp * statsOf(p).regen * DT);
+      p.safe = Math.max(0, p.safe - DT);
+    }
     this.stepFallen();
 
     if (this.standing().length === 0) this.phase = 'lost';
@@ -243,13 +263,17 @@ export class World {
       p.hurtTimer = Math.max(0, p.hurtTimer - DT);
       if (p.hurtTimer > 1e-9) continue;
       let damage = 0;
-      for (const e of this.grid.within(p, PLAYER.radius)) {
+      const touching = this.grid.within(p, PLAYER.radius);
+      for (const e of touching) {
         if (e.frozen <= 1e-9) damage = Math.max(damage, ENEMIES[e.kind].contact * (e.elite ? ELITE.contact : 1));
       }
       if (damage === 0) continue;
       p.hurtTimer = PLAYER.contactInterval;
+      const { thorns } = statsOf(p);
+      if (thorns > 0) for (const e of touching) damageEnemy(this, e, thorns, p.x, p.y, p.id);
       this.hurtPlayer(p, damage);
     }
+    this.enemies = this.enemies.filter((e) => e.hp > 0 || e.kind === 'boss');
   }
 
   private stepFallen(): void {

@@ -1,5 +1,5 @@
 import {
-  BOSS, ELITE, ENEMIES, ENEMY_HP_GROWTH, GOLD, HIT_FLASH_PAUSE, HIT_FLASH_SECONDS, KNOCKBACK, MINIBOSS, MINIBOSS_WAVES, PACKS, POISON, POWER_DROP_CHANCE, RUN, SHARKS, SPAWN, WAVES, WAVE_SECONDS, WEAVER, WET,
+  BOSS, ELITE, ENEMIES, ENEMY_HP_GROWTH, GOLD, HIT_FLASH_PAUSE, HIT_FLASH_SECONDS, ITEMS, KNOCKBACK, MINIBOSS, MINIBOSS_WAVES, PACKS, POISON, POWER_DROP_CHANCE, RUN, SHARKS, SPAWN, WAVES, WAVE_SECONDS, WEAVER, WET,
   type EnemyKind, type Wave, type WaveKind,
 } from '../../shared/config.ts';
 import { addCoin, addGem, dropChest } from './pickups.ts';
@@ -23,7 +23,7 @@ export function spawnEnemy(
   return enemy;
 }
 
-/** Applies damage coming from (fromX, fromY) and throws the enemy back by push u; quiet damage does not flash. Returns false if it was blocked. */
+/** Applies damage coming from (fromX, fromY) and throws the enemy back by push u; quiet damage neither flashes nor doubles. Returns false if it was blocked. */
 export function damageEnemy(w: World, e: Enemy, amount: number, fromX: number, fromY: number, by: string, push = 0, quiet = false): boolean {
   if (e.hp <= 0) return false;
   if (e.kind === 'shielded') {
@@ -32,7 +32,8 @@ export function damageEnemy(w: World, e: Enemy, amount: number, fromX: number, f
   }
   const boss = e.kind === 'boss' ? w.boss : null;
   if (boss?.safe) return false;
-  e.hp -= amount;
+  const crit = quiet ? 0 : (w.players.get(by)?.items.crit ?? 0) * ITEMS.crit.step;
+  e.hp -= crit > 0 && w.rng() < crit ? amount * 2 : amount;
   if (boss && !boss.water && e.hp <= e.maxHp * BOSS.water.at) {
     e.hp = e.maxHp * BOSS.water.at;
     boss.safe = true;

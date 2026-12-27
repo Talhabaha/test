@@ -1,11 +1,12 @@
 import { expect, test } from 'vitest';
-import { CHARACTERS, CHESTS, DT, GOLD, ITEMS, ITEM_IDS, PLAYER, POWERS, WEAPONS } from '../src/shared/config.ts';
+import { CHARACTERS, CHESTS, DT, GOLD, ITEMS, ITEM_IDS, PLAYER, POWERS, REVIVE, WEAPONS } from '../src/shared/config.ts';
+import { startBoss } from '../src/server/sim/boss.ts';
 import { damageEnemy } from '../src/server/sim/enemies.ts';
 import { giveItem, statsOf } from '../src/server/sim/items.ts';
 import { addCoin, addGem } from '../src/server/sim/pickups.ts';
 import type { Chest } from '../src/server/sim/types.ts';
 import type { World } from '../src/server/sim/world.ts';
-import { buildSnapshot } from '../src/server/snapshot.ts';
+import { buildSnapshot, loadout } from '../src/server/snapshot.ts';
 import { addEnemy, makeWorld, player, run } from './helpers.ts';
 
 /** One player at the origin on an empty map. */
@@ -298,4 +299,98 @@ test('the soup neither overheals nor lifts the fallen', () => {
   p.bleedOut = 100;
   run(w, 10);
   expect(p.hp).toBe(0);
+});
+
+test('the treasure map adds a share to every coin its owner collects', () => {
+  const w = solo(2);
+  player(w, 0).items = { treasure: 2 };
+  for (let i = 0; i < 5; i++) {
+    addCoin(w, 0, 0, 1);
+    run(w, 1);
+  }
+  expect(player(w, 0).gold).toBeCloseTo(5 * (1 + 2 * ITEMS.treasure.step), 8);
+  expect(buildSnapshot(w, 'p0', 0).self!.gold).toBe(Math.floor(player(w, 0).gold)); // the client sees whole coins
+});
+
+test('spines hurt everything that touches the player, as often as contact hurts', () => {
+  const hpLeft = (level: number) => {
+    const w = solo();
+    player(w, 0).items = { thorns: level };
+    const touching = [addEnemy(w, 'tank', 0.5, 0, 1000), addEnemy(w, 'tank', -0.5, 0, 1000)];
+    const away = addEnemy(w, 'tank', 6, 0, 1000);
+    run(w, DT);
+    expect(away.hp).toBe(1000);
+    const once = touching.map((e) => 1000 - e.hp);
+    run(w, PLAYER.contactInterval - 2 * DT);
+    expect(touching.map((e) => 1000 - e.hp)).toEqual(once);
+    run(w, 2 * DT);
+    expect(touching.map((e) => 1000 - e.hp)).toEqual(once.map((d) => d * 2));
+    return once;
+  };
+  expect(hpLeft(0)).toEqual([0, 0]);
+  expect(hpLeft(3)).toEqual([3 * ITEMS.thorns.step, 3 * ITEMS.thorns.step]);
+});
+
+test('an enemy killed by the spines leaves its loot and is gone', () => {
+  const w = solo();
+  player(w, 0).items = { thorns: 5 };
+  addEnemy(w, 'walker', 0.5, 0, 1);
+  run(w, DT);
+  expect([w.enemies.length, w.kills]).toEqual([0, 1]);
+});
+
+test('the compass doubles a share of the hits, but not poison', () => {
+  const w = solo();
+  player(w, 0).items = { crit: 5 };
+  const hits = Array.from({ length: 4000 }, () => {
+    const e = addEnemy(w, 'tank', 5, 0, 100);
+    damageEnemy(w, e, 10, 0, 0, 'p0');
+    return 100 - e.hp;
+  });
+  expect(new Set(hits)).toEqual(new Set([10, 20]));
+  expect(Math.abs(hits.filter((d) => d === 20).length / 4000 - 5 * ITEMS.crit.step)).toBeLessThan(0.03);
+  for (let i = 0; i < 200; i++) {
+    const e = addEnemy(w, 'tank', 5, 0, 100);
+    damageEnemy(w, e, 10, 0, 0, 'p0', 0, true);
+    expect(e.hp).toBe(90);
+  }
+});
+
+test('rum strengthens only below half health', () => {
+  const w = solo();
+  const p = player(w, 0);
+  p.items = { rage: 4, damage: 1 };
+  p.hp = p.maxHp * 0.5;
+  expect(statsOf(p).damage).toBeCloseTo(1.1, 8);
+  p.hp -= 0.1;
+  expect(statsOf(p).damage).toBeCloseTo(1.1 + 4 * ITEMS.rage.step, 8);
+});
+
+test('the life vest raises its owner once, at half health, safe for a moment', () => {
+  const w = solo();
+  const p = player(w, 0);
+  p.items = { revive: 1 };
+  const near = addEnemy(w, 'walker', 1, 0, 1000);
+  w.hurtPlayer(p, 1000);
+  expect(p).toMatchObject({ status: 'up', hp: p.maxHp * REVIVE.hp, revivesUsed: 0 });
+  w.hurtPlayer(p, 1000);
+  expect(p.hp).toBe(p.maxHp * REVIVE.hp);
+  expect(loadout(p).items).toEqual([['revive', 0]]); // shown as used up
+  run(w, 0.5);
+  expect(near.x).toBeGreaterThan(2); // thrown back
+  giveItem(w, p, 'revive');
+  expect(p.items.revive).toBe(1); // never a second one
+  w.enemies = [];
+  run(w, REVIVE.safeSeconds);
+  w.hurtPlayer(p, 1000);
+  expect(p.status).not.toBe('up');
+});
+
+test('the life vest works in the boss fight too, where nobody can be helped up', () => {
+  const w = solo();
+  const p = player(w, 0);
+  p.items = { revive: 1 };
+  startBoss(w);
+  w.hurtPlayer(p, 1000);
+  expect(p.status).toBe('up');
 });

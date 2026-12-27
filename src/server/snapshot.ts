@@ -14,11 +14,11 @@ const ZONE_KINDS: Record<Zone['kind'], number> = { oil: 0, inferno: 1, ink: 3 };
 /** How far the octopus is with preparing its throw, in %. */
 const preparing = (e: Enemy) => (e.kind === 'octopus' ? Math.round(Math.max(0, 1 - Math.max(0, e.spawnTimer) / MINIBOSS.ink.windup) * 100) : 0);
 
-/** A player's weapons and items as sent in TeamMessage. */
+/** A player's weapons and items as sent in TeamMessage; a used life vest has level 0. */
 export function loadout(p: Player | undefined): Pick<TeamMessage['players'][number], 'weapons' | 'items'> {
   return {
     weapons: p?.weapons.map((o) => [o.id, o.level]) ?? [],
-    items: ITEM_IDS.flatMap((id): [ItemId, number][] => (p?.items[id] ? [[id, p.items[id]]] : [])),
+    items: ITEM_IDS.flatMap((id): [ItemId, number][] => (p?.items[id] ? [[id, id === 'revive' && p.revived ? 0 : p.items[id]]] : [])),
   };
 }
 
@@ -78,7 +78,7 @@ export function buildSnapshot(w: World, viewerId: string, tick: number, portrait
   if (viewer) {
     const price = chestPrice(viewer);
     snap.self = {
-      gold: viewer.gold, price,
+      gold: Math.floor(viewer.gold), price,
       gains: w.gains.filter((g) => g.player === viewerId).map((g) => [g.item, g.level, q(g.x), q(g.y)]),
     };
     if (viewer.gold >= price && viewer.status === 'up') {

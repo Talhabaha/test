@@ -107,6 +107,7 @@ button[aria-pressed='true'] { border-color: var(--accent); background: #3a3120; 
 #items:not(:empty) { padding: var(--w) 0 calc(2 * var(--w)); background: #262036a0; }
 #items li { width: 20%; display: grid; justify-items: center; gap: var(--w); }
 #items canvas { height: calc(30 * var(--i)); }
+#items .spent canvas { filter: grayscale(1); opacity: 0.5; }
 
 #purse { display: flex; align-items: center; gap: calc(3 * var(--u)); height: calc(26 * var(--u)); font-variant-numeric: tabular-nums; }
 #purse { border-image-source: var(--crate); }

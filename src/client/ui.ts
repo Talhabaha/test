@@ -171,7 +171,7 @@ export function renderHud(snap: Snapshot, team: TeamMessage, selfId: string): vo
   ));
   whenChanged('items', items, () => $('items').replaceChildren(
     ...items.map(([id, level]) => {
-      const slot = element('li', '');
+      const slot = element('li', '', level === 0 ? 'spent' : '');
       slot.append(pictureElement(`item/${id}`), pips(level, ITEMS[id].max));
       return slot;
     }),
