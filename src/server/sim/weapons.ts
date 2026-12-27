@@ -110,8 +110,8 @@ function fire(w: World, p: Player, owned: OwnedWeapon, stats: Stats): boolean {
         const target = densest(w, candidates, c.radius);
         if (!target) break;
         candidates = candidates.filter((e) => distance(e, target) > radius * 1.5); // extra barrels need a group of their own
-        // One fire goes out as the next barrel lands, so a sooner barrel burns faster instead of overlapping.
-        throwAt(w, p, target, c.flight, { kind: 'inferno', radius, life: c.duration * stats.cooldown, tick: c.tick * stats.cooldown, damage });
+        // One fire goes out as the next one lands, so a sooner throw burns faster instead of overlapping; only the lantern makes them overlap.
+        throwAt(w, p, target, c.flight, { kind: 'inferno', radius, life: c.duration * stats.cooldown * stats.duration, tick: c.tick * stats.cooldown, damage });
         threw = true;
       }
       return threw;

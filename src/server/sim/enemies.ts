@@ -87,10 +87,11 @@ export function dropLoot(w: World, e: Enemy, powers = true): void {
   const xp = ENEMIES[e.kind].xp;
   if (!e.loot || xp === 0) return;
   const catcher = e.net ? w.players.get(e.net) : undefined;
-  addGem(w, e.x, e.y, xp * (e.elite ? ELITE.xp : 1) * (1 + (catcher ? CHARACTERS[catcher.character].netXp : 0)), e.elite ? 'elite' : 'normal');
+  addGem(w, e.x, e.y, xp * (e.elite ? ELITE.xp : 1), e.elite ? 'elite' : 'normal');
   addCoin(w, e.x, e.y, GOLD.perEnemy * (e.elite ? ELITE.gold : 1));
   dropChest(w, e.x, e.y);
-  if (w.rng() < (e.elite ? ELITE.packChance : PACKS.dropChance)) w.packs.push({ x: e.x, y: e.y, kind: 'small' });
+  const packChance = (e.elite ? ELITE.packChance : PACKS.dropChance) + (catcher ? CHARACTERS[catcher.character].netPack : 0);
+  if (w.rng() < packChance) w.packs.push({ x: e.x, y: e.y, kind: 'small' });
   if (powers && w.rng() < POWER_DROP_CHANCE) w.powers.push({ x: e.x, y: e.y, kind: randomPower(w.rng) });
 }
 

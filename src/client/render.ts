@@ -1095,7 +1095,7 @@ export class Renderer {
     for (let i = 0; i < to.chests.length; i += CHEST_STRIDE) {
       if (to.chests[i + 2] === 1) arrow(to.chests[i]! / COORD_SCALE, to.chests[i + 1]! / COORD_SCALE, '#b0483a', 'Ücretsiz sandık');
     }
-    if (to.self?.chest) arrow(to.self.chest[0] / COORD_SCALE, to.self.chest[1] / COORD_SCALE, '#ffd23f', 'Sandık');
+    if (to.self?.chest) arrow(to.self.chest[0] / COORD_SCALE, to.self.chest[1] / COORD_SCALE, '#ffd23f', to.self.gold >= to.self.price ? 'Sandık' : `Sandık, ${to.self.price - to.self.gold} altın eksik`);
     if (to.boss) arrow(to.boss.x / COORD_SCALE, to.boss.y / COORD_SCALE, '#d9483b', 'Boss');
   }
 }

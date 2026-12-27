@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { CHARACTERS, DT, EVOLVE_LEVEL, WEAPONS, type ItemId, type WeaponId } from '../src/shared/config.ts';
+import { CHARACTERS, DT, EVOLVE_LEVEL, PACKS, WEAPONS, type ItemId, type WeaponId } from '../src/shared/config.ts';
 import { BIRD_STRIDE, COORD_SCALE } from '../src/shared/protocol.ts';
 import { damageEnemy } from '../src/server/sim/enemies.ts';
 import { gainWeapon } from '../src/server/sim/progression.ts';
@@ -76,20 +76,25 @@ test('with two nets the second one goes to another crowd', () => {
   expect(w.zones.map((z) => Math.sign(z.x)).sort()).toEqual([-1, 1]);
 });
 
-test('the fisher gets a little more XP from what dies in the net, and only there', () => {
-  const xpOf = (character: 'fisher' | 'guardian', caught: boolean) => {
+test('what dies in the fisher\'s net drops a health pack more often, and only there', () => {
+  const packs = (character: 'fisher' | 'guardian', caught: boolean) => {
     const { w } = armed('net', {}, character);
-    const e = addEnemy(w, 'tank', 5, 0, 1000);
-    if (caught) run(w, NET.flight + 2 * DT);
-    else player(w, 0).weapons = [];
-    run(w, DT);
-    damageEnemy(w, e, 1e5, 0, 0, 'p0');
-    return w.gems[0]!.xp;
+    player(w, 0).weapons = [];
+    for (let i = 0; i < 20000; i++) {
+      const e = addEnemy(w, 'walker', 5, 0, 1);
+      if (caught) e.net = 'p0';
+      damageEnemy(w, e, 10, 0, 0, 'p0');
+      w.gems = [];
+      w.coins = [];
+      w.enemies = [];
+    }
+    return w.packs.length / 20000;
   };
-  const plain = xpOf('guardian', true);
-  expect(xpOf('fisher', false)).toBe(plain);
-  expect(xpOf('fisher', true)).toBeCloseTo(plain * 1.05, 8);
-  expect(CHARACTERS.fisher).toMatchObject({ weapon: 'net', netXp: 0.05 });
+  const rare = PACKS.dropChance;
+  expect(Math.abs(packs('guardian', true) - rare)).toBeLessThan(0.003);
+  expect(Math.abs(packs('fisher', false) - rare)).toBeLessThan(0.003);
+  expect(Math.abs(packs('fisher', true) - rare - CHARACTERS.fisher.netPack)).toBeLessThan(0.005);
+  expect(CHARACTERS.fisher).toMatchObject({ weapon: 'net', netPack: 0.02 });
 });
 
 test('the pelican rests beside its player, dives on the nearest enemy and comes back', () => {

@@ -54,16 +54,16 @@ export interface CharacterConfig {
   area: number;
   /** Chance that a chest gives this character a second item. */
   secondItem: number;
-  /** Share of XP added to enemies that die in this character's net. */
-  netXp: number;
+  /** Extra chance of a small health pack from enemies that die in this character's net. */
+  netPack: number;
 }
 
 export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
-  guardian: { label: 'Harry', perk: 'Yüksek can (140)', weapon: 'chain', hp: 140, cooldown: 1, area: 1, secondItem: 0, netXp: 0 },
-  marksman: { label: 'Flappy', perk: 'Bekleme süresi -%10', weapon: 'spark', hp: 100, cooldown: 0.9, area: 1, secondItem: 0, netXp: 0 },
-  alchemist: { label: 'Don', perk: 'Etki alanı +%15', weapon: 'oil', hp: 100, cooldown: 1, area: 1.15, secondItem: 0, netXp: 0 },
-  pirate: { label: 'Korsan', perk: 'Sandıktan %5 ihtimalle 2 item', weapon: 'knife', hp: 100, cooldown: 1, area: 1, secondItem: 0.05, netXp: 0 },
-  fisher: { label: 'Balıkçı', perk: 'Ağda ölenler +%5 XP verir', weapon: 'net', hp: 100, cooldown: 1, area: 1, secondItem: 0, netXp: 0.05 },
+  guardian: { label: 'Harry', perk: 'Yüksek can (140)', weapon: 'chain', hp: 140, cooldown: 1, area: 1, secondItem: 0, netPack: 0 },
+  marksman: { label: 'Flappy', perk: 'Bekleme süresi -%10', weapon: 'spark', hp: 100, cooldown: 0.9, area: 1, secondItem: 0, netPack: 0 },
+  alchemist: { label: 'Don', perk: 'Etki alanı +%15', weapon: 'oil', hp: 100, cooldown: 1, area: 1.15, secondItem: 0, netPack: 0 },
+  pirate: { label: 'Korsan', perk: 'Sandıktan %5 ihtimalle 2 item', weapon: 'knife', hp: 100, cooldown: 1, area: 1, secondItem: 0.05, netPack: 0 },
+  fisher: { label: 'Balıkçı', perk: 'Ağda ölenler %2 ihtimalle can paketi bırakır', weapon: 'net', hp: 100, cooldown: 1, area: 1, secondItem: 0, netPack: 0.02 },
 };
 
 export const BASE_WEAPON_IDS = ['oil', 'spark', 'chain', 'lightning', 'orbit', 'knife', 'aura', 'axe', 'net', 'pelican'] as const;
@@ -262,8 +262,8 @@ export const ITEMS = {
   pickup: { label: 'Toplama mesafesi', text: '+%20 mesafe', step: 0.2, max: 2, rarity: 'green' },
   regen: { label: 'Balık Çorbası', text: 'saniyede +%0,5 can', step: 0.005, max: 3, rarity: 'blue' }, // share of max HP per second, a little every tick; not a Vampire Survivors value
   // The five below are our own ideas and numbers.
-  treasure: { label: 'Define Haritası', text: '+%10 altın', step: 0.1, max: 2, rarity: 'green' },
-  thorns: { label: 'Kirpi Balığı', text: 'değen düşmana 8 hasar', step: 8, max: 3, rarity: 'blue' }, // to everything touching, each time contact hurts
+  treasure: { label: 'Define Haritası', text: '+%10 altın, en yakın sandığı gösterir', step: 0.1, max: 2, rarity: 'green' },
+  thorns: { label: 'Kirpi Balığı', text: 'değen düşmana 8 hasar, onu iter', step: 8, max: 3, push: 0.6, rarity: 'blue' }, // to everything touching, each time contact hurts
   crit: { label: 'Pusula', text: '+%6 ihtimalle 2 kat hasar', step: 0.06, max: 3, rarity: 'blue' }, // per hit; poison does not count
   rage: { label: 'Rom', text: 'can yarının altındayken +%7 hasar', step: 0.07, max: 3, rarity: 'green' },
   revive: { label: 'Can Yeleği', text: 'ölünce bir kez yarım canla kalkarsın', step: 1, max: 1, rarity: 'red' },

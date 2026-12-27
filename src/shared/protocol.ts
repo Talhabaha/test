@@ -104,7 +104,7 @@ export interface Snapshot {
     gold: number;
     /** What the next map chest costs this player. */
     price: number;
-    /** Nearest map chest, once it is affordable. */
+    /** Nearest map chest, once it is affordable; with the treasure map always, until the boss. */
     chest?: [x: number, y: number];
     /** Items received this tick: new level, and the place of the chest. */
     gains: [id: ItemId, level: number, x: number, y: number][];

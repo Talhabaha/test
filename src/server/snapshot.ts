@@ -85,7 +85,8 @@ export function buildSnapshot(w: World, viewerId: string, tick: number, portrait
       gold: Math.floor(viewer.gold), price,
       gains: w.gains.filter((g) => g.player === viewerId).map((g) => [g.item, g.level, q(g.x), q(g.y)]),
     };
-    if (viewer.gold >= price && viewer.status === 'up') {
+    const mapped = !!viewer.items.treasure && !w.boss;
+    if ((viewer.gold >= price || mapped) && viewer.status === 'up') {
       const distance = (c: { x: number; y: number }) => Math.hypot(c.x - viewer.x, c.y - viewer.y);
       const chests = w.chests.filter((c) => !c.eligible);
       if (chests.length > 0) {

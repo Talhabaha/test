@@ -350,6 +350,49 @@ test('spines hurt everything that touches the player, as often as contact hurts'
   expect(hpLeft(3)).toEqual([3 * ITEMS.thorns.step, 3 * ITEMS.thorns.step]);
 });
 
+test('spines throw back what touches the player, but not the boss-sized', () => {
+  const gap = (kind: 'walker' | 'shielded', items: Partial<Record<ItemId, number>>) => {
+    const w = solo();
+    player(w, 0).items = items;
+    const e = addEnemy(w, kind, 0.6, 0, 1000);
+    e.facing = 0; // a shield would stop the spines
+    let far = 0;
+    for (let i = 0; i < 6; i++) {
+      w.step();
+      far = Math.max(far, e.x);
+    }
+    return far;
+  };
+  expect(gap('walker', { thorns: 1 })).toBeGreaterThan(gap('walker', {}) + 0.3);
+  expect(gap('shielded', { thorns: 1 })).toBeLessThan(gap('shielded', {}) + 0.2);
+});
+
+test('the lantern keeps the molotov burning longer', () => {
+  const life = (level: number) => {
+    const w = solo();
+    const p = player(w, 0);
+    p.items = { duration: level };
+    p.weapons = [{ id: 'inferno', level: 1, timer: 0 }];
+    addEnemy(w, 'tank', 6, 0, 1e6);
+    run(w, WEAPONS.inferno.flight + 2 * DT);
+    return w.zones[0]!.life;
+  };
+  const longer = WEAPONS.inferno.duration * 3 * ITEMS.duration.step;
+  expect(life(3) - life(0)).toBeCloseTo(longer, 5);
+});
+
+test('the treasure map shows the way to the nearest chest before it is affordable', () => {
+  const w = solo();
+  const p = player(w, 0);
+  w.chests = [{ x: 30, y: 0, eligible: null }, { x: 0, y: 20, eligible: null }];
+  p.gold = 0;
+  expect(buildSnapshot(w, 'p0', 0).self!.chest).toBeUndefined();
+  p.items = { treasure: 1 };
+  expect(buildSnapshot(w, 'p0', 0).self!.chest).toEqual([0, 20 * COORD_SCALE]);
+  startBoss(w);
+  expect(buildSnapshot(w, 'p0', 0).self!.chest).toBeUndefined();
+});
+
 test('an enemy killed by the spines leaves its loot and is gone', () => {
   const w = solo();
   player(w, 0).items = { thorns: 5 };

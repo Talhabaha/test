@@ -1,5 +1,5 @@
 import {
-  BOSS, CHARACTERS, DT, ELITE, ENEMIES, EXPECTED_ITEMS, EXPECTED_LEVEL_UPS, GOLD, HIT_FLASH_PAUSE, MINIBOSS_WAVES, PLAYER, REVIVE, RUN,
+  BOSS, CHARACTERS, DT, ELITE, ENEMIES, EXPECTED_ITEMS, EXPECTED_LEVEL_UPS, GOLD, HIT_FLASH_PAUSE, ITEMS, MINIBOSS_WAVES, PLAYER, REVIVE, RUN,
   type CharacterId,
 } from '../../shared/config.ts';
 import { clampToBounds, groundPace, insideBounds, walk } from '../../shared/movement.ts';
@@ -270,7 +270,7 @@ export class World {
       if (damage === 0) continue;
       p.hurtTimer = PLAYER.contactInterval;
       const { thorns } = statsOf(p);
-      if (thorns > 0) for (const e of touching) damageEnemy(this, e, thorns, p.x, p.y, p.id);
+      if (thorns > 0) for (const e of touching) damageEnemy(this, e, thorns, p.x, p.y, p.id, ITEMS.thorns.push);
       this.hurtPlayer(p, damage);
     }
     this.enemies = this.enemies.filter((e) => e.hp > 0 || e.kind === 'boss');
