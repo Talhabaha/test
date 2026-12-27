@@ -8,6 +8,8 @@ export interface OwnedWeapon {
   timer: number;
   /** Only for weapons that circle the player. */
   spin?: Spin;
+  /** Weapon that went into this one and keeps working. */
+  keeps?: OwnedWeapon;
 }
 
 export interface Spin {
@@ -43,9 +45,6 @@ export interface Player {
   gold: number;
   /** Map chests opened, which sets this player's next price. */
   chestsOpened: number;
-  /** Seconds of fire breath left. */
-  flame: number;
-  flameTick: number;
 }
 
 export interface Enemy {
@@ -70,6 +69,8 @@ export interface Enemy {
   spawnTimer: number;
   /** Seconds left standing still. */
   frozen: number;
+  /** Seconds left walking slower. */
+  wet: number;
   /** Way around a house block while touching one: 1, -1, or 0 when free. */
   slide: number;
   /** Minibosses only: who earned a share of the chest. */

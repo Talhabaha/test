@@ -2,7 +2,7 @@ import {
   BOSS, CHARACTERS, CHESTS, ENEMIES, ENEMY_KINDS, ITEMS, PLAYER, POWERS, POWER_IDS, viewSize, WEAPONS, type EnemyKind, type ItemId, type PowerId,
 } from '../shared/config.ts';
 import {
-  CHEST_STRIDE, COIN_STRIDE, COORD_SCALE, ENEMY_FROZEN_FLAG, ENEMY_HIT_FLAG, ENEMY_STRIDE, FLAME_STRIDE, GEM_STRIDE,
+  CHEST_STRIDE, COIN_STRIDE, COORD_SCALE, ENEMY_FROZEN_FLAG, ENEMY_HIT_FLAG, ENEMY_STRIDE, GEM_STRIDE,
   MINIBOSS_STRIDE, PACK_STRIDE, PLAYER_STRIDE, POWER_STRIDE, SHOT_LOOKS, SHOT_STRIDE, THROWN_STRIDE, ZONE_STRIDE, type Snapshot, type TeamMessage,
 } from '../shared/protocol.ts';
 import { townHash } from '../shared/town.ts';
@@ -13,7 +13,7 @@ import * as shapes from './art/shapes.ts';
 import { facingOf, frame, PPU, Sprites, turnOf, turns, walking, type Frame, type Variant } from './art/sprites.ts';
 
 export const PLAYER_COLORS = ['#4aa8ff', '#ffb02e', '#5fd38a', '#e57be8', '#ff7a5c', '#c9d14a'];
-const POWER_COLORS: Record<PowerId, string> = { freeze: '#7fdcff', magnet: '#ff6b8b', clear: '#fff3b0', flame: '#ff8a3a' };
+const POWER_COLORS: Record<PowerId, string> = { freeze: '#7fdcff', magnet: '#ff6b8b', clear: '#fff3b0' };
 type EffectKind = Snapshot['effects'][number][0];
 const EFFECT_SECONDS: Record<EffectKind, number> = { arc: 0.24, bolt: 0.26, jump: 0.22, burst: 0.5, kill: 0.26, land: 0.5, chest: 2.6 };
 const FLASH_MS = 100;
@@ -204,7 +204,6 @@ export class Renderer {
     team.players.forEach((p, i) => {
       if (to.players[i * PLAYER_STRIDE] !== undefined) this.addPlayer(playerAt(i), to, i, p.character);
     });
-    this.addFlames(to, playerAt);
     this.addThrown(from, to, t);
     this.addFallen(dt);
     if (!to.boss) this.addScenery(camera);
@@ -416,18 +415,6 @@ export class Renderer {
       const id = POWER_IDS[to.powers[i + 2]!]!;
       this.put(shapes.shadow(9), x, y + 0.5);
       this.put(shapes.bubble(id, POWER_COLORS[id]), x, y - 0.2 + hover);
-    }
-  }
-
-  private addFlames(to: Snapshot, playerAt: (i: number) => Point): void {
-    for (let i = 0; i < to.flames.length; i += FLAME_STRIDE) {
-      const { x, y } = playerAt(to.flames[i]!);
-      const angle = to.flames[i + 1]! / 100;
-      for (let k = 0; k < 26; k++) {
-        const out = ((townHash(k, 30) + this.now / 500) % 1) * 0.92 + 0.08; // every flame flies outward again and again
-        const side = angle + (townHash(k, 31) - 0.5) * POWERS.flame.arc;
-        this.stand(this.flameOf(out < 0.3 ? 0 : out < 0.75 ? 1 : 2, k), x + Math.cos(side) * POWERS.flame.range * out, y + Math.sin(side) * POWERS.flame.range * out);
-      }
     }
   }
 

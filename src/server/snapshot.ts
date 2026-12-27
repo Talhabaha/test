@@ -1,10 +1,10 @@
 import { BOSS, ENEMY_KINDS, ITEM_IDS, PLAYER, POWER_IDS, VIEW, viewSize, WEAPONS, type ItemId } from '../shared/config.ts';
-import { LANDINGS, COORD_SCALE, ENEMY_FROZEN_FLAG, ENEMY_HIT_FLAG, PLAYER_STATUS, SHOT_LOOKS, type Snapshot, type TeamMessage } from '../shared/protocol.ts';
+import { LANDINGS, COORD_SCALE, ENEMY_FROZEN_FLAG, ENEMY_HIT_FLAG, ENEMY_WET_FLAG, PLAYER_STATUS, SHOT_LOOKS, type Snapshot, type TeamMessage } from '../shared/protocol.ts';
 import { statsOf } from './sim/items.ts';
 import { chestPrice } from './sim/pickups.ts';
 import { xpNeeded } from './sim/progression.ts';
 import type { Player } from './sim/types.ts';
-import { orbiters } from './sim/weapons.ts';
+import { activeWeapons, orbiters } from './sim/weapons.ts';
 import type { World } from './sim/world.ts';
 
 const q = (v: number) => Math.round(v * COORD_SCALE);
@@ -32,7 +32,7 @@ export function buildSnapshot(w: World, viewerId: string, tick: number, portrait
     phase: w.phase, tick, clock: Math.floor(w.clock * 10) / 10, level: w.level, xp: w.xp, xpNeeded: xpNeeded(w),
     view: watched ? [...w.players.values()].indexOf(watched) : -1,
     players: [], enemies: [], minibosses: [], shots: [], zones: [], thrown: [], gems: [], packs: [], effects: [],
-    coins: [], chests: [], powers: [], flames: [],
+    coins: [], chests: [], powers: [],
   };
 
   for (const p of w.players.values()) {
@@ -46,7 +46,7 @@ export function buildSnapshot(w: World, viewerId: string, tick: number, portrait
     if (e.kind === 'shielded' || e.kind === 'hive') {
       snap.minibosses.push(e.id, q(e.x), q(e.y), Math.ceil(e.hp), e.maxHp, Math.round(e.facing * 100));
     }
-    if (visible(e)) snap.enemies.push(e.id, ENEMY_KINDS.indexOf(e.kind) + (e.hit > 1e-9 ? ENEMY_HIT_FLAG : 0) + (e.frozen > 0 ? ENEMY_FROZEN_FLAG : 0), q(e.x), q(e.y));
+    if (visible(e)) snap.enemies.push(e.id, ENEMY_KINDS.indexOf(e.kind) + (e.hit > 1e-9 ? ENEMY_HIT_FLAG : 0) + (e.frozen > 0 ? ENEMY_FROZEN_FLAG : 0) + (e.wet > 1e-9 ? ENEMY_WET_FLAG : 0), q(e.x), q(e.y));
   }
   for (const s of w.shots) if (visible(s)) snap.shots.push(s.id, SHOT_LOOKS.indexOf(s.look), q(s.x), q(s.y), q(s.radius));
   for (const z of w.zones) if (visible(z, z.radius)) snap.zones.push(z.id, z.kind === 'oil' ? 0 : 1, q(z.x), q(z.y), q(z.radius), Math.ceil(z.life * 10));
@@ -56,7 +56,7 @@ export function buildSnapshot(w: World, viewerId: string, tick: number, portrait
   [...w.players.values()].forEach((p, i) => {
     if (p.status !== 'up' || !visible(p, 5)) return;
     // Not separate objects in the simulation, so they get negative ids that stay the same between ticks.
-    for (const owned of p.weapons) {
+    for (const owned of activeWeapons(p)) {
       orbiters(p, owned).forEach((o, k) => {
         const id = -(1 + i * 32 + (owned.id === 'orbit' ? 0 : 16) + k);
         snap.shots.push(id, SHOT_LOOKS.indexOf(owned.id === 'orbit' ? 'ring' : 'blade'), q(o.x), q(o.y), q(o.radius));
@@ -69,9 +69,6 @@ export function buildSnapshot(w: World, viewerId: string, tick: number, portrait
   for (const c of w.coins) if (visible(c)) snap.coins.push(c.id, q(c.x), q(c.y));
   for (const c of w.chests) if (c.eligible instanceof Set || visible(c)) snap.chests.push(q(c.x), q(c.y), c.eligible ? 1 : 0);
   for (const p of w.powers) if (visible(p)) snap.powers.push(q(p.x), q(p.y), POWER_IDS.indexOf(p.kind));
-  [...w.players.values()].forEach((p, i) => {
-    if (p.flame > 0 && p.status === 'up') snap.flames.push(i, Math.round(p.facing * 100));
-  });
   if (viewer) {
     const price = chestPrice(viewer);
     snap.self = {

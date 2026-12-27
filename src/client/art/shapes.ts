@@ -248,7 +248,6 @@ const POWER_ART: Record<string, string[]> = {
   freeze: ['...w...', '.w.w.w.', '..www..', 'wwwwwww', '..www..', '.w.w.w.', '...w...'],
   magnet: ['.......', 'rr...rr', 'rr...rr', 'rr...rr', 'rrr.rrr', '.rrrrr.', '..rrr..'].map((row, i) => (i < 2 ? row.replaceAll('r', 'w') : row)),
   clear: ['...y...', '...y...', '..yyy..', 'yyywyyy', '..yyy..', '...y...', '...y...'],
-  flame: ['...r...', '..rr...', '..rrr..', '.rroorr', 'rrooorr', 'rroyorr', '.royyr.'],
 };
 const POWER_INK: Record<string, string> = { w: '#ffffff', r: '#e2574c', o: '#f08a3c', y: '#ffd05a' };
 

@@ -1,4 +1,4 @@
-import { ITEMS, PLAYER } from '../shared/config.ts';
+import { CHARACTERS, ITEMS, PLAYER } from '../shared/config.ts';
 import type { ClientMessages, Snapshot, TeamMessage } from '../shared/protocol.ts';
 import { COORD_SCALE, PLAYER_STRIDE } from '../shared/protocol.ts';
 import { listenInput } from './input.ts';
@@ -107,7 +107,7 @@ function followServer(snap: Snapshot, { players }: TeamMessage, id: string): voi
   }
   ownIndex = index;
   const level = players[index]!.items.find(([item]) => item === 'speed')?.[1] ?? 0;
-  ownSpeed = PLAYER.speed * (1 + level * ITEMS.speed.step);
+  ownSpeed = PLAYER.speed * CHARACTERS[players[index]!.character].speed * (1 + level * ITEMS.speed.step);
   own.reconcile(x / COORD_SCALE, y / COORD_SCALE);
 }
 

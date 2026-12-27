@@ -1,5 +1,5 @@
 import {
-  ENEMIES, ENEMY_HP_GROWTH, GOLD, HIT_FLASH_PAUSE, HIT_FLASH_SECONDS, KNOCKBACK, MINIBOSS, MINIBOSS_WAVES, PACKS, POWER_DROP_CHANCE, RUN, SPAWN, WAVES, WAVE_SECONDS, WEAVER,
+  ENEMIES, ENEMY_HP_GROWTH, GOLD, HIT_FLASH_PAUSE, HIT_FLASH_SECONDS, KNOCKBACK, MINIBOSS, MINIBOSS_WAVES, PACKS, POWER_DROP_CHANCE, RUN, SPAWN, WAVES, WAVE_SECONDS, WEAVER, WET,
   type EnemyKind, type Wave, type WaveKind,
 } from '../../shared/config.ts';
 import { addCoin, addGem, dropChest } from './pickups.ts';
@@ -16,7 +16,7 @@ export function spawnEnemy(
   const enemy: Enemy = {
     id: w.nextId++, kind, x, y, hp, maxHp: hp, age: 0, facing: 0,
     loot: opts.loot ?? true, owner: opts.owner ?? null, hit: -HIT_FLASH_PAUSE, steady: 0, spawnTimer: MINIBOSS.hiveInterval,
-    frozen: 0, slide: 0, damagedBy: new Set(),
+    frozen: 0, wet: 0, slide: 0, damagedBy: new Set(),
   };
   w.enemies.push(enemy);
   return enemy;
@@ -226,6 +226,8 @@ export function stepEnemies(w: World, dt: number): void {
     }
     e.age += dt;
     e.steady = Math.max(0, e.steady - dt);
+    const pace = e.wet > 1e-9 ? dt * WET.speed : dt;
+    e.wet = Math.max(0, e.wet - dt);
     if (e.push) {
       // Fast at first, then slowing down; it does not walk meanwhile.
       const step = e.push.left > 0.08 ? e.push.left * 0.5 : e.push.left;
@@ -236,8 +238,8 @@ export function stepEnemies(w: World, dt: number): void {
       continue;
     }
     if (e.kind === 'swarm') {
-      e.x += Math.cos(e.facing) * ENEMIES.swarm.speed * dt;
-      e.y += Math.sin(e.facing) * ENEMIES.swarm.speed * dt;
+      e.x += Math.cos(e.facing) * ENEMIES.swarm.speed * pace;
+      e.y += Math.sin(e.facing) * ENEMIES.swarm.speed * pace;
       continue;
     }
     const target = w.nearestStanding(e.x, e.y);
@@ -250,16 +252,16 @@ export function stepEnemies(w: World, dt: number): void {
 
     e.facing = e.kind === 'shielded' ? turnToward(e.facing, angle, MINIBOSS.shieldTurnRate * dt) : angle;
     if (distance > 0.1) {
-      const step = Math.min(speed * dt, distance);
+      const step = Math.min(speed * pace, distance);
       e.x += (dx / distance) * step;
       e.y += (dy / distance) * step;
       if (e.kind === 'weaver') {
-        const side = Math.cos(e.age * WEAVER.frequency) * WEAVER.sideSpeed * dt;
+        const side = Math.cos(e.age * WEAVER.frequency) * WEAVER.sideSpeed * pace;
         e.x += (-dy / distance) * side;
         e.y += (dx / distance) * side;
       }
     }
-    walkAround(w, e, dx / (distance || 1), dy / (distance || 1), speed * dt);
+    walkAround(w, e, dx / (distance || 1), dy / (distance || 1), speed * pace);
     if (e.kind === 'hive') hives.push(e);
     if (isRegular(e)) relocateStraggler(w, e, target, distance);
   }

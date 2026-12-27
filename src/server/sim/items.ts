@@ -27,7 +27,7 @@ export function statsOf(p: Player): Stats {
     duration: 1 + bonus('duration'),
     amount: bonus('amount'),
     armor: bonus('armor'),
-    speed: 1 + bonus('speed'),
+    speed: character.speed * (1 + bonus('speed')),
     pickup: 1 + bonus('pickup'),
   };
 }

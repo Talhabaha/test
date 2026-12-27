@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
-import { CHESTS, DT, GOLD, ITEMS, ITEM_IDS, PLAYER, POWERS, WEAPONS } from '../src/shared/config.ts';
-import { damageEnemy, enemyHpScale } from '../src/server/sim/enemies.ts';
+import { CHARACTERS, CHESTS, DT, GOLD, ITEMS, ITEM_IDS, PLAYER, POWERS, WEAPONS } from '../src/shared/config.ts';
+import { damageEnemy } from '../src/server/sim/enemies.ts';
 import { giveItem, statsOf } from '../src/server/sim/items.ts';
 import { addCoin, addGem } from '../src/server/sim/pickups.ts';
 import { addEnemy, makeWorld, player, run } from './helpers.ts';
@@ -77,7 +77,7 @@ test('speed and pickup items', () => {
   addGem(w, 0, PLAYER.pickupRange * 1.9, 1);
   w.setInput('p0', 1, 0);
   run(w, DT);
-  expect(p.x).toBeCloseTo(PLAYER.speed * 1.5 * DT, 5);
+  expect(p.x).toBeCloseTo(PLAYER.speed * CHARACTERS.guardian.speed * 1.5 * DT, 5);
   expect(w.gems[0]!.target).toBe('p0');
 });
 
@@ -220,24 +220,14 @@ test('clear kills normal enemies within 25 u; they leave XP but no powers', () =
   expect(w.powers).toHaveLength(0);
 });
 
-test('fire breath burns what the player faces for 10 s, minibosses included', () => {
-  const w = solo();
-  const front = addEnemy(w, 'hive', 4, 0, 1e6);
-  const back = addEnemy(w, 'tank', -4, 0, 1e6);
-  w.powers.push({ x: 0, y: 0, kind: 'flame' });
-  for (let i = 0; i < 12 / DT; i++) {
-    front.x = 4;
-    back.x = -4;
-    w.step();
-  }
-  const expected = POWERS.flame.dps * POWERS.flame.seconds * enemyHpScale(6);
-  expect(1e6 - front.hp).toBeGreaterThan(expected * 0.93);
-  expect(1e6 - front.hp).toBeLessThan(expected * 1.07);
-  expect(back.hp).toBe(1e6);
-});
-
 test('stats combine the character and the items', () => {
   const w = makeWorld(1, { character: 'marksman' });
   player(w, 0).items = { cooldown: 5 };
   expect(statsOf(player(w, 0)).cooldown).toBeCloseTo(0.9 * 0.6, 5);
+});
+
+test('Harry walks 5% faster than the others', () => {
+  const speed = (character: 'guardian' | 'marksman') => statsOf(player(makeWorld(1, { character }), 0)).speed;
+  expect(speed('guardian')).toBeCloseTo(1.05, 9);
+  expect(speed('marksman')).toBe(1);
 });

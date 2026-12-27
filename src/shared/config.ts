@@ -48,14 +48,15 @@ export interface CharacterConfig {
   perk: string;
   weapon: BaseWeaponId;
   hp: number;
+  speed: number;
   cooldown: number;
   area: number;
 }
 
 export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
-  guardian: { label: 'Muhafız', perk: 'Yüksek can (140)', weapon: 'chain', hp: 140, cooldown: 1, area: 1 },
-  marksman: { label: 'Nişancı', perk: 'Bekleme süresi -%10', weapon: 'spark', hp: 100, cooldown: 0.9, area: 1 },
-  alchemist: { label: 'Simyacı', perk: 'Etki alanı +%15', weapon: 'oil', hp: 100, cooldown: 1, area: 1.15 },
+  guardian: { label: 'Harry', perk: 'Yüksek can (140), hız +%5', weapon: 'chain', hp: 140, speed: 1.05, cooldown: 1, area: 1 },
+  marksman: { label: 'Flappy', perk: 'Bekleme süresi -%10', weapon: 'spark', hp: 100, speed: 1, cooldown: 0.9, area: 1 },
+  alchemist: { label: 'Don', perk: 'Etki alanı +%15', weapon: 'oil', hp: 100, speed: 1, cooldown: 1, area: 1.15 },
 };
 
 export const BASE_WEAPON_IDS = ['oil', 'spark', 'chain', 'lightning', 'orbit', 'knife', 'aura', 'axe'] as const;
@@ -74,6 +75,9 @@ export const EVOLUTIONS: { from: readonly [BaseWeaponId, BaseWeaponId]; to: Evol
   { from: ['orbit', 'knife'], to: 'bladestorm' },
   { from: ['aura', 'axe'], to: 'axehalo' },
 ];
+
+/** Hits by the hook and the storm whip wet enemies, bosses excepted. speed = share of their pace left. */
+export const WET = { seconds: 0.5, speed: 0.5 }; // speed [code]
 
 export const HIT_FLASH_SECONDS = 0.1;
 export const HIT_FLASH_PAUSE = 0.2; // before the next flash, so constant fire makes an enemy blink, not stay white
@@ -97,17 +101,17 @@ export const KNOCKBACK = {
  */
 export const WEAPONS = {
   oil: { label: 'Yağ şişesi', text: 'Düşmana şişe atar, kırılınca 3 s kalan yağ yayılır', damage: 6, interval: 4, flight: 0.5, range: 8, radius: 2, duration: 3, tick: 0.5 },
-  spark: { label: 'Kıvılcım', text: 'En yakın düşmana tek mermi', damage: 15, push: 0.45, interval: 1, range: 14, speed: 14, radius: 0.25, life: 1.2 },
-  chain: { label: 'Zincir', text: 'Önündeki yayı süpürür', damage: 12, push: 0.8, interval: 1.2, range: 3.5, arc: (120 * Math.PI) / 180 },
+  spark: { label: 'Fişek', text: 'En yakın düşmana tek mermi', damage: 15, push: 0.45, interval: 1, range: 14, speed: 14, radius: 0.25, life: 1.2 },
+  chain: { label: 'Kanca', text: 'Önündeki yayı süpürür, ıslatıp yavaşlatır', damage: 12, push: 0.8, interval: 1.2, range: 3.5, arc: (120 * Math.PI) / 180 },
   lightning: { label: 'Yıldırım', text: 'Rastgele bir düşmana düşer', damage: 30, push: 0.4, interval: 2.5, range: 12 },
-  orbit: { label: 'Halka', text: 'Çevrende döner, 4 s çıkar, 2 s kaybolur', damage: 8, push: 0.4, count: 3, turn: 1.6, active: 4, pause: 2, distance: 1.9, radius: 0.7 },
+  orbit: { label: 'Simiiit', text: 'Çevrende döner, 4 s çıkar, 2 s kaybolur', damage: 8, push: 0.4, count: 4, turn: 1.6, active: 4, pause: 2, distance: 1.9, radius: 0.55 },
   knife: { label: 'Bıçak', text: 'Hareket yönüne hızlı atış', damage: 8, push: 0.3, interval: 0.6, range: 14, speed: 18, radius: 0.2, life: 0.9 },
   aura: { label: 'Aura', text: 'Yakın çevrene sürekli hasar', damage: 4, interval: 0.5, radius: 2.2 },
   axe: { label: 'Balta', text: 'Yukarı atılır, düşerken düşmanları deler', damage: 24, push: 0.8, interval: 2, range: 8, speed: 14, gravity: 22, maxSideSpeed: 7, radius: 0.6, life: 2 },
-  inferno: { label: 'Cehennem Çukuru', text: 'Kalabalığa yağ fıçısı atar, düştüğü yer 3 s yanar', damage: 33, interval: 3, flight: 0.6, range: 10, radius: 3, duration: 3, tick: 0.5, heavyWeight: 5 },
-  stormwhip: { label: 'Fırtına Kırbacı', text: 'Savuruş 3 düşmana sıçrar', damage: 60, push: 0.8, interval: 1, range: 4.5, arc: (120 * Math.PI) / 180, jumps: 3, jumpRange: 6, jumpDamage: 0.5 },
-  bladestorm: { label: 'Bıçak Fırtınası', text: 'Dönen bıçaklar, 2 s\'de bir dışarı fırlar', damage: 24, push: 0.5, count: 4, turn: 2.4, distance: 2.2, radius: 0.9, interval: 2, range: 10, throwDamage: 2, throwRadius: 0.35, speed: 16, life: 0.8 },
-  axehalo: { label: 'Kıyım Halesi', text: 'Baltalar genişleyen sarmalda döner', damage: 44, push: 0.8, interval: 0.8, range: 7, count: 5, reach: 6, speed: 6, turn: 2.1, radius: 0.8 },
+  inferno: { label: 'Cehennem Çuvaldızı', text: 'Kalabalığa yağ fıçısı atar, düştüğü yer 3 s yanar', damage: 33, interval: 3, flight: 0.6, range: 10, radius: 3, duration: 3, tick: 0.5, heavyWeight: 5 },
+  stormwhip: { label: 'Fırtına Kırbacı', text: 'Çevrende tam tur döner, 6 düşmana sıçrar', damage: 60, push: 0.8, interval: 1, range: 4.5, arc: Math.PI * 2, jumps: 6, jumpRange: 6, jumpDamage: 0.5 },
+  bladestorm: { label: 'Simiiiiiiiiiiit', text: 'Çevrende döner, 2 s\'de bir dışarı zıpkın atar', damage: 24, push: 0.5, count: 4, turn: 2.4, distance: 2.2, radius: 0.9, interval: 2, range: 10, throwDamage: 2, throwRadius: 0.35, speed: 16, life: 0.8 },
+  axehalo: { label: 'Kıyım Halesi', text: 'Baltalar genişleyen sarmalda döner, Aura sürer', damage: 44, push: 0.8, interval: 0.8, range: 7, count: 5, reach: 6, speed: 6, turn: 2.1, radius: 0.8 },
 } as const;
 
 export const ENEMY_KINDS = ['walker', 'runner', 'weaver', 'tank', 'swarm', 'shielded', 'hive', 'boss'] as const;
@@ -219,12 +223,12 @@ export type PackKind = 'small' | 'large';
 
 /** Chest items, with Vampire Survivors values. step = change per level. */
 export const ITEMS = {
-  damage: { label: 'Hasar', text: '+%10 hasar', step: 0.1, max: 5 },
-  cooldown: { label: 'Bekleme süresi', text: '-%8 bekleme', step: -0.08, max: 5 },
-  area: { label: 'Etki alanı', text: '+%10 alan', step: 0.1, max: 5 },
-  shotSpeed: { label: 'Mermi hızı', text: '+%10 mermi hızı', step: 0.1, max: 5 },
-  duration: { label: 'Etki süresi', text: '+%10 süre', step: 0.1, max: 5 },
-  amount: { label: 'Mermi sayısı', text: '+1 mermi', step: 1, max: 2 },
+  damage: { label: 'Bum', text: '+%10 hasar', step: 0.1, max: 5 },
+  cooldown: { label: 'Dune', text: '-%8 bekleme', step: -0.08, max: 5 },
+  area: { label: 'Zil', text: '+%10 alan', step: 0.1, max: 5 },
+  shotSpeed: { label: 'Yelkenli', text: '+%10 mermi hızı', step: 0.1, max: 5 },
+  duration: { label: 'Fener', text: '+%10 süre', step: 0.1, max: 5 },
+  amount: { label: 'Gülleler', text: '+1 mermi', step: 1, max: 2 },
   armor: { label: 'Zırh', text: 'alınan hasar -1', step: 1, max: 5 },
   health: { label: 'Can', text: '+%20 maksimum can', step: 0.2, max: 5 },
   speed: { label: 'Hareket hızı', text: '+%10 hız', step: 0.1, max: 5 },
@@ -256,10 +260,9 @@ export const CHESTS = {
 
 /** Powers dropped by normal enemies. weight = relative drop chance. */
 export const POWERS = {
-  freeze: { label: 'Donmuş Saat', weight: 2, radius: 25, seconds: 10 },
+  freeze: { label: 'Donmuş Saat', weight: 2, radius: 25, seconds: 7 },
   magnet: { label: 'Mıknatıs', weight: 2 },
   clear: { label: 'Arınma', weight: 1, radius: 25 },
-  flame: { label: 'Alev Nefesi', weight: 1, seconds: 10, dps: 40, range: 6, tick: 0.25, arc: (60 * Math.PI) / 180 }, // tick, arc [code]
 } as const;
 export type PowerId = keyof typeof POWERS;
 export const POWER_IDS = Object.keys(POWERS) as PowerId[];

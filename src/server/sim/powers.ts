@@ -1,5 +1,5 @@
 import { ENEMIES, POWERS, POWER_IDS, type PowerId } from '../../shared/config.ts';
-import { damageEnemy, dropLoot, enemyHpScale } from './enemies.ts';
+import { dropLoot } from './enemies.ts';
 import type { Player } from './types.ts';
 import type { World } from './world.ts';
 
@@ -27,7 +27,7 @@ export function usePower(w: World, p: Player, id: PowerId): void {
     }
     w.enemies = w.enemies.filter((e) => e.hp > 0);
     w.effects.push({ kind: 'burst', x: p.x, y: p.y, radius: POWERS.clear.radius, power: id });
-  } else if (id === 'magnet') {
+  } else {
     w.gems = w.gems.filter((g) => {
       if (Math.hypot(g.x - p.x, g.y - p.y) <= 25) {
         g.target = p.id;
@@ -37,25 +37,5 @@ export function usePower(w: World, p: Player, id: PowerId): void {
       w.xp += g.xp; // too far to be seen flying in
       return false;
     });
-  } else {
-    p.flame = POWERS.flame.seconds;
-    p.flameTick = 0;
-  }
-}
-
-/** Burns the arc in front of every player with fire breath. */
-export function stepFlames(w: World, dt: number): void {
-  const c = POWERS.flame;
-  for (const p of w.standing()) {
-    if (p.flame <= 1e-9) continue;
-    p.flame -= dt;
-    p.flameTick -= dt;
-    if (p.flameTick > 1e-9) continue;
-    p.flameTick += c.tick;
-    for (const e of w.grid.within(p, c.range)) {
-      const angle = Math.atan2(e.y - p.y, e.x - p.x) - p.facing;
-      if (Math.abs(Math.atan2(Math.sin(angle), Math.cos(angle))) > c.arc / 2) continue;
-      damageEnemy(w, e, c.dps * c.tick * enemyHpScale(w.clock), p.x, p.y, p.id);
-    }
   }
 }

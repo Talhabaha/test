@@ -1,5 +1,5 @@
 import {
-  ENEMIES, PLAYER, WEAPONS, WEAPON_DAMAGE_PER_LEVEL, type WeaponId,
+  ENEMIES, PLAYER, WEAPONS, WET, WEAPON_DAMAGE_PER_LEVEL, type WeaponId,
 } from '../../shared/config.ts';
 import { damageEnemy } from './enemies.ts';
 import { statsOf, type Stats } from './items.ts';
@@ -20,10 +20,13 @@ function nearest(from: { x: number; y: number }, enemies: Enemy[]): Enemy | unde
   return best;
 }
 
+/** Everything of a player that attacks, including the aura inside an axe halo. */
+export const activeWeapons = (p: Player): OwnedWeapon[] => p.weapons.flatMap((o) => (o.keeps ? [o.keeps, o] : [o]));
+
 export function stepWeapons(w: World, dt: number): void {
   for (const p of w.standing()) {
     const stats = statsOf(p);
-    for (const owned of p.weapons) {
+    for (const owned of activeWeapons(p)) {
       if (owned.id === 'orbit' || owned.id === 'bladestorm') stepOrbit(w, p, owned, stats, dt);
       if (owned.id === 'orbit') continue;
       owned.timer = Math.max(0, owned.timer - dt);
@@ -197,7 +200,7 @@ function fire(w: World, p: Player, owned: OwnedWeapon, stats: Stats): boolean {
 }
 
 /**
- * Swings at everything in the arc the player faces; extra swings alternate behind and in front.
+ * Swings at everything in the arc the player faces and wets it; extra swings alternate behind and in front.
  * Null when no enemy is near enough to swing at.
  */
 function sweeps(w: World, p: Player, c: typeof WEAPONS.chain | typeof WEAPONS.stormwhip, area: number, damage: number, count: number): Enemy[] | null {
@@ -212,7 +215,7 @@ function sweeps(w: World, p: Player, c: typeof WEAPONS.chain | typeof WEAPONS.st
       const off = Math.abs(Math.atan2(Math.sin(angle), Math.cos(angle)));
       return off <= c.arc / 2 || distance(p, e) < PLAYER.radius;
     });
-    for (const e of hits) damageEnemy(w, e, damage, p.x, p.y, p.id, c.push);
+    for (const e of hits) if (damageEnemy(w, e, damage, p.x, p.y, p.id, c.push) && e.kind !== 'boss') e.wet = WET.seconds;
     all.push(...hits);
     w.effects.push({ kind: 'arc', x: p.x, y: p.y, angle: facing, radius: range, storm: c === WEAPONS.stormwhip });
   }

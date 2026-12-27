@@ -39,6 +39,7 @@ export const PLAYER_STATUS = ['up', 'down', 'dead'] as const;
 export const ENEMY_STRIDE = 4;
 export const ENEMY_HIT_FLAG = 16;
 export const ENEMY_FROZEN_FLAG = 32;
+export const ENEMY_WET_FLAG = 64;
 export const SHOT_STRIDE = 5;
 export const SHOT_LOOKS = ['spark', 'hostile', 'knife', 'axe', 'ring', 'blade', 'goldaxe'] as const;
 export const ZONE_STRIDE = 6;
@@ -50,7 +51,6 @@ export const PACK_STRIDE = 3;
 export const COIN_STRIDE = 3;
 export const CHEST_STRIDE = 3;
 export const POWER_STRIDE = 3;
-export const FLAME_STRIDE = 2;
 export const PLAYER_STRIDE = 7;
 export const MINIBOSS_STRIDE = 6;
 
@@ -70,7 +70,7 @@ export interface Snapshot {
   players: number[];
   /** Index in players of whoever the camera follows: yourself, or a teammate once you are dead. */
   view: number;
-  /** id, kind index (+ ENEMY_HIT_FLAG when just hit, + ENEMY_FROZEN_FLAG), x, y */
+  /** id, kind index (+ ENEMY_HIT_FLAG when just hit, + ENEMY_FROZEN_FLAG, + ENEMY_WET_FLAG), x, y */
   enemies: number[];
   /** All minibosses, also off screen: id, x, y, hp, maxHp, facing * 100 */
   minibosses: number[];
@@ -90,8 +90,6 @@ export interface Snapshot {
   chests: number[];
   /** x, y, index in POWER_IDS */
   powers: number[];
-  /** Players breathing fire: index in players, direction * 100 */
-  flames: number[];
   self?: {
     gold: number;
     /** What the next map chest costs this player. */
@@ -102,7 +100,7 @@ export interface Snapshot {
     gains: [id: ItemId, level: number, x: number, y: number][];
   };
   /**
-   * ['arc', x, y, angle * 100, radius, 0 chain / 1 storm whip] | ['bolt', x, y] | ['jump', x, y, toX, toY] | ['burst', x, y, radius, index in POWER_IDS]
+   * ['arc', x, y, angle * 100, radius, 0 chain / 1 storm whip, a full turn] | ['bolt', x, y] | ['jump', x, y, toX, toY] | ['burst', x, y, radius, index in POWER_IDS]
    * | ['kill', x, y, kind index, angle it was thrown * 100] | ['land', x, y, radius, index in LANDINGS] | ['chest', x, y, 0 paid / 1 free]
    */
   effects: [kind: 'arc' | 'bolt' | 'jump' | 'burst' | 'kill' | 'land' | 'chest', ...values: number[]][];

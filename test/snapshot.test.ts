@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { CHESTS, POWER_IDS } from '../src/shared/config.ts';
-import { COORD_SCALE, ENEMY_FROZEN_FLAG, ENEMY_STRIDE } from '../src/shared/protocol.ts';
+import { COORD_SCALE, ENEMY_FROZEN_FLAG, ENEMY_WET_FLAG, ENEMY_STRIDE } from '../src/shared/protocol.ts';
 import { buildSnapshot } from '../src/server/snapshot.ts';
 import { giveItem } from '../src/server/sim/items.ts';
 import { addCoin } from '../src/server/sim/pickups.ts';
@@ -70,17 +70,15 @@ test('item gains go to the player who received them', () => {
   expect(buildSnapshot(w, 'p1', 0).self!.gains).toEqual([]);
 });
 
-test('frozen enemies, powers, coins and fire breath are visible', () => {
+test('frozen enemies, powers, and coins are visible', () => {
   const w = makeWorld(1);
   addEnemy(w, 'walker', 10, 0).frozen = 5;
   addCoin(w, 8, 0, 1);
   w.powers.push({ x: 9, y: 0, kind: 'magnet' });
-  player(w, 0).flame = 3;
   const snap = buildSnapshot(w, 'p0', 0);
   expect(snap.enemies[1]! & ENEMY_FROZEN_FLAG).toBeTruthy();
   expect(snap.coins.slice(1)).toEqual([8 * COORD_SCALE, 0]);
   expect(snap.powers).toEqual([9 * COORD_SCALE, 0, POWER_IDS.indexOf('magnet')]);
-  expect(snap.flames).toEqual([0, Math.round(player(w, 0).facing * 100)]);
 });
 
 test('an upright screen is sent a tall area instead of a wide one', () => {
@@ -89,4 +87,10 @@ test('an upright screen is sent a tall area instead of a wide one', () => {
   const beside = addEnemy(w, 'walker', 18, 0);
   expect(buildSnapshot(w, 'p0', 0).enemies[0]).toBe(beside.id);
   expect(buildSnapshot(w, 'p0', 0, true).enemies[0]).toBe(above.id);
+});
+
+test('wet enemies are marked', () => {
+  const w = makeWorld(1);
+  addEnemy(w, 'walker', 10, 0).wet = 0.5;
+  expect(buildSnapshot(w, 'p0', 0).enemies[1]! & ENEMY_WET_FLAG).toBeTruthy();
 });

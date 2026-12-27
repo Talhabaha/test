@@ -1,8 +1,9 @@
 import { expect, test } from 'vitest';
 import { addXp, autoPick, drawCards, gainWeapon, xpNeeded } from '../src/server/sim/progression.ts';
-import { BASE_WEAPON_IDS, EVOLUTIONS, PLAYER, RUN } from '../src/shared/config.ts';
+import { BASE_WEAPON_IDS, EVOLUTIONS, PLAYER, RUN, WEAPONS } from '../src/shared/config.ts';
 import { addGem } from '../src/server/sim/pickups.ts';
-import { makeWorld, player, run, seeded } from './helpers.ts';
+import { buildSnapshot } from '../src/server/snapshot.ts';
+import { addEnemy, makeWorld, player, run, seeded } from './helpers.ts';
 
 test('XP needed grows with the level and with living players', () => {
   const w = makeWorld(3);
@@ -154,4 +155,17 @@ test('with every evolution owned, a level-up does not pause the game', () => {
   run(w, 0.05);
   expect(w.phase).toBe('run');
   expect(w.level).toBe(2);
+});
+
+test('the aura keeps burning at its level after it merges into the axe halo', () => {
+  const w = makeWorld(1);
+  const p = player(w, 0);
+  for (let i = 0; i < 4; i++) gainWeapon(p, 'aura');
+  for (let i = 0; i < 3; i++) gainWeapon(p, 'axe');
+  expect(p.weapons.map((o) => o.id)).toEqual(['axehalo']);
+  p.weapons[0]!.timer = 100; // only the aura
+  const e = addEnemy(w, 'tank', 1.5, 0, 1000);
+  run(w, 0.05);
+  expect(e.hp).toBeCloseTo(1000 - WEAPONS.aura.damage * 2.2, 5);
+  expect(buildSnapshot(w, 'p0', 0).zones[1]).toBe(2);
 });

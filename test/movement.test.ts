@@ -1,10 +1,11 @@
 import { expect, test } from 'vitest';
 import { OwnMovement } from '../src/client/ownMovement.ts';
 import { stickVector } from '../src/client/input.ts';
-import { DT, PLAYER } from '../src/shared/config.ts';
+import { CHARACTERS, DT, PLAYER } from '../src/shared/config.ts';
 import { makeWorld, player, run } from './helpers.ts';
 
 const FRAME = 1 / 60;
+const WALK = PLAYER.speed * CHARACTERS.guardian.speed;
 
 /** Plays the client against a server whose answers arrive late; returns the drawn x of every frame. */
 function play(seconds: number, late: number, input: (time: number) => [number, number]) {
@@ -27,7 +28,7 @@ function play(seconds: number, late: number, input: (time: number) => [number, n
       const at = { x: player(w, 0).x, y: player(w, 0).y };
       wire.push({ at: time + late / 2, run: () => own.reconcile(at.x, at.y) });
     }
-    own.step(FRAME, PLAYER.speed, false);
+    own.step(FRAME, WALK, false);
     xs.push(own.x);
   }
   return { xs, own, server: player(w, 0) };
@@ -35,8 +36,8 @@ function play(seconds: number, late: number, input: (time: number) => [number, n
 
 test('the own character moves in the very frame the key goes down, in even steps', () => {
   const { xs } = play(2, 0.08, () => [1, 0]);
-  expect(xs[0]).toBeCloseTo(PLAYER.speed * FRAME, 5);
-  xs.slice(1).forEach((x, i) => expect(x - xs[i]!).toBeCloseTo(PLAYER.speed * FRAME, 2));
+  expect(xs[0]).toBeCloseTo(WALK * FRAME, 5);
+  xs.slice(1).forEach((x, i) => expect(x - xs[i]!).toBeCloseTo(WALK * FRAME, 2));
 });
 
 test('after stopping it stays put and agrees with the server', () => {
@@ -49,7 +50,7 @@ test('it follows the server when the two really disagree, and jumps when it was 
   const own = new OwnMovement();
   own.reconcile(0, 0);
   own.reconcile(1, 0);
-  for (let i = 0; i < 60; i++) own.step(FRAME, PLAYER.speed, false);
+  for (let i = 0; i < 60; i++) own.step(FRAME, WALK, false);
   expect(own.x).toBeGreaterThan(0.6);
   own.reconcile(12, 0);
   expect(own.x).toBe(12);
@@ -63,7 +64,7 @@ test('the speed is the one the server uses, items included', () => {
   const own = new OwnMovement();
   own.reconcile(0, 0);
   own.steer(1, 0);
-  for (let i = 0; i < 60; i++) own.step(FRAME, PLAYER.speed * 1.3, false);
+  for (let i = 0; i < 60; i++) own.step(FRAME, WALK * 1.3, false);
   expect(own.x).toBeCloseTo(player(w, 0).x, 3);
 });
 

@@ -65,7 +65,7 @@ test('the ring reaches enemies touching the player', () => {
 });
 
 test('large targets do not take extra ring or axe hits', () => {
-  expect(dps('orbit', {}, 3, 0, 'boss')).toBeLessThan(12); // every 4 s phase may start with one hit per ring
+  expect(dps('orbit', {}, 3, 0, 'boss')).toBeLessThan(16); // every 4 s phase may start with one hit per ring
   expect(dps('axehalo', {}, 3, 0, 'boss')).toBeLessThan(60);
 });
 

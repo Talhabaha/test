@@ -1,12 +1,12 @@
 import { expect, test } from 'vitest';
-import { ENEMIES, PLAYER } from '../src/shared/config.ts';
+import { CHARACTERS, ENEMIES, PLAYER } from '../src/shared/config.ts';
 import { addEnemy, makeWorld, player, run } from './helpers.ts';
 
 test('input moves a player at walking speed and diagonals are not faster', () => {
   const w = makeWorld(1);
   w.setInput('p0', 1, 1);
   run(w, 1);
-  expect(Math.hypot(player(w, 0).x, player(w, 0).y)).toBeCloseTo(PLAYER.speed, 5);
+  expect(Math.hypot(player(w, 0).x, player(w, 0).y)).toBeCloseTo(PLAYER.speed * CHARACTERS.guardian.speed, 5);
 });
 
 test('non-finite input is ignored', () => {

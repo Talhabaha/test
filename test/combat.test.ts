@@ -24,7 +24,7 @@ test.each([
   ['lightning', 12],
   ['inferno', 66],
   ['stormwhip', 60],
-  ['orbit', 10],
+  ['orbit', 14],
   ['knife', 13.3],
   ['aura', 8],
   ['axe', 12],
@@ -54,13 +54,38 @@ test('chain only hits enemies in front', () => {
   expect(back.hp).toBe(80);
 });
 
-test('storm whip jumps to 3 more enemies for half damage', () => {
+test('storm whip jumps to 6 more enemies for half damage', () => {
   const w = makeWorld(1);
   player(w, 0).weapons = [{ id: 'stormwhip', level: 1, timer: 0 }];
   addEnemy(w, 'tank', 3, 0);
-  const others = [6.5, 7.5, 8.5, 9.5].map((x) => addEnemy(w, 'tank', x, 0, 80));
+  const others = [6, 6.5, 7, 7.5, 8, 8.5, 9].map((x) => addEnemy(w, 'tank', x, 0, 80));
   run(w, 0.05);
-  expect(others.map((e) => e.hp)).toEqual([50, 50, 50, 80]);
+  expect(others.map((e) => e.hp)).toEqual([50, 50, 50, 50, 50, 50, 80]);
+});
+
+test('storm whip swings all the way around', () => {
+  const w = makeWorld(1);
+  player(w, 0).weapons = [{ id: 'stormwhip', level: 1, timer: 0 }];
+  const around = [[3, 0], [-3, 0], [0, 3], [0, -3]].map(([x, y]) => addEnemy(w, 'tank', x!, y!, 100));
+  run(w, 0.05);
+  expect(around.map((e) => e.hp)).toEqual([40, 40, 40, 40]);
+});
+
+test.each(['chain', 'stormwhip'] as const)('%s wets enemies: they walk at half speed for 0.5 s', (id) => {
+  const steps = (armed: boolean) => {
+    const w = makeWorld(1);
+    player(w, 0).weapons = armed ? [{ id, level: 1, timer: 0 }] : [];
+    const e = addEnemy(w, 'hive', 3, 0, 1e6); // too heavy to be thrown far
+    run(w, 0.05);
+    player(w, 0).weapons = [];
+    e.push = undefined;
+    const xs = [e.x];
+    for (let i = 0; i < 20; i++) xs.push((run(w, 0.05), e.x));
+    return xs.slice(1).map((x, i) => xs[i]! - x);
+  };
+  const [dry, wet] = [steps(false), steps(true)];
+  expect(wet[2]! / dry[2]!).toBeCloseTo(0.5, 5);
+  expect(wet[15]! / dry[15]!).toBeCloseTo(1, 5);
 });
 
 test('a killed enemy drops a gem worth its XP', () => {
