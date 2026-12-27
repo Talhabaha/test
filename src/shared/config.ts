@@ -76,10 +76,11 @@ export const WEAPON_MAX_LEVEL = 5;
 export const WEAPON_DAMAGE_PER_LEVEL = 0.4; // of base damage
 export const EVOLVE_LEVEL = 3;
 
-export const EVOLUTIONS: { from: readonly [BaseWeaponId, BaseWeaponId]; to: EvolvedWeaponId }[] = [
-  { from: ['oil', 'spark'], to: 'inferno' },
+/** keeps = the one of the two that goes on attacking at its level, next to the evolved weapon. */
+export const EVOLUTIONS: { from: readonly [BaseWeaponId, BaseWeaponId]; to: EvolvedWeaponId; keeps?: BaseWeaponId }[] = [
+  { from: ['oil', 'spark'], to: 'inferno', keeps: 'spark' },
   { from: ['chain', 'lightning'], to: 'stormwhip' },
-  { from: ['aura', 'orbit'], to: 'goldrings' },
+  { from: ['aura', 'orbit'], to: 'goldrings', keeps: 'aura' },
   { from: ['knife', 'axe'], to: 'kurcer' },
   { from: ['net', 'pelican'], to: 'stork' },
 ];
@@ -122,7 +123,7 @@ export const WEAPONS = {
   net: { label: 'Balık Ağı', text: 'Kalabalığa ağ atar, altındakileri 1,5 s tutar', damage: 8, interval: 2.8, flight: 0.45, range: 6, radius: 2, duration: 1.5, tick: 0.5 },
   // Birds rest beside the player at a height, fly out, hit or drop their net, and fly back; interval is from start to start.
   pelican: { label: 'Pelikan', text: 'Yanında uçar, en yakın düşmana dalar', damage: 18, push: 0.4, interval: 1.5, range: 8, radius: 0.8, out: 0.3, back: 0.55, rest: 1.7, height: 1.5 },
-  inferno: { label: 'Molotof', text: 'Kalabalığa molotof atar, düştüğü yer 3 s yanar', damage: 29.7, interval: 3, flight: 0.6, range: 10, radius: 3, duration: 3, tick: 0.5, heavyWeight: 5 },
+  inferno: { label: 'Molotof', text: 'Kalabalığa molotof atar, düştüğü yer 3 s yanar; Fişek de sürer', damage: 29.7, interval: 3, flight: 0.6, range: 10, radius: 3, duration: 3, tick: 0.5, heavyWeight: 5 },
   stormwhip: { label: 'Fırtına Kırbacı', text: 'Çevrende tam tur döner, 3 düşmana sıçrar', damage: 40.5, push: 0.8, interval: 1, range: 4.5, arc: Math.PI * 2, jumps: 3, jumpsPerAmount: 1, jumpRange: 6, jumpDamage: 0.5 },
   goldrings: { label: 'Simiiiiiiiiiiit', text: 'Can simitleri hiç durmadan döner, Aura sürer', damage: 27, push: 0.5, count: 3, turn: 2.4, distance: 2.2, radius: 0.9 },
   // The net shrinks to this share of its size and takes everyone in it along.

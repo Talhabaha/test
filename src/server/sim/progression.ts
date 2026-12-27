@@ -25,7 +25,7 @@ export function gainWeapon(p: Player, id: BaseWeaponId): void {
 
   const evolution = evolutionOf(id);
   if (!evolution || evolution.from.some((part) => levelOf(p, part) < EVOLVE_LEVEL)) return;
-  const keeps = evolution.to === 'goldrings' ? p.weapons.find((o) => o.id === 'aura') : undefined;
+  const keeps = evolution.keeps && p.weapons.find((o) => o.id === evolution.keeps);
   p.weapons = p.weapons.filter((o) => !(evolution.from as readonly string[]).includes(o.id));
   p.weapons.push({ id: evolution.to, level: 1, timer: 0, keeps });
 }

@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { addXp, autoPick, drawCards, gainWeapon, xpNeeded } from '../src/server/sim/progression.ts';
-import { BASE_WEAPON_IDS, EVOLUTIONS, EVOLVE_LEVEL, PLAYER, RUN, WEAPONS } from '../src/shared/config.ts';
+import { BASE_WEAPON_IDS, EVOLUTIONS, EVOLVE_LEVEL, PLAYER, RUN, WEAPONS, WEAPON_DAMAGE_PER_LEVEL } from '../src/shared/config.ts';
 import { addGem } from '../src/server/sim/pickups.ts';
 import { buildSnapshot } from '../src/server/snapshot.ts';
 import { addEnemy, makeWorld, player, run, seeded } from './helpers.ts';
@@ -114,6 +114,24 @@ test('paired weapons at the merge level turn into the evolved weapon and free a 
   expect(p.weapons).toHaveLength(2);
   gainWeapon(p, 'spark');
   expect(p.weapons.map((o) => o.id)).toEqual(['inferno']);
+});
+
+test('the flare keeps shooting the nearest enemy at its level after it merges into the molotov', () => {
+  const w = makeWorld(1);
+  const p = player(w, 0);
+  p.weapons = [];
+  for (let i = 0; i < EVOLVE_LEVEL + 1; i++) gainWeapon(p, 'spark');
+  for (let i = 0; i < EVOLVE_LEVEL; i++) gainWeapon(p, 'oil');
+  expect(p.weapons.map((o) => o.id)).toEqual(['inferno']);
+  addEnemy(w, 'tank', 0, 9);
+  addEnemy(w, 'tank', 6, 0);
+  run(w, 0.05);
+  const flares = w.shots.filter((s) => s.look === 'spark');
+  expect(flares).toHaveLength(1);
+  expect(flares[0]!.vx).toBeCloseTo(WEAPONS.spark.speed, 5);
+  expect(flares[0]!.damage).toBeCloseTo(WEAPONS.spark.damage * (1 + WEAPON_DAMAGE_PER_LEVEL * EVOLVE_LEVEL), 5);
+  run(w, WEAPONS.spark.interval);
+  expect(w.shots.some((s) => s.look === 'spark' && s.id !== flares[0]!.id)).toBe(true);
 });
 
 test('every weapon has exactly one evolution', () => {

@@ -21,7 +21,7 @@ function nearest(from: { x: number; y: number }, enemies: Enemy[]): Enemy | unde
   return best;
 }
 
-/** Everything of a player that attacks, including the aura inside the golden rings. */
+/** Everything of a player that attacks, including what an evolved weapon keeps. */
 export const activeWeapons = (p: Player): OwnedWeapon[] => p.weapons.flatMap((o) => (o.keeps ? [o.keeps, o] : [o]));
 
 export function stepWeapons(w: World, dt: number): void {
