@@ -118,7 +118,7 @@ export const WEAPONS = {
   inferno: { label: 'Cehennem Çuvaldızı', text: 'Kalabalığa yağ fıçısı atar, düştüğü yer 3 s yanar', damage: 33, interval: 3, flight: 0.6, range: 10, radius: 3, duration: 3, tick: 0.5, heavyWeight: 5 },
   stormwhip: { label: 'Fırtına Kırbacı', text: 'Çevrende tam tur döner, 3 düşmana sıçrar', damage: 60, push: 0.8, interval: 1, range: 4.5, arc: Math.PI * 2, jumps: 3, jumpsPerAmount: 1, jumpRange: 6, jumpDamage: 0.5 },
   goldrings: { label: 'Simiiiiiiiiiiit', text: 'Altın simitler hiç durmadan döner, Aura sürer', damage: 30, push: 0.5, count: 4, turn: 2.4, distance: 2.2, radius: 0.9 },
-  kurcer: { label: 'Kürçer', text: 'Zehirli kürek gider, döner, herkesi deler', damage: 54, push: 0.8, interval: 2, range: 9, reach: 8.5, out: 0.65, back: 0.7, curve: 1.2, radius: 1 },
+  kurcer: { label: 'Kürçer', text: 'Zehirli kürek gider, döner, herkesi deler', damage: 44, push: 0.8, interval: 1.6, range: 9, reach: 8.5, out: 0.65, back: 0.7, curve: 1.2, radius: 1 },
 } as const;
 
 export const ENEMY_KINDS = ['walker', 'runner', 'weaver', 'tank', 'swarm', 'shielded', 'hive', 'boss', 'octopus', 'elite'] as const;
