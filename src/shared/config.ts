@@ -52,13 +52,15 @@ export interface CharacterConfig {
   area: number;
   /** Share of picked up gold this character is credited with. */
   gold: number;
+  /** Chance that a chest gives this character a second item. */
+  secondItem: number;
 }
 
 export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
-  guardian: { label: 'Harry', perk: 'Yüksek can (140)', weapon: 'chain', hp: 140, cooldown: 1, area: 1, gold: 1 },
-  marksman: { label: 'Flappy', perk: 'Bekleme süresi -%10', weapon: 'spark', hp: 100, cooldown: 0.9, area: 1, gold: 1 },
-  alchemist: { label: 'Don', perk: 'Etki alanı +%15', weapon: 'oil', hp: 100, cooldown: 1, area: 1.15, gold: 1 },
-  pirate: { label: 'Korsan', perk: 'Altın +%10', weapon: 'knife', hp: 100, cooldown: 1, area: 1, gold: 1.1 },
+  guardian: { label: 'Harry', perk: 'Yüksek can (140)', weapon: 'chain', hp: 140, cooldown: 1, area: 1, gold: 1, secondItem: 0 },
+  marksman: { label: 'Flappy', perk: 'Bekleme süresi -%10', weapon: 'spark', hp: 100, cooldown: 0.9, area: 1, gold: 1, secondItem: 0 },
+  alchemist: { label: 'Don', perk: 'Etki alanı +%15', weapon: 'oil', hp: 100, cooldown: 1, area: 1.15, gold: 1, secondItem: 0 },
+  pirate: { label: 'Korsan', perk: 'Altın +%10, sandıktan %10 ihtimalle 2 item', weapon: 'knife', hp: 100, cooldown: 1, area: 1, gold: 1.1, secondItem: 0.1 },
 };
 
 export const BASE_WEAPON_IDS = ['oil', 'spark', 'chain', 'lightning', 'orbit', 'knife', 'aura', 'axe'] as const;
@@ -305,7 +307,7 @@ export const BOSS = {
    * back and does everything haste times as fast. look = share of half a screen the camera moves up meanwhile.
    */
   water: {
-    at: 0.5, seconds: 60, haste: 1.3, damage: 4, // haste, damage [code]
+    at: 0.5, seconds: 60, haste: 1.3, damage: 6, // haste, damage [code]
     dive: 0.9, y: -24, muzzle: 2, drift: 8, driftPeriod: 20, rest: 1.3, look: 0.5, // [code]
     radius: { hostile: 0.35, pearl: 0.4, needle: 0.28 }, // [code]
   },

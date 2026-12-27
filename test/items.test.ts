@@ -1,8 +1,11 @@
 import { expect, test } from 'vitest';
-import { CHESTS, DT, GOLD, ITEMS, ITEM_IDS, PLAYER, POWERS, WEAPONS } from '../src/shared/config.ts';
+import { CHARACTERS, CHESTS, DT, GOLD, ITEMS, ITEM_IDS, PLAYER, POWERS, WEAPONS } from '../src/shared/config.ts';
 import { damageEnemy } from '../src/server/sim/enemies.ts';
 import { giveItem, statsOf } from '../src/server/sim/items.ts';
 import { addCoin, addGem } from '../src/server/sim/pickups.ts';
+import type { Chest } from '../src/server/sim/types.ts';
+import type { World } from '../src/server/sim/world.ts';
+import { buildSnapshot } from '../src/server/snapshot.ts';
 import { addEnemy, makeWorld, player, run } from './helpers.ts';
 
 /** One player at the origin on an empty map. */
@@ -238,4 +241,31 @@ test('Korsan starts with the knife and earns 10% more gold, without losing the p
   };
   expect(earn('pirate')).toEqual({ gold: 110, weapon: 'knife' });
   expect(earn('guardian').gold).toBe(100);
+});
+
+test('Korsan sometimes finds two items in a chest of any kind, others never do', () => {
+  const found = (character: 'pirate' | 'guardian', open: (w: World) => void) => {
+    const w = makeWorld(1, { character });
+    const p = player(w, 0);
+    let doubles = 0;
+    for (let i = 0; i < 1000; i++) {
+      p.items = {};
+      p.gold = 1e6;
+      w.chests = [];
+      open(w);
+      run(w, DT);
+      const items = Object.values(p.items).reduce((a, b) => a + b, 0);
+      expect([1, 2]).toContain(items);
+      expect(buildSnapshot(w, 'p0', 0).self!.gains).toHaveLength(items);
+      if (items === 2) doubles++;
+    }
+    return doubles / 1000;
+  };
+  const kinds = [null, 'opener', new Set(['p0'])] as const;
+  for (const eligible of kinds) {
+    const open = (w: World) => w.chests.push({ x: 0, y: 0, eligible: eligible as Chest['eligible'] });
+    expect(Math.abs(found('pirate', open) - CHARACTERS.pirate.secondItem)).toBeLessThan(0.03);
+    expect(found('guardian', open)).toBe(0);
+  }
+  expect(CHARACTERS.pirate.secondItem).toBe(0.1);
 });

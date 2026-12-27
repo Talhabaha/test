@@ -96,5 +96,7 @@ test.each([1, 2, 3])('the bullets of the water phase can be dodged but not ignor
     return count;
   };
   expect(hits(true)).toBeLessThanOrEqual(6);
-  expect(hits(false)).toBeGreaterThan(18);
+  const standing = hits(false);
+  expect(standing).toBeGreaterThan(18);
+  expect(standing * BOSS.water.damage).toBeGreaterThan(140); // enough for the character with the most HP
 });

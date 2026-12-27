@@ -92,12 +92,19 @@ function attract<T extends Attracted>(w: World, items: T[], dt: number, collect:
   });
 }
 
+/** What one player finds in a chest: a random item, for some characters now and then two. */
+function openFor(w: World, p: Player, chest: Chest): void {
+  giveItem(w, p, undefined, chest);
+  const { secondItem } = CHARACTERS[p.character];
+  if (secondItem > 0 && w.rng() < secondItem) giveItem(w, p, undefined, chest);
+}
+
 /** Everyone who earned a miniboss chest gets an item, even while down or dead. */
 export function payMinibossChest(w: World, chest: Chest): void {
   if (!(chest.eligible instanceof Set)) return;
   for (const id of chest.eligible) {
     const p = w.players.get(id);
-    if (p) giveItem(w, p, undefined, chest);
+    if (p) openFor(w, p, chest);
   }
 }
 
@@ -129,7 +136,7 @@ export function stepPickups(w: World, dt: number): void {
     if (chest.eligible) {
       if (near.length === 0) return true;
       w.effects.push({ kind: 'chest', x: chest.x, y: chest.y, free: true });
-      if (chest.eligible === 'opener') giveItem(w, near[0]!, undefined, chest);
+      if (chest.eligible === 'opener') openFor(w, near[0]!, chest);
       else payMinibossChest(w, chest);
       return false;
     }
@@ -138,7 +145,7 @@ export function stepPickups(w: World, dt: number): void {
     buyer.gold -= chestPrice(buyer);
     buyer.chestsOpened++;
     w.effects.push({ kind: 'chest', x: chest.x, y: chest.y, free: false });
-    giveItem(w, buyer, undefined, chest);
+    openFor(w, buyer, chest);
     return false;
   });
 
