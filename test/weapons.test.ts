@@ -142,7 +142,7 @@ test('rings and the aura are part of the picture sent to clients', () => {
   expect(zones[1]).toBe(2);
 });
 
-test.each(['orbit', 'goldrings'] as const)('of the items, only the projectile count and damage strengthen %s', (id) => {
+test.each(['orbit', 'goldrings'] as const)('speed, cooldown, area and duration items do not change %s', (id) => {
   const base = dps(id);
   expect(dps(id, { shotSpeed: 5, cooldown: 5, area: 5, duration: 5 })).toBeCloseTo(base, 5);
   expect(dps(id, { damage: 5 })).toBeCloseTo(base * 1.5, 5);
@@ -150,7 +150,7 @@ test.each(['orbit', 'goldrings'] as const)('of the items, only the projectile co
   const { w, p } = armed(id, { amount: 2, shotSpeed: 5, cooldown: 5, area: 5, duration: 5 });
   run(w, DT);
   const rings = orbiters(p, p.weapons[0]!);
-  expect(rings).toHaveLength(WEAPONS[id].count + 2);
+  expect(rings).toHaveLength(id === 'orbit' ? 5 : 4); // the merged rings never get more
   expect(rings[0]!.radius).toBe(WEAPONS[id].radius);
 });
 

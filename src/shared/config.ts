@@ -104,7 +104,7 @@ export const KNOCKBACK = {
 /**
  * damage and interval come from the doc; ranges, radii and speeds are [code].
  * Things that circle the player hit once per turn each. The ring's doc interval of 0.8 s is an average:
- * 3 rings at 1.6 s a turn, out for 4 of every 6 s. Items other than the projectile count and damage do not change rings.
+ * 3 rings at 1.6 s a turn, out for 4 of every 6 s. Items: damage counts for all rings, the projectile count only for orbit, the rest for none.
  */
 export const WEAPONS = {
   oil: { label: 'Yağ şişesi', text: 'Düşmana şişe atar, kırılınca 3 s kalan yağ yayılır', damage: 6, interval: 4, flight: 0.5, range: 8, radius: 2, duration: 3, tick: 0.5 },
