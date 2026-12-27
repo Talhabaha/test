@@ -32,7 +32,7 @@ test.each([
   ['kurcer', 57],
   ['net', 11.3],
   ['pelican', 12],
-  ['stork', 52],
+  ['stork', 71], // about 19 of it from its dives
 ] as const)('%s deals about %d DPS to a single target', (id, dps) => {
   const measured = damageIn12s(id) / 12;
   expect(measured).toBeGreaterThan(dps * 0.9);

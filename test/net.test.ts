@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { CHARACTERS, DT, EVOLVE_LEVEL, PACKS, WEAPONS, type ItemId, type WeaponId } from '../src/shared/config.ts';
+import { CHARACTERS, DT, EVOLVE_LEVEL, PACKS, WEAPONS, WEAPON_DAMAGE_PER_LEVEL, type ItemId, type WeaponId } from '../src/shared/config.ts';
 import { BIRD_STRIDE, COORD_SCALE } from '../src/shared/protocol.ts';
 import { damageEnemy } from '../src/server/sim/enemies.ts';
 import { gainWeapon } from '../src/server/sim/progression.ts';
@@ -159,6 +159,39 @@ test('the stork carries a net to the crowd, which pulls everyone to its middle',
   expect(zone.radius).toBeLessThan(STORK.radius * 0.65);
   for (const e of crowd) expect(Math.hypot(e.x - zone.x, e.y - zone.y)).toBeLessThan(zone.radius + 0.8);
   for (const e of crowd) expect(1e4 - e.hp).toBeGreaterThanOrEqual(3 * STORK.damage);
+});
+
+test('the stork strikes like a pelican as it drops the net, and dives again until the next one is due', () => {
+  const { w, p } = armed('stork');
+  const e = addEnemy(w, 'tank', 5, 0, 1e6);
+  const blows: number[] = [];
+  let nets = 0;
+  const time = STORK.interval * 3 - 2 * DT;
+  for (let i = 0; i < steps(time); i++) {
+    Object.assign(e, { x: 5, y: 0, push: undefined });
+    w.step();
+    for (const f of w.effects) {
+      if (f.kind !== 'land') continue;
+      if (f.what === 'peck') blows.push(i);
+      if (f.what === 'net') nets++;
+    }
+  }
+  expect(nets).toBe(3); // as often as without the dives
+  expect(blows.length).toBe(6);
+  const bird = p.weapons[0]!.birds![0]!;
+  expect(bird.state).toBe('rest');
+  expect(bird.carrying).toBe(true);
+});
+
+test('a dive of the stork is as strong as that of the pelican that went into it', () => {
+  expect(STORK.dive.damage).toBeCloseTo(PELICAN.damage * (1 + WEAPON_DAMAGE_PER_LEVEL * (EVOLVE_LEVEL - 1)), 5);
+  const { w } = armed('stork');
+  const crowd = addEnemy(w, 'tank', 5, 0, 1e4);
+  run(w, STORK.out + STORK.back + STORK.dive.out + 4 * DT);
+  const { damage } = STORK;
+  const netted = 1e4 - crowd.hp - 2 * STORK.dive.damage;
+  expect(netted / damage).toBeCloseTo(Math.round(netted / damage), 5);
+  expect(Math.round(netted / damage)).toBeGreaterThanOrEqual(3);
 });
 
 test('birds and nets are part of the picture sent to clients', () => {

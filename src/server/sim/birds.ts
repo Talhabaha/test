@@ -11,7 +11,10 @@ const PERCHES = [-0.86 * Math.PI, -0.14 * Math.PI, -0.5 * Math.PI];
 
 type Place = { x: number; y: number };
 
-/** Moves a player's pelicans or storks: out to an enemy together, down on it or dropping the net, and back beside the player. */
+/**
+ * Moves a player's pelicans or storks: out to an enemy together, down on it, and back beside the player.
+ * Storks drop their net as they strike, and dive like pelicans while the next net is not due.
+ */
 export function stepBirds(w: World, p: Player, owned: OwnedWeapon, stats: Stats, damage: number, dt: number): void {
   const id = owned.id as 'pelican' | 'stork';
   const c = WEAPONS[id];
@@ -28,9 +31,17 @@ export function stepBirds(w: World, p: Player, owned: OwnedWeapon, stats: Stats,
   }
 
   owned.timer = Math.max(0, owned.timer - dt);
-  if (owned.timer <= EPS && birds.every((b) => b.state === 'rest') && send(w, p, id, birds)) owned.timer += c.interval * stats.cooldown;
+  const { dive } = WEAPONS.stork;
+  if (birds.every((b) => b.state === 'rest')) {
+    if (owned.timer <= EPS) {
+      if (send(w, p, birds, c, id === 'stork')) owned.timer += c.interval * stats.cooldown;
+    } else if (id === 'stork' && owned.timer > (dive.out + dive.back) / stats.shotSpeed && send(w, p, birds, dive, false)) {
+      for (const b of birds) Object.assign(b, { diving: true, carrying: false });
+    }
+  }
 
   birds.forEach((b, i) => {
+    const trip = b.diving ? dive : c;
     const home = restPlace(i);
     if (b.state === 'rest') {
       Object.assign(b, home, { angle: p.facing });
@@ -39,34 +50,38 @@ export function stepBirds(w: World, p: Player, owned: OwnedWeapon, stats: Stats,
     if (b.state === 'back') b.to = home;
     else if (b.target && b.target.hp > 0) b.to = { x: b.target.x, y: b.target.y };
     b.time += dt;
-    const part = Math.min(1, (b.time * stats.shotSpeed) / (b.state === 'out' ? c.out : c.back) + EPS);
+    const part = Math.min(1, (b.time * stats.shotSpeed) / (b.state === 'out' ? trip.out : trip.back) + EPS);
     b.x = b.from.x + (b.to.x - b.from.x) * part;
     b.y = b.from.y + (b.to.y - b.from.y) * part;
     b.angle = Math.atan2(b.to.y - b.from.y, b.to.x - b.from.x);
-    if (id === 'pelican') b.height = c.height * (b.state === 'out' ? 1 - part : part);
+    // With the net it stays high until just before the crowd.
+    b.height = c.height * (b.state === 'back' ? part : 1 - part ** (b.carrying ? 4 : 1));
     if (part < 1) return;
     Object.assign(b, { time: 0, from: { x: b.x, y: b.y }, target: undefined });
     if (b.state === 'back') {
       b.state = 'rest';
       b.carrying = id === 'stork';
+      b.diving = false;
       return;
     }
     b.state = 'back';
     b.carrying = false;
-    if (id === 'pelican') peck(w, p, b, stats, damage);
-    else dropNet(w, p, b, stats, damage);
+    if (id === 'pelican') peck(w, p, b, stats, damage, WEAPONS.pelican);
+    else {
+      peck(w, p, b, stats, (damage / c.damage) * dive.damage, dive);
+      if (!b.diving) dropNet(w, p, b, stats, damage);
+    }
   });
 }
 
-/** Gives every bird a target of its own. Pelicans too many for the enemies follow the nearest; storks stay, as two nets on one crowd are wasted. */
-function send(w: World, p: Player, id: 'pelican' | 'stork', birds: Bird[]): boolean {
-  const { range, radius } = WEAPONS[id];
+/** Gives every bird a target of its own. Divers too many for the enemies follow the nearest; with nets they stay, as two on one crowd are wasted. */
+function send(w: World, p: Player, birds: Bird[], { range, radius }: { range: number; radius: number }, nets: boolean): boolean {
   const near = w.grid.within(p, range);
   let open = near;
   if (near.length === 0) return false;
   for (const b of birds) {
-    if (open.length === 0 && id === 'pelican') open = near;
-    const target: Enemy | undefined = id === 'stork'
+    if (open.length === 0 && !nets) open = near;
+    const target: Enemy | undefined = nets
       ? densest(w, open, radius)
       : open.reduce<Enemy | undefined>((best, e) => (!best || Math.hypot(e.x - p.x, e.y - p.y) < Math.hypot(best.x - p.x, best.y - p.y) ? e : best), undefined);
     if (!target) break;
@@ -76,8 +91,7 @@ function send(w: World, p: Player, id: 'pelican' | 'stork', birds: Bird[]): bool
   return true;
 }
 
-function peck(w: World, p: Player, b: Bird, stats: Stats, damage: number): void {
-  const c = WEAPONS.pelican;
+function peck(w: World, p: Player, b: Bird, stats: Stats, damage: number, c: { radius: number; push: number }): void {
   const radius = c.radius * stats.area;
   for (const e of w.grid.within(b, radius)) damageEnemy(w, e, damage, p.x, p.y, p.id, c.push);
   w.effects.push({ kind: 'land', x: b.x, y: b.y, radius, what: 'peck' });

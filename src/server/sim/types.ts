@@ -24,6 +24,8 @@ export interface Bird {
   /** The stork, while it has the net. */
   carrying: boolean;
   state: 'rest' | 'out' | 'back';
+  /** The stork, on a dive without its net. */
+  diving?: boolean;
   /** Seconds since it set off or turned back. */
   time: number;
   from: { x: number; y: number };

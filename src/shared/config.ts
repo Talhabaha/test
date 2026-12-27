@@ -127,7 +127,8 @@ export const WEAPONS = {
   stormwhip: { label: 'Fırtına Kırbacı', text: 'Çevrende tam tur döner, 3 düşmana sıçrar', damage: 40.5, push: 0.8, interval: 1, range: 4.5, arc: Math.PI * 2, jumps: 3, jumpsPerAmount: 1, jumpRange: 6, jumpDamage: 0.5 },
   goldrings: { label: 'Simiiiiiiiiiiit', text: 'Can simitleri hiç durmadan döner, Aura sürer', damage: 27, push: 0.5, count: 3, turn: 2.4, distance: 2.2, radius: 0.9 },
   // The net shrinks to this share of its size and takes everyone in it along.
-  stork: { label: 'Ak Leylek', text: 'Dev ağı kalabalığa bırakır, ağ herkesi ortasına toplar', damage: 45, interval: 3.4, range: 9, radius: 3.1, shrink: 0.55, duration: 1.7, tick: 0.5, out: 1, back: 0.9, rest: 1.7, height: 2.4 },
+  stork: { label: 'Ak Leylek', text: 'Dev ağı kalabalığa bırakır, ağ herkesi ortasına toplar; pelikan gibi dalar', damage: 45, interval: 3.4, range: 9, radius: 3.1, shrink: 0.55, duration: 1.7, tick: 0.5, out: 1, back: 0.9, rest: 1.7, height: 2.4,
+    dive: { damage: 32.4, push: 0.4, range: 8, radius: 0.8, out: 0.3, back: 0.55 } },
   kurcer: { label: 'Kürçer', text: 'Zehirli kürek gider, döner, herkesi deler', damage: 39.6, push: 0.8, interval: 1.6, range: 9, reach: 8.5, out: 0.65, back: 0.7, curve: 1.2, radius: 1 },
 } as const;
 
