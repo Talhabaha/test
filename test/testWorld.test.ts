@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TestWorld } from '../src/server/sim/testWorld.ts';
-import { BOSS, CHARACTERS, EVOLUTIONS, ITEMS, ITEM_IDS } from '../src/shared/config.ts';
+import { BOSS, CHARACTERS, DT, EVOLUTIONS, ITEMS, ITEM_IDS } from '../src/shared/config.ts';
 import { run, seeded } from './helpers.ts';
 
 const make = () => new TestWorld({ players: [{ id: 'p0', name: 'P0', character: 'guardian' }], rng: seeded() });
@@ -81,6 +81,22 @@ describe('test room', () => {
     expect(w.player.weapons).toEqual([]);
     expect(w.player.items).toEqual({});
     expect(w.player.hp).toBe(CHARACTERS.guardian.hp);
+  });
+
+  it('hands out a fresh life vest, also after a death', () => {
+    const w = make();
+    w.setItem('revive', 1);
+    const die = () => w.hurtPlayer(w.player, 1e4);
+    die();
+    expect([w.player.revived, w.player.status]).toEqual([true, 'up']);
+    run(w, 3); // past the moment in which nothing hurts
+    w.setItem('revive', 1);
+    expect(w.player.revived).toBe(false);
+    die();
+    run(w, 3);
+    die();
+    run(w, DT);
+    expect([w.deaths, w.player.revived]).toEqual([1, false]);
   });
 
   it('calls every miniboss with the health of that time', () => {

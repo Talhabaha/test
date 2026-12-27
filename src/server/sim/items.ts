@@ -15,6 +15,9 @@ export interface Stats {
   pickup: number;
   /** Share of max HP that comes back per second. */
   regen: number;
+  gold: number;
+  /** Damage to each enemy that touches the player. */
+  thorns: number;
 }
 
 /** Character perks and items combined, as multipliers unless noted in Stats. */
@@ -22,7 +25,7 @@ export function statsOf(p: Player): Stats {
   const bonus = (id: ItemId) => (p.items[id] ?? 0) * ITEMS[id].step;
   const character = CHARACTERS[p.character];
   return {
-    damage: 1 + bonus('damage'),
+    damage: 1 + bonus('damage') + (p.hp < p.maxHp / 2 ? bonus('rage') : 0),
     cooldown: character.cooldown * (1 + bonus('cooldown')),
     area: character.area * (1 + bonus('area')),
     shotSpeed: 1 + bonus('shotSpeed'),
@@ -32,6 +35,8 @@ export function statsOf(p: Player): Stats {
     speed: 1 + bonus('speed'),
     pickup: 1 + bonus('pickup'),
     regen: bonus('regen'),
+    gold: 1 + bonus('treasure'),
+    thorns: bonus('thorns'),
   };
 }
 

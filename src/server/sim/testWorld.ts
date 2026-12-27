@@ -99,6 +99,7 @@ export class TestWorld extends World {
     const wanted = Math.max(0, Math.min(ITEMS[id].max, level));
     if (wanted === 0) delete p.items[id];
     else p.items[id] = wanted;
+    if (id === 'revive') p.revived = false;
     if (id !== 'health') return;
     p.maxHp = CHARACTERS[p.character].hp * (1 + wanted * ITEMS.health.step);
     p.hp = Math.min(p.hp, p.maxHp);
@@ -210,7 +211,7 @@ export class TestWorld extends World {
     if (this.phase === 'lost') {
       this.deaths++;
       const p = this.player;
-      Object.assign(p, { status: 'up', hp: p.maxHp, revivesUsed: 0 });
+      Object.assign(p, { status: 'up', hp: p.maxHp, revivesUsed: 0, revived: false });
       this.phase = this.boss ? 'boss' : 'run';
     }
     // Both can happen in the same step, so the boss is looked at on its own.

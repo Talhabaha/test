@@ -40,6 +40,10 @@ export interface Player {
   bleedOut: number;
   reviveProgress: number;
   revivesUsed: number;
+  /** The life vest was used; there is one per run. */
+  revived: boolean;
+  /** Seconds left in which nothing hurts. */
+  safe: number;
   weapons: OwnedWeapon[];
   items: Partial<Record<ItemId, number>>;
   gold: number;
