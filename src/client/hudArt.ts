@@ -120,8 +120,8 @@ export function prepareHud(): void {
 }
 
 const ICON = 32;
-const WEAPON_FRAMES: Partial<Record<WeaponId, string>> = {
-  oil: 'bottle/12', spark: 'flare/14', chain: 'anchor/4', knife: 'dagger/14', axe: 'oar/14', inferno: 'keg/12', stormwhip: 'stormhookIcon', kurcer: 'kurcerIcon',
+const WEAPON_FRAMES: Record<string, string | undefined> = {
+  oil: 'bottle/12', spark: 'flare/14', chain: 'anchor/4', knife: 'dagger/14', axe: 'oar/14', inferno: 'keg/12', stormwhip: 'stormhookIcon', kurcer: 'kurcerIcon', pelican: 'pelicanIcon', stork: 'storkIcon',
 };
 
 export const weaponIcon = (id: WeaponId): HTMLCanvasElement => canvasOf(ICON, ICON, (ctx) => {
@@ -129,6 +129,9 @@ export const weaponIcon = (id: WeaponId): HTMLCanvasElement => canvasOf(ICON, IC
   if (id === 'orbit' || id === 'goldrings') {
     const ring = id === 'orbit' ? shapes.buoy(11, 1) : shapes.lifebuoy(12, 1);
     plotShape(ctx, ring, (ICON - ring.width) / 2, (ICON - ring.height) / 2);
+  } else if ((id as string) === 'net') {
+    const net = shapes.net(13);
+    plotShape(ctx, net, (ICON - net.width) / 2, (ICON - net.height) / 2);
   } else if (id === 'aura') {
     ctx.fillStyle = '#9ff0dc';
     for (let x = 0; x < 11; x++) {

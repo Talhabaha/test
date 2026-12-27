@@ -2,7 +2,7 @@ import {
   BOSS, CHARACTERS, CHESTS, ENEMIES, ENEMY_KINDS, ITEMS, MINIBOSS, PLAYER, POWERS, POWER_IDS, viewSize, WEAPONS, type EnemyKind, type ItemId, type PowerId,
 } from '../shared/config.ts';
 import {
-  CHEST_STRIDE, COIN_STRIDE, COORD_SCALE, ENEMY_ELITE_FLAG, ENEMY_FROZEN_FLAG, ENEMY_HIT_FLAG, ENEMY_POISON_FLAG, ENEMY_STRIDE, ENEMY_WET_FLAG, GEM_KINDS, GEM_STRIDE,
+  BIRD_STRIDE, CHEST_STRIDE, COIN_STRIDE, COORD_SCALE, ENEMY_ELITE_FLAG, ENEMY_FROZEN_FLAG, ENEMY_HIT_FLAG, ENEMY_POISON_FLAG, ENEMY_STRIDE, ENEMY_WET_FLAG, GEM_KINDS, GEM_STRIDE,
   LANDINGS, MINIBOSS_STRIDE, PACK_STRIDE, PLAYER_STRIDE, POWER_STRIDE, SHOT_LOOKS, SHOT_STRIDE, THROWN_STRIDE, ZONE_STRIDE, type Snapshot, type TeamMessage,
 } from '../shared/protocol.ts';
 import { townHash } from '../shared/town.ts';
@@ -110,6 +110,8 @@ export class Renderer {
   private readonly prepared = new Set<string>();
   /** Ink on the ground right now: middle and radius. */
   private readonly inks: [x: number, y: number, r: number][] = [];
+  /** Nets on the ground or opening in the air: place and radius in world units. */
+  private readonly nets: [x: number, y: number, radius: number][] = [];
   private readonly embers: [x: number, y: number, color: string][] = [];
   /** Oil on the ground that is still spreading, by when it was first seen. */
   private spills = new Map<number, number>();
@@ -238,9 +240,11 @@ export class Renderer {
     this.addFallen(dt);
     if (!to.boss) this.addScenery(camera);
     this.drawFigures();
+    this.drawNets();
     this.drawPlops();
     this.drawShots(from, to, t, false);
     this.drawEffects(to, playerAt);
+    this.drawBirds(from, to, t);
     this.drawShots(from, to, t, true); // over everything that could hide them
     this.drawLabels(from, to, t, team, playerAt);
     this.drawGains(dt);
@@ -275,6 +279,7 @@ export class Renderer {
           else if (id === 'oil') shapes.prepare(shapes.forWeapon('oil', r));
           else if (id === 'inferno') shapes.prepare(shapes.forWeapon('lava', r));
           else if (id === 'orbit') shapes.prepare(shapes.forWeapon('buoy', r));
+          else if ((id as string) === 'net' || (id as string) === 'stork') shapes.prepare(shapes.forWeapon('net', r));
         }
       }
     }
@@ -380,6 +385,8 @@ export class Renderer {
     const spills = new Map<number, number>();
     this.embers.length = 0;
     this.inks.length = 0;
+    this.nets.length = 0;
+    this.addBirdShadows(from, to, t);
     for (let i = 0; i < to.zones.length; i += ZONE_STRIDE) {
       const o = before.get(to.zones[i]!) ?? -1;
       const carried = this.carried(to.zones[i]!, 1);
@@ -404,7 +411,11 @@ export class Renderer {
       spills.set(id, since);
       // Runs out quickly after the splash and draws back in at the end.
       const step = Math.max(1, Math.min(shapes.SPREAD, 1 + Math.floor((this.now - since) / 45), Math.ceil((left / 0.4) * shapes.SPREAD)));
-      if (kind === 3) {
+      if (kind === 4 || kind === 5) {
+        const age = this.now - since;
+        // Falls open, and goes thin at the end.
+        if (left > 0.15 || Math.floor(this.now / 40) & 1) this.nets.push([x, y, radius * Math.min(1, 0.4 + age / 180)]);
+      } else if (kind === 3) {
         this.put(shapes.ink(radius * PPU, step, step < shapes.SPREAD ? 0 : Math.floor(this.now / 170 + id) % shapes.SWIRLS), x, y);
         this.inks.push([x, y, radius]);
       } else if (kind === 0) this.put(shapes.puddle(radius * PPU, step, id % 3), x, y);
@@ -462,6 +473,13 @@ export class Renderer {
         this.addInkBall(x1 / COORD_SCALE, y1 / COORD_SCALE, x2 / COORD_SCALE, y2 / COORD_SCALE, part);
         continue;
       }
+      if (LANDINGS[kind] === 'net') { // a bundle that opens on its way down
+        const up = Math.sin(part * Math.PI) * 1.8 + (1 - part) * 0.9;
+        this.put(shapes.shadow(6 + part * 14), x, y);
+        if (part < 0.65) this.add(turns('netball')[Math.floor(this.now / 70) % 4]!, x, y - up, 'normal', y + 1);
+        else this.nets.push([x, y - up, 0.5 + (part - 0.65) * 1.4]);
+        continue;
+      }
       const height = Math.sin(part * Math.PI) * 2.4 + (1 - part) * 0.8;
       const list = turns(kind === 0 ? 'bottle' : 'keg');
       this.put(shapes.shadow(kind === 0 ? 5 : 8), x, y);
@@ -473,6 +491,41 @@ export class Renderer {
         this.embers.push([this.px(lerp(x1, x2, past) / COORD_SCALE), this.px(lerp(y1, y2, past) / COORD_SCALE - up) - k, k < 3 ? '#ffd05a' : '#f08a3c']);
       }
     }
+  }
+
+  /** Nets lie over the crowd they hold, but the watched player stays clear of the ropes. */
+  private drawNets(): void {
+    let covered = false;
+    for (const [x, y, radius] of this.nets) {
+      this.put(shapes.net(shapes.netSize(radius * PPU)), x, y);
+      const f = this.watched;
+      covered ||= !!f && Math.hypot(f.x - this.px(x), f.y - this.px(y)) < radius * PPU + 16;
+    }
+    if (covered) this.painter.sprite(this.watched!.frame!, this.watched!.x, this.watched!.y, this.watched!.variant, 1);
+  }
+
+  /** Calls back with every bird: place on the ground, height, facing, whether it carries a net. */
+  private eachBird(from: Snapshot, to: Snapshot, t: number, draw: (stork: boolean, x: number, y: number, up: number, facing: number, carries: boolean, id: number) => void): void {
+    const before = indexById(from.birds, BIRD_STRIDE);
+    for (let i = 0; i < to.birds.length; i += BIRD_STRIDE) {
+      const o = before.get(to.birds[i]!) ?? -1;
+      const at = (k: number) => blend(from.birds[o + k], to.birds[i + k]!, o < 0 ? 1 : t);
+      draw(to.birds[i + 1] === 1, at(2), at(3), at(4), facingOf(to.birds[i + 5]! / 100), to.birds[i + 6] === 1, to.birds[i]!);
+    }
+  }
+
+  private addBirdShadows(from: Snapshot, to: Snapshot, t: number): void {
+    this.eachBird(from, to, t, (stork, x, y) => this.put(shapes.shadow(stork ? 18 : 12), x, y));
+  }
+
+  /** The players' birds fly over everything. */
+  private drawBirds(from: Snapshot, to: Snapshot, t: number): void {
+    this.eachBird(from, to, t, (stork, x, y, up, facing, carries, id) => {
+      const step = [0, 1, 2, 1][Math.floor(this.now / (stork ? 130 : 95) + Math.abs(id)) % 4]!;
+      if (carries) this.put(shapes.net(14), x, y - up + 1.1);
+      // The body of the figure is one unit above its feet.
+      this.painter.sprite(walking(stork ? 'stork' : 'pelican', facing, step), this.px(x), this.px(y - up + 1));
+    });
   }
 
   /** An octopus's ink ball: thrown high, trailing drops, with the place it will hit marked from the start. */
@@ -851,6 +904,14 @@ export class Renderer {
     const hop = Math.sin(progress * Math.PI) * 0.7;
     if (what === 0) {
       if (progress < 0.7) this.spread(x, y - hop, 12, radius * 0.8 * out + 0.2, seed, progress < 0.4 ? 3 : 2, ['#352b44', '#5c4a78', '#8fcf97']);
+      return;
+    }
+    if (LANDINGS[what] === 'net') {
+      if (progress < 0.6) this.spread(x, y, 12, radius * (0.8 + 0.4 * out), seed, 2, ['#fffaf0', '#c9b99f']);
+      return;
+    }
+    if (LANDINGS[what] === 'peck') {
+      if (progress < 0.5) this.spread(x, y - 0.3, 8, 0.3 + out * 1.1, seed, progress < 0.25 ? 3 : 2, ['#ffffff', '#ffe58a']);
       return;
     }
     if (LANDINGS[what] === 'ink') {

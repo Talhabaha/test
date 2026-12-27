@@ -49,8 +49,9 @@ export const SHOT_STRIDE = 5;
 export const SHOT_LOOKS = ['spark', 'hostile', 'knife', 'axe', 'ring', 'goldring', 'kurcer', 'pearl', 'needle'] as const;
 export const ZONE_STRIDE = 6;
 export const THROWN_STRIDE = 7;
-/** What lands: the last value of a 'land' effect; bottle, barrel and ink ball are also the kinds in thrown. */
-export const LANDINGS = ['oil', 'inferno', 'boss', 'water', 'ink'] as const;
+/** What lands: the last value of a 'land' effect; bottle, barrel, ink ball and net are also the kinds in thrown. */
+export const LANDINGS = ['oil', 'inferno', 'boss', 'water', 'ink', 'net', 'peck'] as const;
+export const BIRD_STRIDE = 7;
 export const GEM_STRIDE = 4;
 export const GEM_KINDS = ['normal', 'elite', 'miniboss'] as const;
 export type GemKind = (typeof GEM_KINDS)[number];
@@ -83,10 +84,12 @@ export interface Snapshot {
   minibosses: number[];
   /** Shots and things circling a player: id, index in SHOT_LOOKS, x, y, radius */
   shots: number[];
-  /** id, 0 oil / 1 inferno / 2 aura / 3 ink, x, y, radius, seconds left * 10 (0 for the aura) */
+  /** id, 0 oil / 1 inferno / 2 aura / 3 ink / 4 net / 5 stork's net, x, y, radius, seconds left * 10 (0 for the aura) */
   zones: number[];
-  /** Bottles, barrels and ink balls in the air: id, index in LANDINGS, from x, y, to x, y, % of the flight done */
+  /** Bottles, barrels, ink balls and nets in the air: id, index in LANDINGS, from x, y, to x, y, % of the flight done */
   thrown: number[];
+  /** Birds of the players: id, 0 pelican / 1 stork, x, y on the ground, height, angle it flies * 100, 1 while it carries a net */
+  birds: number[];
   /** id, x, y, index in GEM_KINDS */
   gems: number[];
   /** x, y, 0 small / 1 large */
