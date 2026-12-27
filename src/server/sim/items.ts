@@ -13,6 +13,8 @@ export interface Stats {
   armor: number;
   speed: number;
   pickup: number;
+  /** Share of max HP that comes back per second. */
+  regen: number;
 }
 
 /** Character perks and items combined, as multipliers unless noted in Stats. */
@@ -29,6 +31,7 @@ export function statsOf(p: Player): Stats {
     armor: bonus('armor'),
     speed: 1 + bonus('speed'),
     pickup: 1 + bonus('pickup'),
+    regen: bonus('regen'),
   };
 }
 

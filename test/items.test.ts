@@ -269,3 +269,33 @@ test('Korsan sometimes finds two items in a chest of any kind, others never do',
   }
   expect(CHARACTERS.pirate.secondItem).toBe(0.05);
 });
+
+test('the soup heals a little all the time, more with each level, and only its owner', () => {
+  const healed = (level: number) => {
+    const w = makeWorld(2);
+    const p = player(w, 0);
+    p.items = { regen: level };
+    p.hp = player(w, 1).hp = 50;
+    run(w, DT);
+    expect(p.hp).toBeCloseTo(50 + p.maxHp * ITEMS.regen.step * level * DT, 8); // every tick, never in jumps
+    run(w, 60 - DT);
+    expect(player(w, 1).hp).toBe(50);
+    return (p.hp - 50) / p.maxHp;
+  };
+  expect(healed(1)).toBeCloseTo(ITEMS.regen.step * 60, 5);
+  expect(healed(5)).toBeCloseTo(ITEMS.regen.step * 5 * 60, 5);
+});
+
+test('the soup neither overheals nor lifts the fallen', () => {
+  const w = makeWorld(2);
+  const p = player(w, 0);
+  p.items = { regen: 5 };
+  p.hp = p.maxHp - 0.01;
+  run(w, 10);
+  expect(p.hp).toBe(p.maxHp);
+  p.status = 'down';
+  p.hp = 0;
+  p.bleedOut = 100;
+  run(w, 10);
+  expect(p.hp).toBe(0);
+});

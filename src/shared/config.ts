@@ -242,6 +242,7 @@ export const ITEMS = {
   health: { label: 'Can', text: '+%20 maksimum can', step: 0.2, max: 5 },
   speed: { label: 'Hareket hızı', text: '+%10 hız', step: 0.1, max: 5 },
   pickup: { label: 'Toplama mesafesi', text: '+%25 mesafe', step: 0.25, max: 5 },
+  regen: { label: 'Balık Çorbası', text: 'saniyede +%0,05 can', step: 0.0005, max: 5 }, // share of max HP per second, a little every tick; not a Vampire Survivors value
 } as const;
 export type ItemId = keyof typeof ITEMS;
 export const ITEM_IDS = Object.keys(ITEMS) as ItemId[];

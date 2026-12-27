@@ -218,6 +218,7 @@ export class World {
     stepBoss(this, DT);
     this.stepContact();
     stepPickups(this, DT);
+    for (const p of this.standing()) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * statsOf(p).regen * DT);
     this.stepFallen();
 
     if (this.standing().length === 0) this.phase = 'lost';
