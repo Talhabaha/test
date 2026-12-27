@@ -244,10 +244,10 @@ export const ITEMS = {
   pickup: { label: 'Toplama mesafesi', text: '+%25 mesafe', step: 0.25, max: 5 },
   regen: { label: 'Balık Çorbası', text: 'saniyede +%0,05 can', step: 0.0005, max: 5 }, // share of max HP per second, a little every tick; not a Vampire Survivors value
   // The five below are our own ideas and numbers.
-  treasure: { label: 'Define Haritası', text: '+%20 altın', step: 0.2, max: 5 },
+  treasure: { label: 'Define Haritası', text: '+%10 altın', step: 0.1, max: 5 },
   thorns: { label: 'Kirpi Balığı', text: 'değen düşmana 8 hasar', step: 8, max: 5 }, // to everything touching, each time contact hurts
-  crit: { label: 'Pusula', text: '+%8 ihtimalle 2 kat hasar', step: 0.08, max: 5 }, // per hit; poison does not count
-  rage: { label: 'Rom', text: 'can yarının altındayken +%15 hasar', step: 0.15, max: 5 },
+  crit: { label: 'Pusula', text: '+%6 ihtimalle 2 kat hasar', step: 0.06, max: 5 }, // per hit; poison does not count
+  rage: { label: 'Rom', text: 'can yarının altındayken +%7 hasar', step: 0.07, max: 5 },
   revive: { label: 'Can Yeleği', text: 'ölünce bir kez yarım canla kalkarsın', step: 1, max: 1 },
 } as const;
 export const CRITS_SHOWN = 6; // [code] doubled hits drawn per player and tick
