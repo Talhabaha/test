@@ -526,13 +526,14 @@ export class Renderer {
       }
       const wet = (flags & ENEMY_WET_FLAG) !== 0;
       const poisoned = (flags & ENEMY_POISON_FLAG) !== 0;
-      const variant = this.flashing(heading, hit) ? 'hit' : frozen ? 'frozen' : poisoned ? 'poison' : wet ? 'wet' : 'normal';
+      // An elite keeps its own color, or it would pass for a normal enemy; the bubbles and drops still show its state.
+      const elite = (flags & ENEMY_ELITE_FLAG) !== 0;
+      const variant = this.flashing(heading, hit) ? 'hit' : frozen ? 'frozen' : elite ? 'normal' : poisoned ? 'poison' : wet ? 'wet' : 'normal';
       if (wet) this.addDrops(x, y, radius, id);
       if (poisoned) this.addFumes(x, y, radius, id);
       const aiming = kind === 'octopus' && mini !== undefined && to.minibosses[mini + 7]! > 0;
       if (kind === 'octopus' && mini !== undefined) look = facingOf(to.minibosses[mini + 5]! / 100); // it backs away without turning around
-      const picture = (flags & ENEMY_ELITE_FLAG) !== 0 ? `elite${kind}` : kind;
-      this.add(walking(picture, look, aiming ? 3 : frozen ? 1 : this.step(id)), x, y + radius * 0.4, variant);
+      this.add(walking(elite ? `elite${kind}` : kind, look, aiming ? 3 : frozen ? 1 : this.step(id)), x, y + radius * 0.4, variant);
     }
   }
 
