@@ -1,8 +1,10 @@
 import { expect, test } from 'vitest';
 import { CHARACTERS, DT, WEAPONS, type ItemId, type WeaponId } from '../src/shared/config.ts';
+import { BIRD_STRIDE, COORD_SCALE } from '../src/shared/protocol.ts';
 import { damageEnemy } from '../src/server/sim/enemies.ts';
 import { gainWeapon } from '../src/server/sim/progression.ts';
 import type { Enemy } from '../src/server/sim/types.ts';
+import { buildSnapshot } from '../src/server/snapshot.ts';
 import { addEnemy, makeWorld, player, run } from './helpers.ts';
 
 const { net: NET, pelican: PELICAN, stork: STORK } = WEAPONS;
@@ -152,4 +154,20 @@ test('the stork carries a net to the crowd, which pulls everyone to its middle',
   expect(zone.radius).toBeLessThan(STORK.radius * 0.65);
   for (const e of crowd) expect(Math.hypot(e.x - zone.x, e.y - zone.y)).toBeLessThan(zone.radius + 0.8);
   for (const e of crowd) expect(1e4 - e.hp).toBeGreaterThanOrEqual(3 * STORK.damage);
+});
+
+test('birds and nets are part of the picture sent to clients', () => {
+  const { w, p } = armed('stork', { amount: 1 });
+  p.weapons.push({ id: 'pelican', level: 1, timer: 0 });
+  p.facing = 1;
+  run(w, DT);
+  const { birds } = buildSnapshot(w, 'p0', 0);
+  const rows = Array.from({ length: birds.length / BIRD_STRIDE }, (_, i) => birds.slice(i * BIRD_STRIDE, (i + 1) * BIRD_STRIDE));
+  expect(rows.map((r) => r[1])).toEqual([1, 1, 0, 0]);
+  expect(new Set(rows.map((r) => r[0])).size).toBe(4);
+  const stork = p.weapons[0]!.birds![0]!;
+  expect(rows[0]!.slice(2)).toEqual([Math.round(stork.x * COORD_SCALE), Math.round(stork.y * COORD_SCALE), STORK.height * COORD_SCALE, 100, 1]);
+  addEnemy(w, 'tank', 6, 0, 1e4);
+  run(w, STORK.out + DT);
+  expect(buildSnapshot(w, 'p0', 0).zones[1]).toBe(5);
 });

@@ -9,7 +9,7 @@ import type { World } from './sim/world.ts';
 
 const q = (v: number) => Math.round(v * COORD_SCALE);
 
-const ZONE_KINDS: Record<Zone['kind'], number> = { oil: 0, inferno: 1, ink: 3 };
+const ZONE_KINDS: Record<Zone['kind'], number> = { oil: 0, inferno: 1, ink: 3, net: 4, stork: 5 };
 
 /** How far the octopus is with preparing its throw, in %. */
 const preparing = (e: Enemy) => (e.kind === 'octopus' ? Math.round(Math.max(0, 1 - Math.max(0, e.spawnTimer) / MINIBOSS.ink.windup) * 100) : 0);
@@ -66,6 +66,10 @@ export function buildSnapshot(w: World, viewerId: string, tick: number, portrait
       orbiters(p, owned).forEach((o, k) => {
         const id = -(1 + i * 32 + (owned.id === 'orbit' ? 0 : 16) + k);
         snap.shots.push(id, SHOT_LOOKS.indexOf(owned.id === 'orbit' ? 'ring' : 'goldring'), q(o.x), q(o.y), q(o.radius));
+      });
+      owned.birds?.forEach((b, k) => {
+        const stork = owned.id === 'stork';
+        snap.birds.push(1 + i * 16 + (stork ? 8 : 0) + k, stork ? 1 : 0, q(b.x), q(b.y), Math.round(b.height * COORD_SCALE), Math.round(b.angle * 100), b.carrying ? 1 : 0);
       });
       if (owned.id === 'aura') snap.zones.push(-(1 + i), 2, q(p.x), q(p.y), q(WEAPONS.aura.radius * statsOf(p).area), 0);
     }
