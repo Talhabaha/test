@@ -250,22 +250,22 @@ export const RARITIES = {
 
 /** Chest items, with Vampire Survivors values. step = change per level. */
 export const ITEMS = {
-  damage: { label: 'Bum', text: '+%5 hasar', step: 0.05, max: 3, rarity: 'green' },
-  cooldown: { label: 'Dune', text: '-%5 bekleme', step: -0.05, max: 3, rarity: 'pink' },
+  damage: { label: 'Bum', text: '+%5 hasar', step: 0.05, max: 3, rarity: 'purple' },
+  cooldown: { label: 'Dune', text: '-%5 bekleme', step: -0.05, max: 3, rarity: 'purple' },
   area: { label: 'Zil', text: '+%7 alan', step: 0.07, max: 3, rarity: 'pink' },
   shotSpeed: { label: 'Yelkenli', text: '+%10 mermi hızı', step: 0.1, max: 5, rarity: 'blue' },
   duration: { label: 'Fener', text: '+%10 süre', step: 0.1, max: 3, rarity: 'green' },
   amount: { label: 'Gülleler', text: '+1 mermi', step: 1, max: 1, rarity: 'red' },
-  armor: { label: 'Zırh', text: 'alınan hasar -1', step: 1, max: 3, rarity: 'pink' },
-  health: { label: 'Can', text: '+%10 maksimum can', step: 0.1, max: 5, rarity: 'purple' },
+  armor: { label: 'Zırh', text: 'alınan hasar -1', step: 1, max: 3, rarity: 'purple' },
+  health: { label: 'Can', text: '+%10 maksimum can', step: 0.1, max: 5, rarity: 'green' },
   speed: { label: 'Hareket hızı', text: '+%5 hız', step: 0.05, max: 3, rarity: 'green' },
-  pickup: { label: 'Toplama mesafesi', text: '+%20 mesafe', step: 0.2, max: 2, rarity: 'green' },
+  pickup: { label: 'Toplama mesafesi', text: '+%20 mesafe', step: 0.2, max: 2, rarity: 'blue' },
   regen: { label: 'Balık Çorbası', text: 'saniyede +%0,5 can', step: 0.005, max: 3, rarity: 'blue' }, // share of max HP per second, a little every tick; not a Vampire Survivors value
   // The five below are our own ideas and numbers.
-  treasure: { label: 'Define Haritası', text: '+%10 altın, en yakın sandığı gösterir', step: 0.1, max: 2, rarity: 'green' },
+  treasure: { label: 'Define Haritası', text: '+%10 altın, en yakın sandığı gösterir', step: 0.1, max: 2, rarity: 'purple' },
   thorns: { label: 'Kirpi Balığı', text: 'değen düşmana 8 hasar, onu iter', step: 8, max: 3, push: 0.6, rarity: 'blue' }, // to everything touching, each time contact hurts
-  crit: { label: 'Pusula', text: '+%6 ihtimalle 2 kat hasar', step: 0.06, max: 3, rarity: 'blue' }, // per hit; poison does not count
-  rage: { label: 'Rom', text: 'can yarının altındayken +%7 hasar', step: 0.07, max: 3, rarity: 'green' },
+  crit: { label: 'Pusula', text: '+%8 ihtimalle 2 kat hasar', step: 0.08, max: 3, rarity: 'purple' }, // per hit; poison does not count
+  rage: { label: 'Rom', text: 'can yarının altındayken +%7 hasar', step: 0.07, max: 3, rarity: 'blue' },
   revive: { label: 'Can Yeleği', text: 'ölünce bir kez yarım canla kalkarsın', step: 1, max: 1, rarity: 'red' },
 } as const;
 export const CRITS_SHOWN = 6; // [code] doubled hits drawn per player and tick
