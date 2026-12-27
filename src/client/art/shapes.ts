@@ -109,7 +109,6 @@ const each = <T>(n: number, make: (i: number) => T): T[] => Array.from({ length:
 
 /** Shapes that every run needs. */
 export const common = (): Job[] => [
-  ...each(3 * FIRE_STEPS, (i) => () => fire(Math.floor(i / FIRE_STEPS), i % FIRE_STEPS)),
   () => compass(5 * 16), () => cloud(false), () => cloud(true), gem,
 ];
 
@@ -124,11 +123,11 @@ export const forWater = (wide: number, tall: number, water: string): Job[] => [
 ];
 
 /** Shapes of one weapon at one size, r in pixels. */
-export const forWeapon = (kind: 'swing' | 'light' | 'oil' | 'blaze' | 'buoy', r: number, turns = 0, half = 0, charged = false): Job[] => {
+export const forWeapon = (kind: 'swing' | 'light' | 'oil' | 'lava' | 'buoy', r: number, turns = 0, half = 0, charged = false): Job[] => {
   if (kind === 'swing') return each(turns * 3, (i) => () => spray(r, i % turns, turns, half, Math.floor(i / turns), charged));
   if (kind === 'light') return each(BEAMS, (i) => () => lamplight(r, i));
   if (kind === 'oil') return each(3 * SPREAD, (i) => () => puddle(r, (i % SPREAD) + 1, Math.floor(i / SPREAD)));
-  if (kind === 'blaze') return each(4 * SPREAD, (i) => () => blaze(r, (i % SPREAD) + 1, Math.floor(i / SPREAD)));
+  if (kind === 'lava') return [...each(SPREAD - 1, (i) => () => lava(r, i + 1, 0)), ...each(FLOWS, (i) => () => lava(r, SPREAD, i))];
   return each(BUOY_STEPS, (i) => () => buoy(r, i));
 };
 
@@ -168,43 +167,27 @@ export const puddle = (r: number, step: number, look: number) =>
     return '#352b44f0';
   });
 
-/** Burning oil: scorched at the rim, glowing where it is hottest. */
-export const blaze = (r: number, step: number, glow: number) =>
-  stamp(`blaze${Math.round(r / 2)}/${step}/${glow}`, r, r, (x, y) => {
+export const FLOWS = 8;
+/** Lava: dark plates drifting on a glowing stream. It spreads like oil; flow goes around once over FLOWS pictures. */
+export const lava = (r: number, step: number, flow: number) =>
+  stamp(`lava${Math.round(r / 2)}/${step}/${flow}`, r, r, (x, y) => {
     const size = r * (0.4 + (0.6 * step) / SPREAD);
     const d = Math.hypot(x, y) / size;
     const edge = spill(Math.atan2(y, x), 1);
     if (d > edge) return null;
     if (d > edge - 1.6 / size) return INK;
-    const heat = (1 - d / edge) * 0.75 + 0.3 * Math.sin(x * 0.17 + glow * 1.6) * Math.sin(y * 0.23 - glow * 1.6) + (noise(Math.floor(x / 2), Math.floor(y / 2), 3) - 0.5) * 0.16;
-    return heat > 0.62 ? '#ffc258' : heat > 0.4 ? '#f08a3c' : heat > 0.22 ? '#c9452f' : heat > 0.1 ? '#7a2f35' : '#3a2636f2';
+    const rim = (edge - d) * size;
+    if (rim < 4.5) return rim < 3 ? '#4a2b38' : '#6e2f38'; // cooled at the shore
+    const [u, v] = [Math.floor(x / 2) * 2, Math.floor(y / 2) * 2]; // coarse, so that the plates have pixel edges
+    const turn = (flow / FLOWS) * Math.PI * 2;
+    const stream = Math.sin(u * 0.17 + Math.sin(v * 0.13 + turn) * 1.5) + Math.sin(v * 0.24 + Math.sin(u * 0.12 - turn) * 1.5);
+    const heat = Math.abs(stream);
+    if (heat < 0.16) return '#fff0a0';
+    if (heat < 0.4) return '#ffc13d';
+    if (heat < 0.78) return '#f5822a';
+    if (heat < 1.12) return '#d84a2a';
+    return heat < 1.3 ? '#8f3034' : '#54283a';
   });
-
-const FIRES = [[5, 13], [7, 20], [10, 29]] as const;
-export const FIRE_STEPS = 8;
-/** Burning tongues in three sizes, 0 to 2. The base is at the picture's middle. */
-export const fire = (size: number, step: number) => {
-  const [wide, tall] = FIRES[size]!;
-  const turn = (step / FIRE_STEPS) * Math.PI * 2;
-  /** How far inside a tongue a pixel is, 0 at its edge and 1 in the middle. */
-  const tongue = (x: number, up: number, at: number, w: number, h: number, phase: number) => {
-    const t = up / (h * (0.86 + 0.14 * Math.sin(turn + phase)));
-    if (t < 0 || t > 1) return 0;
-    const middle = at + Math.sin(t * 4.5 - turn + phase) * w * 0.42 * t;
-    return 1 - Math.abs(x - middle) / (w * (1 - t) ** 0.75 * (0.6 + 0.4 * Math.min(1, t * 5)));
-  };
-  return stamp(`fire${size}/${step}`, wide + 3, tall + 1, (x, y) => {
-    const up = 1.5 - y;
-    if (up < 0) return null;
-    const heat = Math.max(
-      tongue(x, up, 0, wide * 0.72, tall, 0),
-      tongue(x, up, -wide * 0.55, wide * 0.42, tall * 0.55, 2.1),
-      tongue(x, up, wide * 0.55, wide * 0.42, tall * 0.66, 4.2),
-    ) - (up / tall) * 0.22;
-    if (heat <= 0) return null;
-    return heat > 0.66 ? '#fff4c4' : heat > 0.42 ? '#ffd05a' : heat > 0.18 ? '#f08a3c' : '#d9483a';
-  });
-};
 
 export const BEAMS = 24;
 /** Light of a turning lighthouse lamp on the ground: two beams, which look the same after half a turn. */

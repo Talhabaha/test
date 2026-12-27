@@ -259,7 +259,7 @@ export class Renderer {
           if (id === 'chain' || id === 'stormwhip') shapes.prepare(shapes.forWeapon('swing', r, TURNS, WEAPONS.chain.arc / 2, id === 'stormwhip'));
           else if (id === 'aura' || id === 'axehalo') shapes.prepare(shapes.forWeapon('light', r)); // the halo keeps the aura's light
           else if (id === 'oil') shapes.prepare(shapes.forWeapon('oil', r));
-          else if (id === 'inferno') shapes.prepare(shapes.forWeapon('blaze', r));
+          else if (id === 'inferno') shapes.prepare(shapes.forWeapon('lava', r));
           else if (id === 'orbit') shapes.prepare(shapes.forWeapon('buoy', r));
         }
       }
@@ -383,31 +383,9 @@ export class Renderer {
       // Runs out quickly after the splash and draws back in at the end.
       const step = Math.max(1, Math.min(shapes.SPREAD, 1 + Math.floor((this.now - since) / 45), Math.ceil((left / 0.4) * shapes.SPREAD)));
       if (kind === 0) this.put(shapes.puddle(radius * PPU, step, id % 3), x, y);
-      else this.addFire(x, y, radius, step, id);
+      else this.put(shapes.lava(radius * PPU, step, step < shapes.SPREAD ? 0 : Math.floor(this.now / 220 + id) % shapes.FLOWS), x, y);
     }
     this.spills = spills;
-  }
-
-  /** Burning oil: a few tongues of different sizes stand in it, so that enemies walk between them. */
-  private addFire(x: number, y: number, radius: number, step: number, seed: number): void {
-    this.put(shapes.blaze(radius * PPU, step, Math.floor(this.now / 160) & 3), x, y);
-    const reach = radius * (step / shapes.SPREAD) * 0.8;
-    const count = Math.round(radius * radius * 1.5);
-    for (let k = 0; k < count; k++) {
-      const angle = k * 2.4 + seed;
-      const out = Math.sqrt((k + 0.4) / count);
-      const size = Math.min(step - 2, out < 0.45 ? 2 : out < 0.8 ? 1 : 0);
-      this.stand(this.flameOf(Math.max(0, size), k + seed), x + Math.cos(angle) * reach * out, y + Math.sin(angle) * reach * out * 0.92);
-    }
-    for (let k = 0; k < 7; k++) { // embers
-      const life = (this.now / 900 + townHash(k + seed, 41)) % 1;
-      const ex = this.px(x + (townHash(k + seed, 42) - 0.5) * radius * 1.4 + Math.sin(life * 6 + k) * 0.2);
-      this.embers.push([ex, this.px(y + (townHash(k + seed, 43) - 0.5) * radius - life * 2.4), life < 0.5 ? '#ffd05a' : '#f08a3c']);
-    }
-  }
-
-  private flameOf(size: number, seed: number): Shape {
-    return shapes.fire(size, Math.floor(this.now / 70 + seed * 2.7) % shapes.FIRE_STEPS);
   }
 
   private addPickups(from: Snapshot, to: Snapshot, t: number): void {
@@ -703,7 +681,7 @@ export class Renderer {
         const list = turns(look === 'spark' ? 'flare' : 'dagger');
         this.painter.sprite(list[turnOf(angle, list.length)]!, this.px(x), this.px(y));
       } else {
-        const list = turns(look);
+        const list = turns(look === 'axe' ? 'oar' : 'goldoar');
         this.painter.sprite(list[turnOf(this.now / 80 + to.shots[i]!, list.length)]!, this.px(x), this.px(y));
       }
     }
@@ -805,11 +783,11 @@ export class Renderer {
     const pictures = what === 1 ? 6 : 12;
     for (let k = 0; k < pictures; k++) {
       const angle = (k / pictures) * Math.PI * 2 + 0.3;
-      const color = what === 1 ? (step < 1 ? '#ffd05a' : step < 2 ? '#f08a3c' : '#5a4a5ecc') : k % 2 ? '#e8dcc4' : '#c9b99f';
+      const color = what === 1 ? (step < 1 ? '#ffc13d' : step < 2 ? '#f5822a' : '#d84a2a') : k % 2 ? '#e8dcc4' : '#c9b99f';
       const far = radius * (what === 1 ? 0.55 : 0.95) * out;
       this.put(shapes.puff(what === 1 ? 12 : 13, step, color), x + Math.cos(angle) * far, y + Math.sin(angle) * far * 0.85 - (what === 1 ? progress : 0));
     }
-    this.spread(x, y - hop, 14, radius * 1.1 * out, seed, 3, what === 1 ? ['#7c4a2a', '#ffd05a', '#4d4a5c'] : ['#8f7f68', '#c9b99f']);
+    this.spread(x, y - hop, 14, radius * 1.1 * out, seed, 3, what === 1 ? ['#7c4a2a', '#ffc13d', '#f5822a'] : ['#8f7f68', '#c9b99f']);
     if (what === 2 && progress < 0.5) {
       this.painter.ring(this.px(x), this.px(y), radius * PPU * (0.7 + out * 0.6), 6, INK);
       this.painter.ring(this.px(x), this.px(y), radius * PPU * (0.7 + out * 0.6), 3, '#fffaf0');
