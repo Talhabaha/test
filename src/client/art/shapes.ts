@@ -124,11 +124,12 @@ export const forWater = (wide: number, tall: number, water: string): Job[] => [
 ];
 
 /** Shapes of one weapon at one size, r in pixels. */
-export const forWeapon = (kind: 'swing' | 'light' | 'oil' | 'lava' | 'buoy' | 'foam' | 'lifebuoy', r: number, turns = 0, half = 0, charged = false): Job[] => {
+export const forWeapon = (kind: 'swing' | 'light' | 'oil' | 'lava' | 'buoy' | 'foam' | 'lifebuoy' | 'net', r: number, turns = 0, half = 0, charged = false): Job[] => {
   if (kind === 'swing') return each(turns * 3, (i) => () => spray(r, i % turns, turns, half, Math.floor(i / turns), charged));
   if (kind === 'light') return each(BEAMS, (i) => () => lamplight(r, i));
   if (kind === 'oil') return each(3 * SPREAD, (i) => () => puddle(r, (i % SPREAD) + 1, Math.floor(i / SPREAD)));
   if (kind === 'lava') return [...each(SPREAD - 1, (i) => () => lava(r, i + 1, 0)), ...each(FLOWS, (i) => () => lava(r, SPREAD, i))];
+  if (kind === 'net') return each(Math.floor(netSize(r) / 2) - 2, (i) => () => net(6 + i * 2));
   if (kind === 'foam') return each(FOAMS, (i) => () => foamRing(r, i));
   if (kind === 'lifebuoy') return each(LIFEBUOY_STEPS, (i) => () => lifebuoy(r, i));
   return each(BUOY_STEPS, (i) => () => buoy(r, i));
@@ -139,6 +140,25 @@ export const forInk = (r: number): Job[] => [...each(SPREAD - 1, (i) => () => in
 
 export const shadow = (r: number) =>
   stamp(`shadow${Math.round(r)}`, r, r * 0.5, (x, y) => (Math.hypot(x, y * 2) <= r ? '#4a3f5855' : null));
+
+/** Even radii only, so that a net that opens or is pulled together does not ask for a new picture every time. */
+export const netSize = (r: number) => Math.max(6, Math.round(r / 2) * 2);
+/** A fishing net seen from above: light ropes over a dark shade, with red floats on its edge. */
+export const net = (r: number) =>
+  stamp(`net${Math.round(r)}`, r + 3, r + 3, (x, y) => {
+    const angle = Math.atan2(y, x);
+    const d = Math.hypot(x, y);
+    const edge = r * (0.95 + 0.05 * Math.cos(angle * 10));
+    if (Math.abs(d - edge) < 2.6 && (Math.abs(Math.sin(angle * 5)) * r) / 5 < 2.4) return d > edge ? '#b0343a' : '#f0604c';
+    if (d > edge + 1) return null;
+    if (d > edge - 1.4) return '#8a6a44';
+    const mesh = (v: number) => ((Math.floor(v) % 9) + 9) % 9;
+    const a = mesh(x + y);
+    const b = mesh(x - y);
+    if (a < 2 && b < 2) return '#fff6dc'; // knots
+    if (a === 0 || b === 0) return '#f0e2c0f0';
+    return a === 1 || b === 1 ? '#6b513480' : null;
+  });
 
 export const footRing = (r: number, color: string) =>
   stamp(`foot${Math.round(r)}${color}`, r, r * 0.6, (x, y) => {

@@ -37,7 +37,7 @@ export function buildSnapshot(w: World, viewerId: string, tick: number, portrait
   const snap: Snapshot = {
     phase: w.phase, tick, clock: Math.floor(w.clock * 10) / 10, level: w.level, xp: w.xp, xpNeeded: xpNeeded(w),
     view: watched ? [...w.players.values()].indexOf(watched) : -1,
-    players: [], enemies: [], minibosses: [], shots: [], zones: [], thrown: [], gems: [], packs: [], effects: [],
+    players: [], enemies: [], minibosses: [], shots: [], zones: [], thrown: [], birds: [], gems: [], packs: [], effects: [],
     coins: [], chests: [], powers: [],
   };
 
