@@ -93,7 +93,7 @@ export function buildSnapshot(w: World, viewerId: string, tick: number, portrait
   for (const fx of w.effects) {
     if (!visible(fx, 'radius' in fx ? fx.radius : 5)) continue;
     if (fx.kind === 'arc') snap.effects.push(['arc', q(fx.x), q(fx.y), Math.round(fx.angle * 100), q(fx.radius), fx.storm ? 1 : 0]);
-    else if (fx.kind === 'bolt') snap.effects.push(['bolt', q(fx.x), q(fx.y)]);
+    else if (fx.kind === 'bolt' || fx.kind === 'crit') snap.effects.push([fx.kind, q(fx.x), q(fx.y)]);
     else if (fx.kind === 'burst') snap.effects.push(['burst', q(fx.x), q(fx.y), q(fx.radius), POWER_IDS.indexOf(fx.power)]);
     else if (fx.kind === 'kill') snap.effects.push(['kill', q(fx.x), q(fx.y), ENEMY_KINDS.indexOf(fx.enemy) + (fx.elite ? ENEMY_ELITE_FLAG : 0), Math.round(fx.angle * 100)]);
     else if (fx.kind === 'land') snap.effects.push(['land', q(fx.x), q(fx.y), q(fx.radius), LANDINGS.indexOf(fx.what)]);

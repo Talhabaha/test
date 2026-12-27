@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
-import { CHARACTERS, CHESTS, DT, GOLD, ITEMS, ITEM_IDS, PLAYER, POWERS, REVIVE, WEAPONS } from '../src/shared/config.ts';
+import { CHARACTERS, CHESTS, CRITS_SHOWN, DT, GOLD, ITEMS, ITEM_IDS, PLAYER, POWERS, REVIVE, WEAPONS } from '../src/shared/config.ts';
 import { startBoss } from '../src/server/sim/boss.ts';
+import { COORD_SCALE } from '../src/shared/protocol.ts';
 import { damageEnemy } from '../src/server/sim/enemies.ts';
 import { giveItem, statsOf } from '../src/server/sim/items.ts';
 import { addCoin, addGem } from '../src/server/sim/pickups.ts';
@@ -393,4 +394,17 @@ test('the life vest works in the boss fight too, where nobody can be helped up',
   startBoss(w);
   w.hurtPlayer(p, 1000);
   expect(p.status).toBe('up');
+});
+
+test('hits doubled by the compass are shown, a few per player and tick', () => {
+  const w = solo();
+  player(w, 0).items = { crit: 5 };
+  const hit = (push: number) => {
+    for (let i = 0; i < 100; i++) damageEnemy(w, addEnemy(w, 'tank', 3, 1, 100), 10, 0, 0, 'p0', push);
+  };
+  hit(0); // areas and spines
+  expect(w.effects).toEqual([]);
+  hit(0.5);
+  expect(w.effects).toHaveLength(CRITS_SHOWN);
+  expect(buildSnapshot(w, 'p0', 0).effects[0]).toEqual(['crit', 3 * COORD_SCALE, COORD_SCALE]);
 });

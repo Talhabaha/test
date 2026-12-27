@@ -1,5 +1,5 @@
 import {
-  BOSS, ELITE, ENEMIES, ENEMY_HP_GROWTH, GOLD, HIT_FLASH_PAUSE, HIT_FLASH_SECONDS, ITEMS, KNOCKBACK, MINIBOSS, MINIBOSS_WAVES, PACKS, POISON, POWER_DROP_CHANCE, RUN, SHARKS, SPAWN, WAVES, WAVE_SECONDS, WEAVER, WET,
+  BOSS, CRITS_SHOWN, ELITE, ENEMIES, ENEMY_HP_GROWTH, GOLD, HIT_FLASH_PAUSE, HIT_FLASH_SECONDS, ITEMS, KNOCKBACK, MINIBOSS, MINIBOSS_WAVES, PACKS, POISON, POWER_DROP_CHANCE, RUN, SHARKS, SPAWN, WAVES, WAVE_SECONDS, WEAVER, WET,
   type EnemyKind, type Wave, type WaveKind,
 } from '../../shared/config.ts';
 import { addCoin, addGem, dropChest } from './pickups.ts';
@@ -33,7 +33,12 @@ export function damageEnemy(w: World, e: Enemy, amount: number, fromX: number, f
   const boss = e.kind === 'boss' ? w.boss : null;
   if (boss?.safe) return false;
   const crit = quiet ? 0 : (w.players.get(by)?.items.crit ?? 0) * ITEMS.crit.step;
-  e.hp -= crit > 0 && w.rng() < crit ? amount * 2 : amount;
+  if (crit > 0 && w.rng() < crit) {
+    amount *= 2;
+    // Areas do not push and hit whole crowds, so only thrown and swung weapons show it.
+    if (push > 0 && w.effects.filter((fx) => fx.kind === 'crit' && fx.by === by).length < CRITS_SHOWN) w.effects.push({ kind: 'crit', x: e.x, y: e.y, by });
+  }
+  e.hp -= amount;
   if (boss && !boss.water && e.hp <= e.maxHp * BOSS.water.at) {
     e.hp = e.maxHp * BOSS.water.at;
     boss.safe = true;

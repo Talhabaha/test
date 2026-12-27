@@ -213,6 +213,7 @@ export interface Boss {
 export type Effect =
   | { kind: 'arc'; x: number; y: number; angle: number; radius: number; storm: boolean }
   | { kind: 'bolt'; x: number; y: number }
+  | { kind: 'crit'; x: number; y: number; by: string }
   | { kind: 'kill'; x: number; y: number; enemy: EnemyKind; elite: boolean; angle: number }
   | { kind: 'land'; x: number; y: number; radius: number; what: (typeof LANDINGS)[number] }
   | { kind: 'chest'; x: number; y: number; free: boolean }

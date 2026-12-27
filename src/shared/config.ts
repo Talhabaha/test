@@ -250,6 +250,7 @@ export const ITEMS = {
   rage: { label: 'Rom', text: 'can yarının altındayken +%15 hasar', step: 0.15, max: 5 },
   revive: { label: 'Can Yeleği', text: 'ölünce bir kez yarım canla kalkarsın', step: 1, max: 1 },
 } as const;
+export const CRITS_SHOWN = 6; // [code] doubled hits drawn per player and tick
 /** The life vest: share of max HP it leaves, seconds nothing hurts after it, and how far it throws normal enemies back. */
 export const REVIVE = { hp: 0.5, safeSeconds: 2, radius: 4, push: 3 }; // [code]
 export type ItemId = keyof typeof ITEMS;
