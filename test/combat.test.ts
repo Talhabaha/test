@@ -118,12 +118,10 @@ test('the shielded miniboss ignores damage from its front half and takes it from
   expect(e.hp).toBe(900);
 });
 
-test('a dying miniboss drops one large pack that heals only its collector by 50% max HP', () => {
+test('a pack heals only its collector', () => {
   const w = makeWorld(2);
   player(w, 0).hp = player(w, 1).hp = 10;
-  damageEnemy(w, addEnemy(w, 'hive', 30, 0, 100), 999, 0, 0, 'p0');
-  expect(w.packs).toMatchObject([{ kind: 'large', x: 30, y: 0 }]);
-  expect(player(w, 0).hp).toBe(10);
+  w.packs.push({ x: 30, y: 0, kind: 'large' });
   player(w, 1).x = 30;
   run(w, 0.05);
   expect([player(w, 0).hp, player(w, 1).hp]).toEqual([10, 80]);

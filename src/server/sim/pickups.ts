@@ -1,15 +1,18 @@
 import {
   CHARACTERS, CHESTS, GEM, GOLD, MAP_HALF_SIZE, PACKS, PLAYER, POWER_RADIUS, SPAWN,
 } from '../../shared/config.ts';
+import type { GemKind } from '../../shared/protocol.ts';
 import { giveItem, statsOf } from './items.ts';
 import { usePower } from './powers.ts';
 import { addXp } from './progression.ts';
 import type { Attracted, Chest, Player } from './types.ts';
 import type { World } from './world.ts';
 
-export function addGem(w: World, x: number, y: number, xp: number): void {
-  if (w.gems.length < SPAWN.maxGems) w.gems.push({ id: w.nextId++, x, y, xp, target: null, speed: 0 });
-  else w.gems[Math.floor(w.rng() * w.gems.length)]!.xp += xp;
+/** Colored gems always land; on a full field, normal XP goes into another normal gem, so no color is lost. */
+export function addGem(w: World, x: number, y: number, xp: number, kind: GemKind = 'normal'): void {
+  const other = kind === 'normal' && w.gems.length >= SPAWN.maxGems ? w.gems.filter((g) => g.kind === 'normal') : [];
+  if (other.length > 0) other[Math.floor(w.rng() * other.length)]!.xp += xp;
+  else w.gems.push({ id: w.nextId++, kind, x, y, xp, target: null, speed: 0 });
 }
 
 /** Gold on the ground; what lands next to other gold is added to it, so there is less to send and draw. */

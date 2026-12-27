@@ -53,6 +53,7 @@ export const THROWN_STRIDE = 7;
 export const LANDINGS = ['oil', 'inferno', 'boss', 'water', 'ink'] as const;
 export const GEM_STRIDE = 4;
 export const GEM_KINDS = ['normal', 'elite', 'miniboss'] as const;
+export type GemKind = (typeof GEM_KINDS)[number];
 export const PACK_STRIDE = 3;
 export const COIN_STRIDE = 3;
 export const CHEST_STRIDE = 3;

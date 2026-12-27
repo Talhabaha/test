@@ -1,5 +1,5 @@
 import type { BaseWeaponId, CharacterId, EnemyKind, ItemId, PackKind, PowerId, WeaponId } from '../../shared/config.ts';
-import type { LANDINGS, SHOT_LOOKS } from '../../shared/protocol.ts';
+import type { GemKind, LANDINGS, SHOT_LOOKS } from '../../shared/protocol.ts';
 
 export interface OwnedWeapon {
   id: WeaponId;
@@ -52,6 +52,8 @@ export interface Player {
 export interface Enemy {
   id: number;
   kind: EnemyKind;
+  /** A tougher version of a normal enemy, in another color; see ELITE. */
+  elite: boolean;
   x: number;
   y: number;
   hp: number;
@@ -139,6 +141,7 @@ export interface Attracted {
 }
 
 export interface Gem extends Attracted {
+  kind: GemKind;
   xp: number;
 }
 
@@ -206,7 +209,7 @@ export interface Boss {
 export type Effect =
   | { kind: 'arc'; x: number; y: number; angle: number; radius: number; storm: boolean }
   | { kind: 'bolt'; x: number; y: number }
-  | { kind: 'kill'; x: number; y: number; enemy: EnemyKind; angle: number }
+  | { kind: 'kill'; x: number; y: number; enemy: EnemyKind; elite: boolean; angle: number }
   | { kind: 'land'; x: number; y: number; radius: number; what: (typeof LANDINGS)[number] }
   | { kind: 'chest'; x: number; y: number; free: boolean }
   | { kind: 'burst'; x: number; y: number; radius: number; power: PowerId }

@@ -1,5 +1,5 @@
 import { BOSS, ENEMIES, ENEMY_KINDS, MINIBOSS, ITEM_IDS, PLAYER, POWER_IDS, VIEW, viewSize, WEAPONS, type ItemId } from '../shared/config.ts';
-import { LANDINGS, COORD_SCALE, ENEMY_FROZEN_FLAG, ENEMY_HIT_FLAG, ENEMY_POISON_FLAG, ENEMY_WET_FLAG, PLAYER_STATUS, SHOT_LOOKS, type Snapshot, type TeamMessage } from '../shared/protocol.ts';
+import { LANDINGS, COORD_SCALE, ENEMY_ELITE_FLAG, ENEMY_FROZEN_FLAG, ENEMY_HIT_FLAG, ENEMY_POISON_FLAG, ENEMY_WET_FLAG, GEM_KINDS, PLAYER_STATUS, SHOT_LOOKS, type Snapshot, type TeamMessage } from '../shared/protocol.ts';
 import { statsOf } from './sim/items.ts';
 import { chestPrice } from './sim/pickups.ts';
 import { rerollsLeft, xpNeeded } from './sim/progression.ts';
@@ -52,7 +52,7 @@ export function buildSnapshot(w: World, viewerId: string, tick: number, portrait
     if (ENEMIES[e.kind].heavy) {
       snap.minibosses.push(e.id, q(e.x), q(e.y), Math.ceil(e.hp), e.maxHp, Math.round(e.facing * 100), ENEMY_KINDS.indexOf(e.kind), preparing(e));
     }
-    if (visible(e)) snap.enemies.push(e.id, ENEMY_KINDS.indexOf(e.kind) + (e.hit > 1e-9 ? ENEMY_HIT_FLAG : 0) + (e.frozen > 0 ? ENEMY_FROZEN_FLAG : 0) + (e.wet > 1e-9 ? ENEMY_WET_FLAG : 0) + (e.poison ? ENEMY_POISON_FLAG : 0), q(e.x), q(e.y));
+    if (visible(e)) snap.enemies.push(e.id, ENEMY_KINDS.indexOf(e.kind) + (e.hit > 1e-9 ? ENEMY_HIT_FLAG : 0) + (e.frozen > 0 ? ENEMY_FROZEN_FLAG : 0) + (e.wet > 1e-9 ? ENEMY_WET_FLAG : 0) + (e.poison ? ENEMY_POISON_FLAG : 0) + (e.elite ? ENEMY_ELITE_FLAG : 0), q(e.x), q(e.y));
   }
   for (const s of w.shots) if (visible(s)) snap.shots.push(s.id, SHOT_LOOKS.indexOf(s.look), q(s.x), q(s.y), q(s.radius));
   for (const z of w.zones) if (visible(z, z.radius)) snap.zones.push(z.id, ZONE_KINDS[z.kind], q(z.x), q(z.y), q(z.radius), Math.ceil(z.life * 10));
@@ -70,7 +70,7 @@ export function buildSnapshot(w: World, viewerId: string, tick: number, portrait
       if (owned.id === 'aura') snap.zones.push(-(1 + i), 2, q(p.x), q(p.y), q(WEAPONS.aura.radius * statsOf(p).area), 0);
     }
   });
-  for (const g of w.gems) if (visible(g)) snap.gems.push(g.id, q(g.x), q(g.y), 0);
+  for (const g of w.gems) if (visible(g)) snap.gems.push(g.id, q(g.x), q(g.y), GEM_KINDS.indexOf(g.kind));
   for (const p of w.packs) if (visible(p)) snap.packs.push(q(p.x), q(p.y), p.kind === 'small' ? 0 : 1);
   for (const c of w.coins) if (visible(c)) snap.coins.push(c.id, q(c.x), q(c.y));
   for (const c of w.chests) if (c.eligible instanceof Set || visible(c)) snap.chests.push(q(c.x), q(c.y), c.eligible ? 1 : 0);
@@ -95,7 +95,7 @@ export function buildSnapshot(w: World, viewerId: string, tick: number, portrait
     if (fx.kind === 'arc') snap.effects.push(['arc', q(fx.x), q(fx.y), Math.round(fx.angle * 100), q(fx.radius), fx.storm ? 1 : 0]);
     else if (fx.kind === 'bolt') snap.effects.push(['bolt', q(fx.x), q(fx.y)]);
     else if (fx.kind === 'burst') snap.effects.push(['burst', q(fx.x), q(fx.y), q(fx.radius), POWER_IDS.indexOf(fx.power)]);
-    else if (fx.kind === 'kill') snap.effects.push(['kill', q(fx.x), q(fx.y), ENEMY_KINDS.indexOf(fx.enemy), Math.round(fx.angle * 100)]);
+    else if (fx.kind === 'kill') snap.effects.push(['kill', q(fx.x), q(fx.y), ENEMY_KINDS.indexOf(fx.enemy) + (fx.elite ? ENEMY_ELITE_FLAG : 0), Math.round(fx.angle * 100)]);
     else if (fx.kind === 'land') snap.effects.push(['land', q(fx.x), q(fx.y), q(fx.radius), LANDINGS.indexOf(fx.what)]);
     else if (fx.kind === 'chest') snap.effects.push(['chest', q(fx.x), q(fx.y), fx.free ? 1 : 0]);
     else snap.effects.push(['jump', q(fx.x), q(fx.y), q(fx.toX), q(fx.toY)]);

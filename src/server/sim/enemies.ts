@@ -1,9 +1,10 @@
 import {
-  BOSS, ELITES, ENEMIES, ENEMY_HP_GROWTH, GOLD, HIT_FLASH_PAUSE, HIT_FLASH_SECONDS, KNOCKBACK, MINIBOSS, MINIBOSS_WAVES, PACKS, POISON, POWER_DROP_CHANCE, RUN, SPAWN, WAVES, WAVE_SECONDS, WEAVER, WET,
+  BOSS, ELITE, ENEMIES, ENEMY_HP_GROWTH, GOLD, HIT_FLASH_PAUSE, HIT_FLASH_SECONDS, KNOCKBACK, MINIBOSS, MINIBOSS_WAVES, PACKS, POISON, POWER_DROP_CHANCE, RUN, SHARKS, SPAWN, WAVES, WAVE_SECONDS, WEAVER, WET,
   type EnemyKind, type Wave, type WaveKind,
 } from '../../shared/config.ts';
 import { addCoin, addGem, dropChest } from './pickups.ts';
 import { randomPower } from './powers.ts';
+import { xpNeeded } from './progression.ts';
 import type { Enemy, Player } from './types.ts';
 import type { World } from './world.ts';
 
@@ -11,10 +12,10 @@ const isRegular = (e: Enemy) => !ENEMIES[e.kind].heavy;
 
 export function spawnEnemy(
   w: World, kind: EnemyKind, x: number, y: number, hp: number,
-  opts: { loot?: boolean; owner?: string | null } = {},
+  opts: { loot?: boolean; owner?: string | null; elite?: boolean } = {},
 ): Enemy {
   const enemy: Enemy = {
-    id: w.nextId++, kind, x, y, hp, maxHp: hp, age: 0, facing: 0,
+    id: w.nextId++, kind, elite: opts.elite ?? false, x, y, hp, maxHp: hp, age: 0, facing: 0,
     loot: opts.loot ?? true, owner: opts.owner ?? null, hit: -HIT_FLASH_PAUSE, steady: 0, spawnTimer: MINIBOSS.hiveInterval,
     frozen: 0, wet: 0, slide: 0, damagedBy: new Set(),
   };
@@ -41,7 +42,7 @@ export function damageEnemy(w: World, e: Enemy, amount: number, fromX: number, f
   if (ENEMIES[e.kind].heavy) e.damagedBy.add(by);
   if (e.hp <= 0) {
     w.kills++;
-    w.effects.push({ kind: 'kill', x: e.x, y: e.y, enemy: e.kind, angle });
+    w.effects.push({ kind: 'kill', x: e.x, y: e.y, enemy: e.kind, elite: e.elite, angle });
     dropLoot(w, e);
   } else if (push > 0 && e.steady <= 1e-9 && e.kind !== 'boss' && e.frozen <= 1e-9) {
     const share = e.kind === 'tank' ? KNOCKBACK.tank : ENEMIES[e.kind].heavy ? KNOCKBACK.miniboss : 1;
@@ -73,16 +74,16 @@ export function stepPoison(w: World, dt: number): void {
 
 export function dropLoot(w: World, e: Enemy, powers = true): void {
   if (ENEMIES[e.kind].heavy && e.kind !== 'boss') {
-    if (e.kind !== 'elite') w.packs.push({ x: e.x, y: e.y, kind: 'large' });
+    addGem(w, e.x, e.y, Math.round(xpNeeded(w) * MINIBOSS.xpShare), 'miniboss');
     w.chests.push({ x: e.x, y: e.y, eligible: e.damagedBy });
     return;
   }
   const xp = ENEMIES[e.kind].xp;
   if (!e.loot || xp === 0) return;
-  addGem(w, e.x, e.y, xp);
-  addCoin(w, e.x, e.y, GOLD.perEnemy);
+  addGem(w, e.x, e.y, xp * (e.elite ? ELITE.xp : 1), e.elite ? 'elite' : 'normal');
+  addCoin(w, e.x, e.y, GOLD.perEnemy * (e.elite ? ELITE.gold : 1));
   dropChest(w, e.x, e.y);
-  if (w.rng() < PACKS.dropChance) w.packs.push({ x: e.x, y: e.y, kind: 'small' });
+  if (w.rng() < (e.elite ? ELITE.packChance : PACKS.dropChance)) w.packs.push({ x: e.x, y: e.y, kind: 'small' });
   if (powers && w.rng() < POWER_DROP_CHANCE) w.powers.push({ x: e.x, y: e.y, kind: randomPower(w.rng) });
 }
 
@@ -153,7 +154,8 @@ export function stepSpawns(w: World, dt: number): void {
   const spawn = (p: Player, kind: WaveKind) => {
     if (total >= cap) return;
     const at = ringPoint(w, p);
-    spawnEnemy(w, kind, at.x, at.y, ENEMIES[kind].hp * enemyHpScale(w.clock), { owner: p.id });
+    const elite = w.clock >= ELITE.from && w.rng() < ELITE.chance;
+    spawnEnemy(w, kind, at.x, at.y, ENEMIES[kind].hp * enemyHpScale(w.clock) * (elite ? ELITE.hp : 1), { owner: p.id, elite });
     total++;
   };
 
@@ -194,21 +196,21 @@ export function stepSpawns(w: World, dt: number): void {
     w.minibossIndex++;
     spawnBig(w, next.kind, next.hp);
   }
-  if (elitesDue(w.clock) > w.elitesSent) {
-    const { from, every, until, hp } = ELITES;
-    const part = (w.elitesSent * every) / (until - from);
-    w.elitesSent++;
+  if (sharksDue(w.clock) > w.sharksSent) {
+    const { from, every, until, hp } = SHARKS;
+    const part = (w.sharksSent * every) / (until - from);
+    w.sharksSent++;
     spawnBig(w, 'elite', Math.round(hp.start + (hp.end - hp.start) * part));
   }
 }
 
-/** Elites that should have come by then. */
-export function elitesDue(clock: number): number {
-  const { from, every, until } = ELITES;
+/** Chest sharks that should have come by then. */
+export function sharksDue(clock: number): number {
+  const { from, every, until } = SHARKS;
   return clock < from ? 0 : Math.floor((Math.min(clock, until) - from + 1e-6) / every) + 1;
 }
 
-/** One miniboss or elite near a random player, two for big teams. */
+/** One miniboss near a random player, two for big teams. */
 function spawnBig(w: World, kind: EnemyKind, hp: number): void {
   const targets = w.living();
   const count = w.players.size >= MINIBOSS.bigTeamSize ? 2 : 1;

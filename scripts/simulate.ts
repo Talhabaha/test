@@ -5,7 +5,7 @@
 import { dodge } from './dodge.ts';
 import { parseArgs } from 'node:util';
 import { pack } from 'msgpackr';
-import { BOSS, CHARACTER_IDS, DT, ENEMIES, EVOLVED_WEAPON_IDS, MAP_HALF_SIZE, TICK_RATE } from '../src/shared/config.ts';
+import { BOSS, CHARACTER_IDS, DT, ENEMIES, EVOLVED_WEAPON_IDS, MAP_HALF_SIZE, TICK_RATE, PACKS } from '../src/shared/config.ts';
 import type { Player } from '../src/server/sim/types.ts';
 import { World } from '../src/server/sim/world.ts';
 import { chestPrice } from '../src/server/sim/pickups.ts';
@@ -117,7 +117,9 @@ for (let run = 0; run < Number(values.runs); run++) {
   });
   const taken = new Map<string, number>(); // damage during the boss fight, by source
   const hurt = w.hurtPlayer.bind(w);
+  let hurtLate = 0; // HP lost from 4:00 to the boss
   w.hurtPlayer = (p, amount) => {
+    if (!w.boss && w.clock >= 240 && p.status === 'up') hurtLate += amount;
     if (w.boss && p.status === 'up') {
       const base = Math.round(amount / w.bossDamageScale());
       const source = w.boss.safe && base === BOSS.water.damage ? 'water' : base === BOSS.ring.damage ? 'bullets' : base < BOSS.ring.damage ? 'walkers' : w.boss.state;
@@ -128,6 +130,7 @@ for (let run = 0; run < Number(values.runs); run++) {
   let falls = 0;
   let itemsAtBoss = 0;
   let powersUsed = 0;
+  let healed = 0; // HP from packs before the boss
   let levelAtBoss = 0;
   let firstEvolution = 0;
   let aliveAtBoss = 0;
@@ -146,8 +149,17 @@ for (let run = 0; run < Number(values.runs); run++) {
     }
     const living = w.standing().length;
     const powersBefore = w.boss ? 0 : w.powers.length;
+    const packsBefore = [...w.packs];
+    const hpBefore = new Map([...w.players.values()].map((p) => [p, p.hp]));
     const start = performance.now();
     w.step();
+    if (!w.boss) {
+      for (const pack of packsBefore) {
+        if (w.packs.includes(pack)) continue;
+        const taker = [...w.players.values()].sort((a, b) => Math.hypot(a.x - pack.x, a.y - pack.y) - Math.hypot(b.x - pack.x, b.y - pack.y))[0]!;
+        healed += Math.min(taker.maxHp - hpBefore.get(taker)!, taker.maxHp * PACKS[pack.kind].heal);
+      }
+    }
     if (!w.boss) powersUsed += Math.max(0, powersBefore - w.powers.length);
     let sent = 0;
     for (const id of w.players.keys()) sent = Math.max(sent, pack(['snap', buildSnapshot(w, id, tick)]).length);
@@ -161,7 +173,7 @@ for (let run = 0; run < Number(values.runs); run++) {
   }
   console.log(
     `run ${run + 1} (${[...w.players.values()][0]!.character}): ${w.phase} at ${clock(w.clock)}, level ${levelAtBoss || w.level}${levelAtBoss ? ' at 10:00' : ''}, ` +
-    `first evolution ${firstEvolution ? clock(firstEvolution) : '-'}, falls ${falls}, items per player ${((itemsAtBoss || itemCount(w)) / playerCount).toFixed(1)}, powers used per player ${(powersUsed / playerCount).toFixed(1)}` +
+    `first evolution ${firstEvolution ? clock(firstEvolution) : '-'}, falls ${falls}, items per player ${((itemsAtBoss || itemCount(w)) / playerCount).toFixed(1)}, powers used per player ${(powersUsed / playerCount).toFixed(1)}, healed per player ${Math.round(healed / playerCount)}, HP lost after 4:00 per player ${Math.round(hurtLate / playerCount)}` +
     (w.boss ? `, standing at 10:00 ${aliveAtBoss}/${playerCount}, boss fight ${clock(w.bossTime)}, boss HP left ${Math.max(0, Math.round((w.boss.enemy.hp / w.boss.enemy.maxHp) * 100))}%` : ''),
   );
   if (taken.size > 0) console.log(`  damage taken in the boss fight: ${[...taken].map(([k, v]) => `${k} ${v}`).join(', ')}`);

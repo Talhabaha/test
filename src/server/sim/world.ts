@@ -1,11 +1,11 @@
 import {
-  BOSS, CHARACTERS, DT, ENEMIES, EXPECTED_ITEMS, EXPECTED_LEVEL_UPS, GOLD, HIT_FLASH_PAUSE, MINIBOSS_WAVES, PLAYER, RUN,
+  BOSS, CHARACTERS, DT, ELITE, ENEMIES, EXPECTED_ITEMS, EXPECTED_LEVEL_UPS, GOLD, HIT_FLASH_PAUSE, MINIBOSS_WAVES, PLAYER, RUN,
   type CharacterId,
 } from '../../shared/config.ts';
 import { clampToBounds, groundPace, insideBounds, walk } from '../../shared/movement.ts';
 import { pushOut } from '../../shared/town.ts';
 import { startBoss, stepBoss } from './boss.ts';
-import { elitesDue, stepEnemies, stepPoison, stepSpawns } from './enemies.ts';
+import { sharksDue, stepEnemies, stepPoison, stepSpawns } from './enemies.ts';
 import { EnemyGrid } from './grid.ts';
 import { giveItem, statsOf } from './items.ts';
 import { placeChests, stepGoldSpawns, stepPickups } from './pickups.ts';
@@ -48,7 +48,7 @@ export class World {
   boss: Boss | null = null;
   bossTime = 0;
   minibossIndex = 0;
-  elitesSent = 0;
+  sharksSent = 0;
   spawnTimer = 0;
   waveIndex = -1;
   swarmTries = 0;
@@ -80,7 +80,7 @@ export class World {
   /** Jumps ahead for testing: sets the clock and hands out the level-ups and items expected by then. */
   skipTo(seconds: number): void {
     this.clock = Math.min(seconds, RUN.bossAt);
-    this.elitesSent = elitesDue(this.clock);
+    this.sharksSent = sharksDue(this.clock);
     this.minibossIndex = MINIBOSS_WAVES.filter((m) => m.at <= this.clock).length;
     const levelUps = Math.floor((EXPECTED_LEVEL_UPS * this.clock) / RUN.bossAt);
     this.level += levelUps;
@@ -243,7 +243,7 @@ export class World {
       if (p.hurtTimer > 1e-9) continue;
       let damage = 0;
       for (const e of this.grid.within(p, PLAYER.radius)) {
-        if (e.frozen <= 1e-9) damage = Math.max(damage, ENEMIES[e.kind].contact);
+        if (e.frozen <= 1e-9) damage = Math.max(damage, ENEMIES[e.kind].contact * (e.elite ? ELITE.contact : 1));
       }
       if (damage === 0) continue;
       p.hurtTimer = PLAYER.contactInterval;

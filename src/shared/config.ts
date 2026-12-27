@@ -144,7 +144,7 @@ export const ENEMIES: Record<EnemyKind, EnemyConfig> = {
   shielded: { hp: 0, speed: 2.5, contact: 12, xp: 0, radius: 1.2, heavy: true },
   hive: { hp: 0, speed: 1.2, contact: 8, xp: 0, radius: 1.5, heavy: true },
   octopus: { hp: 0, speed: 2.6, contact: 10, xp: 0, radius: 1.4, heavy: true },
-  elite: { hp: 0, speed: 4.4, contact: 15, xp: 0, radius: 0.95, heavy: true }, // HP from ELITES; all [code]
+  elite: { hp: 0, speed: 4.4, contact: 15, xp: 0, radius: 0.95, heavy: true }, // HP from SHARKS; all [code]
   boss: { hp: 0, speed: 2.9, contact: 0, xp: 0, radius: 2, heavy: true },
 };
 
@@ -280,6 +280,7 @@ export const POWER_DROP_CHANCE = 8 / 4000;
 export const POWER_RADIUS = 0.5; // [code]
 
 export const MINIBOSS = {
+  xpShare: 0.5, // [code] its red gem, as a share of the XP the current level needs
   bigTeamSize: 4, // from this many players on, two minibosses come at once
   shieldTurnRate: (75 * Math.PI) / 180, // [code] rad/s
   hiveInterval: 2,
@@ -297,8 +298,11 @@ export const MINIBOSS_WAVES: { at: number; kind: 'shielded' | 'hive' | 'octopus'
   { at: 540, kind: 'hive', hp: 4700 },
 ];
 
-/** One big enemy that runs after the players, at the half minutes between the minibosses; it leaves a free chest. */
-export const ELITES = { from: 270, every: 60, until: 570, hp: { start: 800, end: 2400 } }; // hp [code], linear over from..until
+/** Some of the normal enemies come as elites, in another color. hp, contact, xp and gold multiply the normal values; all [code]. */
+export const ELITE = { from: 240, chance: 0.05, hp: 5, contact: 1.5, xp: 5, gold: 5, packChance: 0.1 };
+
+/** Miniboss kind 'elite', the shark with a chest: one that runs after the players, at the half minutes between the minibosses; it leaves a free chest. */
+export const SHARKS = { from: 270, every: 60, until: 570, hp: { start: 800, end: 2400 } }; // hp [code], linear over from..until
 
 export const BOSS = {
   hpPerPlayer: 12000, // for a fight of about 1.5 min plus the minute in the water; bots arrive at level ~20 with about 20 items
