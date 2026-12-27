@@ -34,14 +34,14 @@ test('the aura hits everything around the player, but nothing outside it', () =>
   expect(outside.hp).toBe(80);
 });
 
-test('knives fly where the player faces and stop at the first enemy', () => {
+test('knives fly at the nearest enemy, wherever the player faces, and stop at the first one', () => {
   const { w, p } = armed('knife');
-  p.facing = Math.PI;
-  const front = addEnemy(w, 'tank', -3, 0);
-  const second = addEnemy(w, 'tank', -5, 0);
-  const other = addEnemy(w, 'tank', 5, 0);
+  p.facing = 0;
+  const near = addEnemy(w, 'tank', -3, 0);
+  const behind = addEnemy(w, 'tank', -5, 0);
+  const faced = addEnemy(w, 'tank', 5, 0);
   run(w, 0.4);
-  expect([front.hp, second.hp, other.hp]).toEqual([72, 80, 80]);
+  expect([near.hp, behind.hp, faced.hp]).toEqual([72, 80, 80]);
 });
 
 test('an axe rises, falls back and passes through every enemy it meets once', () => {

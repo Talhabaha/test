@@ -108,9 +108,11 @@ function fire(w: World, p: Player, owned: OwnedWeapon, stats: Stats): boolean {
     }
     case 'knife': {
       const c = WEAPONS.knife;
-      if (w.grid.within(p, c.range).length === 0) return false;
+      const target = nearest(p, w.grid.within(p, c.range));
+      if (!target) return false;
       const speed = c.speed * stats.shotSpeed;
-      const [dx, dy] = [Math.cos(p.facing), Math.sin(p.facing)];
+      const aim = Math.atan2(target.y - p.y, target.x - p.x);
+      const [dx, dy] = [Math.cos(aim), Math.sin(aim)];
       for (let i = 0; i < count; i++) {
         const side = (i - (count - 1) / 2) * 0.4; // several fly next to each other
         w.shots.push({
