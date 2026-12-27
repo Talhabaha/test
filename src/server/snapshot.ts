@@ -100,7 +100,7 @@ export function buildSnapshot(w: World, viewerId: string, tick: number, portrait
     const charging = state === 'windup' || state === 'charge';
     snap.boss = {
       x: q(enemy.x), y: q(enemy.y), hp: Math.max(0, Math.ceil(enemy.hp)), maxHp: enemy.maxHp, state,
-      angle: Math.round((charging ? Math.atan2(dirY, dirX) : enemy.facing) * 100),
+      safe: false, angle: Math.round((charging ? Math.atan2(dirY, dirX) : enemy.facing) * 100),
       hit: enemy.hit > 1e-9,
     };
     if (state === 'crouch' || state === 'leap') {

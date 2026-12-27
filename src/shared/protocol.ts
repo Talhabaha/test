@@ -41,11 +41,11 @@ export const ENEMY_HIT_FLAG = 16;
 export const ENEMY_FROZEN_FLAG = 32;
 export const ENEMY_WET_FLAG = 64;
 export const SHOT_STRIDE = 5;
-export const SHOT_LOOKS = ['spark', 'hostile', 'knife', 'axe', 'ring', 'blade', 'goldaxe'] as const;
+export const SHOT_LOOKS = ['spark', 'hostile', 'knife', 'axe', 'ring', 'blade', 'goldaxe', 'pearl', 'needle'] as const;
 export const ZONE_STRIDE = 6;
 export const THROWN_STRIDE = 7;
 /** What lands: the last value of a 'land' effect; bottle and barrel are also the kinds in thrown. */
-export const LANDINGS = ['oil', 'inferno', 'boss'] as const;
+export const LANDINGS = ['oil', 'inferno', 'boss', 'water'] as const;
 export const GEM_STRIDE = 3;
 export const PACK_STRIDE = 3;
 export const COIN_STRIDE = 3;
@@ -109,7 +109,9 @@ export interface Snapshot {
     y: number;
     hp: number;
     maxHp: number;
-    state: 'walk' | 'windup' | 'charge' | 'crouch' | 'leap';
+    state: 'walk' | 'windup' | 'charge' | 'crouch' | 'leap' | 'dive' | 'water';
+    /** Nothing can hurt it now. */
+    safe: boolean;
     angle: number;
     hit: boolean;
     /** While crouching and leaping: where it lands, % of the whole warning gone, % of the flight done. */

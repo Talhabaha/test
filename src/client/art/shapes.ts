@@ -37,6 +37,59 @@ function stamp(key: string, halfWidth: number, halfHeight: number, paint: (x: nu
 }
 
 type Job = () => unknown;
+/** Boss bullets have a white middle, a loud rim and an ink outline, a mix nothing else on the ground has. */
+export const pearl = (r: number) =>
+  stamp(`pearl${Math.round(r * 2)}`, r, r, (x, y) => {
+    const d = Math.hypot(x, y) / r;
+    return d > 1 ? null : d < 0.52 ? '#ffffff' : d < 0.72 ? '#ffb3d6' : '#f0247c';
+  }, true);
+
+export const NEEDLES = 32;
+/** Long bullet that flies along its own axis; turn is one of NEEDLES directions. */
+export const needle = (r: number, turn: number) => {
+  const angle = (turn / NEEDLES) * Math.PI * 2;
+  const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+  return stamp(`needle${Math.round(r * 2)}/${turn}`, r * 2.4, r * 2.4, (x, y) => {
+    const along = (x * cos + y * sin) / (r * 2.3);
+    const d = Math.hypot(along, (y * cos - x * sin) / (r * (along > 0 ? 1 : 0.8)));
+    return d > 1 ? null : d < 0.55 ? '#ffffff' : d < 0.72 ? '#ffd3a0' : '#f2541b';
+  }, true);
+};
+
+/** Ring running outward on water, seen at a slant. */
+export const ripple = (r: number) =>
+  stamp(`ripple${Math.round(r)}`, r, r * 0.5, (x, y) => {
+    const d = Math.hypot(x, y * 2);
+    return d > r || d < r - 5 ? null : d > r - 3 ? '#ffffff' : '#d6f0ee';
+  });
+
+export const WAKES = 6;
+/** Water in front of something standing in it: hides everything below a curved, foaming edge. */
+export const wake = (r: number, step: number, water: string) =>
+  stamp(`wake${Math.round(r)}/${step}`, r, 16, (x, y) => {
+    const u = x / r;
+    const round = Math.sqrt(Math.max(0, 1 - u * u));
+    const edge = -9 + round * 11 + Math.sin(x * 0.35 + (step / WAKES) * Math.PI * 2) * 1.2;
+    const below = y - edge;
+    if (below < 0 || Math.abs(u) > 0.98) return null;
+    if (below < 2.5) return '#ffffff';
+    if (below < 5 && noise(Math.floor(x / 3), step, 3) > 0.4) return '#d6f0ee';
+    return below > 8 && below < 10 && noise(Math.floor(x / 7), step >> 1, 5) > 0.55 ? '#a9d6d6' : water;
+  });
+
+export const SHINES = 12;
+/** Bubble around a boss that cannot be hurt. Its shine runs around the rim. */
+export const shield = (r: number, step: number) =>
+  stamp(`shield${Math.round(r)}/${step}`, r, r, (x, y) => {
+    const d = Math.hypot(x, y) / r;
+    if (d > 1) return null;
+    const off = Math.abs(Math.atan2(Math.sin(Math.atan2(y, x) - (step / SHINES) * Math.PI * 2), Math.cos(Math.atan2(y, x) - (step / SHINES) * Math.PI * 2)));
+    if (d > 1 - 2.2 / r) return off < 0.7 ? '#ffffff' : '#bff4ffee';
+    if (d > 1 - 5 / r) return off < 0.45 ? '#ffffffcc' : '#8fe3ff77';
+    if (Math.hypot(x + r * 0.42, (y + r * 0.52) * 1.5) < r * 0.15) return '#ffffffcc';
+    return d > 0.8 ? '#8fe3ff3c' : '#8fe3ff1c';
+  });
+
 const waiting: Job[] = [];
 
 /** Has shapes made before they are needed; first ones first. */
@@ -58,6 +111,16 @@ const each = <T>(n: number, make: (i: number) => T): T[] => Array.from({ length:
 export const common = (): Job[] => [
   ...each(3 * FIRE_STEPS, (i) => () => fire(Math.floor(i / FIRE_STEPS), i % FIRE_STEPS)),
   () => compass(5 * 16), () => cloud(false), () => cloud(true), gem,
+];
+
+export const RIPPLES = 10;
+/** Half width of a splash's ring at each of its steps. */
+export const rippleSize = (wide: number, step: number) => Math.round(wide * (0.45 + 0.1 * step));
+
+/** Shapes of the boss's time in the water; the sizes are half widths. */
+export const forWater = (wide: number, tall: number, water: string): Job[] => [
+  ...each(WAKES, (i) => () => wake(wide, i, water)), ...each(SHINES, (i) => () => shield(tall, i)),
+  ...each(RIPPLES, (i) => () => ripple(rippleSize(wide, i))),
 ];
 
 /** Shapes of one weapon at one size, r in pixels. */

@@ -16,7 +16,7 @@ export interface Standing {
 
 const EDGE = MAP_HALF_SIZE;
 const QUAY = 1.3; // visible height of the wall above the water
-const WATER = '#7fb8bf';
+export const WATER = '#7fb8bf';
 const FOAM = ['#a9d6d6', '#94c8cb'];
 const COPING = '#f1e8d6';
 const WALL = '#b3a591';
