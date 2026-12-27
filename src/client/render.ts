@@ -608,7 +608,7 @@ export class Renderer {
         if (o < 0) continue; // its direction shows only with the second message, 50 ms later
         const angle = Math.atan2(to.shots[i + 3]! - from.shots[o + 3]!, to.shots[i + 2]! - from.shots[o + 2]!);
         this.drawTrail(x, y, angle, look === 'spark');
-        const list = turns(look === 'spark' ? 'flare' : 'harpoon');
+        const list = turns(look === 'spark' ? 'flare' : 'knife');
         this.painter.sprite(list[turnOf(angle, list.length)]!, this.px(x), this.px(y));
       } else {
         const list = turns(look);
@@ -617,7 +617,7 @@ export class Renderer {
     }
   }
 
-  /** Smoke and sparks behind a flare, or a streak behind a harpoon. */
+  /** Smoke and sparks behind a flare, or a streak behind a knife. */
   private drawTrail(x: number, y: number, angle: number, burning: boolean): void {
     const [px, py, cos, sin] = [this.px(x), this.px(y), Math.cos(angle), Math.sin(angle)];
     for (let k = 1; k <= 5; k++) {
