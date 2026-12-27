@@ -74,7 +74,7 @@ export type WeaponId = BaseWeaponId | EvolvedWeaponId;
 
 export const WEAPON_MAX_LEVEL = 5;
 export const WEAPON_DAMAGE_PER_LEVEL = 0.4; // of base damage
-export const EVOLVE_LEVEL = 4;
+export const EVOLVE_LEVEL = 3;
 
 export const EVOLUTIONS: { from: readonly [BaseWeaponId, BaseWeaponId]; to: EvolvedWeaponId }[] = [
   { from: ['oil', 'spark'], to: 'inferno' },

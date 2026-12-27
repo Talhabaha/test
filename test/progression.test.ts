@@ -106,11 +106,11 @@ test('two level-ups earned at once are resolved one after the other', () => {
   expect(w.phase).toBe('levelup');
 });
 
-test('paired weapons at level 4 merge into the evolved weapon and free a slot', () => {
+test('paired weapons at the merge level turn into the evolved weapon and free a slot', () => {
   const w = makeWorld(1);
   const p = player(w, 0);
-  for (let i = 0; i < 4; i++) gainWeapon(p, 'oil');
-  for (let i = 0; i < 3; i++) gainWeapon(p, 'spark');
+  for (let i = 0; i < EVOLVE_LEVEL; i++) gainWeapon(p, 'oil');
+  for (let i = 0; i < EVOLVE_LEVEL - 1; i++) gainWeapon(p, 'spark');
   expect(p.weapons).toHaveLength(2);
   gainWeapon(p, 'spark');
   expect(p.weapons.map((o) => o.id)).toEqual(['inferno']);
@@ -160,7 +160,7 @@ test('the aura keeps burning at its level after it merges with the rings', () =>
   const w = makeWorld(1);
   const p = player(w, 0);
   for (let i = 0; i < 4; i++) gainWeapon(p, 'aura');
-  for (let i = 0; i < 4; i++) gainWeapon(p, 'orbit');
+  for (let i = 0; i < EVOLVE_LEVEL; i++) gainWeapon(p, 'orbit');
   expect(p.weapons.map((o) => o.id)).toEqual(['goldrings']);
   p.weapons[0]!.timer = 100;
   const e = addEnemy(w, 'tank', 0.4, 0, 1000); // inside the rings' circle, only the aura reaches it

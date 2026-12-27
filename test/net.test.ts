@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { CHARACTERS, DT, WEAPONS, type ItemId, type WeaponId } from '../src/shared/config.ts';
+import { CHARACTERS, DT, EVOLVE_LEVEL, WEAPONS, type ItemId, type WeaponId } from '../src/shared/config.ts';
 import { BIRD_STRIDE, COORD_SCALE } from '../src/shared/protocol.ts';
 import { damageEnemy } from '../src/server/sim/enemies.ts';
 import { gainWeapon } from '../src/server/sim/progression.ts';
@@ -130,10 +130,10 @@ test('the pelican dives as often as its interval says, sooner with less cooldown
   expect(total({ amount: 1 })).toBeGreaterThan(total({}) * 1.8);
 });
 
-test('net and pelican become the stork at level 4', () => {
+test('net and pelican become the stork at the merge level', () => {
   const { p } = armed('net');
-  p.weapons[0]!.level = 4;
-  for (let i = 0; i < 4; i++) gainWeapon(p, 'pelican');
+  p.weapons[0]!.level = EVOLVE_LEVEL;
+  for (let i = 0; i < EVOLVE_LEVEL; i++) gainWeapon(p, 'pelican');
   expect(p.weapons.map((o) => o.id)).toEqual(['stork']);
 });
 
