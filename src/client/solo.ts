@@ -1,8 +1,10 @@
+import { TestWorld } from '../server/sim/testWorld.ts';
 import { World } from '../server/sim/world.ts';
 import { buildSnapshot, loadout } from '../server/snapshot.ts';
 import { CHARACTER_IDS, DT, type CharacterId } from '../shared/config.ts';
 import type { ClientMessages, TeamMessage } from '../shared/protocol.ts';
 import type { GameRoom } from './online.ts';
+import { TestRoom } from './testRoom.ts';
 import { measure } from './timing.ts';
 
 const ID = 'solo';
@@ -20,6 +22,15 @@ class SoloRoom implements GameRoom {
   private lastTeam = '';
   private owed = 0;
   private last = performance.now();
+  private readonly testRoom = new TestRoom({
+    start: () => {
+      this.world ??= new TestWorld(this.players());
+      this.sendTeam();
+    },
+    leave: () => this.send('lobby', null),
+    changed: () => this.sendTeam(),
+    world: () => (this.world instanceof TestWorld ? this.world : null),
+  });
 
   constructor(name: string) {
     this.name = name.trim() || 'Oyuncu';
@@ -43,11 +54,12 @@ class SoloRoom implements GameRoom {
         if (!this.world) this.character = message.payload.character ?? this.character;
         break;
       case 'start':
-        this.world ??= new World({ players: [{ id: ID, name: this.name, character: this.character }] });
+        this.world ??= new World(this.players());
         break;
       case 'lobby':
         this.world = null;
         this.tick = 0;
+        this.testRoom.refresh();
         break;
       case 'input':
         this.world?.setInput(ID, ...message.payload);
@@ -75,10 +87,23 @@ class SoloRoom implements GameRoom {
   private step(): void {
     const { world } = this;
     if (!world || world.phase === 'won' || world.phase === 'lost') return;
-    measure('rules', () => world.step());
     this.tick++;
+    if (this.testRoom.open) {
+      // Nothing moves, but what the cheats change is shown. A phase in which players stand still, without its cards.
+      world.effects = [];
+      world.gains = [];
+      const { choice: _, ...snap } = buildSnapshot(world, ID, this.tick, this.portrait);
+      this.emit('snap', { ...snap, phase: 'levelup' });
+      return;
+    }
+    measure('rules', () => world.step());
+    this.testRoom.refresh();
     this.sendTeam();
     this.emit('snap', measure('rules', () => buildSnapshot(world, ID, this.tick, this.portrait)));
+  }
+
+  private players(): { players: { id: string; name: string; character: CharacterId }[] } {
+    return { players: [{ id: ID, name: this.name, character: this.character }] };
   }
 
   private sendTeam(): void {

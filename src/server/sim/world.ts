@@ -57,7 +57,7 @@ export class World {
   readonly grid = new EnemyGrid();
   nextId = 1;
   readonly rng: () => number;
-  private readonly waves: boolean;
+  protected waves: boolean;
 
   constructor(opts: WorldOptions) {
     this.rng = opts.rng ?? Math.random;

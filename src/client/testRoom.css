@@ -1,0 +1,28 @@
+/* The test room of the solo build: a sheet from below on upright phones, a column on the right elsewhere. */
+#test-open { position: absolute; right: var(--pad); bottom: calc(var(--pad) + 28 * var(--u)); padding: calc(3 * var(--u)) calc(5 * var(--u)); font: inherit; color: inherit; background: none; border: calc(4 * var(--u)) solid; border-radius: 0; border-image: var(--gold) 4 fill / calc(4 * var(--u)) stretch; pointer-events: auto; }
+#test-record { position: absolute; right: var(--pad); bottom: calc(var(--pad) + 56 * var(--u)); font-size: var(--small); text-align: right; }
+
+#test-panel { position: fixed; inset: 0 0 0 auto; width: min(440px, 60vw); overflow: auto; overscroll-behavior: contain; padding: 0 16px calc(16px + env(safe-area-inset-bottom)); background: var(--panel); border-left: 1px solid var(--line); }
+#test-panel header { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 0 -16px; padding: calc(10px + env(safe-area-inset-top)) 16px 10px; background: #161b22; border-bottom: 1px solid var(--line); }
+#test-panel h2 { font-size: 20px; }
+#test-panel h2 small { font-size: 14px; }
+#test-panel h3 { margin: 18px 0 8px; font-size: 15px; color: var(--accent); }
+#test-panel p { margin-top: 6px; font-size: 13px; color: var(--muted); }
+#test-panel small { font-size: 12px; line-height: 1.2; }
+#test-panel button { min-height: 44px; }
+#test-panel .main { background: var(--accent); border-color: var(--accent); color: #1d1608; font-weight: 600; }
+#test-panel .controls { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+#test-panel .controls > button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 6px; text-align: center; line-height: 1.2; }
+#test-panel canvas { height: 40px; max-width: 72px; object-fit: contain; image-rendering: pixelated; }
+#test-panel .controls:has(.stepper) { grid-template-columns: 1fr; gap: 4px; }
+#test-panel .stepper { display: grid; grid-template-columns: 40px 1fr 48px 36px 48px; align-items: center; gap: 6px; opacity: 0.75; }
+#test-panel .stepper.have { opacity: 1; }
+#test-panel .stepper canvas { width: 40px; }
+#test-panel .stepper small { display: block; }
+#test-panel .stepper button { padding: 0; font-size: 20px; }
+#test-panel output { text-align: center; font-variant-numeric: tabular-nums; }
+#test-panel > button { width: 100%; margin-top: 20px; }
+@media (max-width: 640px) {
+  #test-panel { inset: auto 0 0; width: auto; height: 66vh; height: 66dvh; border-left: 0; border-top: 1px solid var(--line); }
+  #test-panel header { padding-top: 10px; }
+}
