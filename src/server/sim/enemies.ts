@@ -1,5 +1,5 @@
 import {
-  BOSS, ENEMIES, ENEMY_HP_GROWTH, GOLD, HIT_FLASH_PAUSE, HIT_FLASH_SECONDS, KNOCKBACK, MINIBOSS, MINIBOSS_WAVES, PACKS, POWER_DROP_CHANCE, RUN, SPAWN, WAVES, WAVE_SECONDS, WEAVER, WET,
+  BOSS, ENEMIES, ENEMY_HP_GROWTH, GOLD, HIT_FLASH_PAUSE, HIT_FLASH_SECONDS, KNOCKBACK, MINIBOSS, MINIBOSS_WAVES, PACKS, POISON, POWER_DROP_CHANCE, RUN, SPAWN, WAVES, WAVE_SECONDS, WEAVER, WET,
   type EnemyKind, type Wave, type WaveKind,
 } from '../../shared/config.ts';
 import { addCoin, addGem, dropChest } from './pickups.ts';
@@ -22,8 +22,8 @@ export function spawnEnemy(
   return enemy;
 }
 
-/** Applies damage coming from (fromX, fromY) and throws the enemy back by push u. Returns false if it was blocked. */
-export function damageEnemy(w: World, e: Enemy, amount: number, fromX: number, fromY: number, by: string, push = 0): boolean {
+/** Applies damage coming from (fromX, fromY) and throws the enemy back by push u; quiet damage does not flash. Returns false if it was blocked. */
+export function damageEnemy(w: World, e: Enemy, amount: number, fromX: number, fromY: number, by: string, push = 0, quiet = false): boolean {
   if (e.hp <= 0) return false;
   if (e.kind === 'shielded') {
     const inFront = (fromX - e.x) * Math.cos(e.facing) + (fromY - e.y) * Math.sin(e.facing) >= 0;
@@ -36,7 +36,7 @@ export function damageEnemy(w: World, e: Enemy, amount: number, fromX: number, f
     e.hp = e.maxHp * BOSS.water.at;
     boss.safe = true;
   }
-  if (e.hit <= 1e-9 - HIT_FLASH_PAUSE) e.hit = HIT_FLASH_SECONDS;
+  if (!quiet && e.hit <= 1e-9 - HIT_FLASH_PAUSE) e.hit = HIT_FLASH_SECONDS;
   const angle = Math.atan2(e.y - fromY, e.x - fromX);
   if (ENEMIES[e.kind].heavy) e.damagedBy.add(by);
   if (e.hp <= 0) {
@@ -49,6 +49,26 @@ export function damageEnemy(w: World, e: Enemy, amount: number, fromX: number, f
     e.steady = KNOCKBACK.pause;
   }
   return true;
+}
+
+export function poison(e: Enemy, damage: number, by: string): void {
+  const stronger = e.poison && e.poison.damage > damage ? e.poison : { damage, by };
+  e.poison = { left: POISON.seconds, next: e.poison?.next ?? POISON.tick, damage: stronger.damage, by: stronger.by };
+}
+
+export function stepPoison(w: World, dt: number): void {
+  for (const e of w.enemies) {
+    const p = e.poison;
+    if (!p) continue;
+    p.left -= dt;
+    p.next -= dt;
+    if (p.next <= 1e-9) {
+      p.next += POISON.tick;
+      // It is already inside, so it counts as coming from behind a shield.
+      damageEnemy(w, e, p.damage, e.x - Math.cos(e.facing), e.y - Math.sin(e.facing), p.by, 0, true);
+    }
+    if (p.left <= 1e-9) e.poison = undefined;
+  }
 }
 
 export function dropLoot(w: World, e: Enemy, powers = true): void {

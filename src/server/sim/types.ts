@@ -73,6 +73,7 @@ export interface Enemy {
   frozen: number;
   /** Seconds left walking slower. */
   wet: number;
+  poison?: { left: number; next: number; damage: number; by: string };
   /** Way around a house block while touching one: 1, -1, or 0 when free. */
   slide: number;
   /** Minibosses only: who earned a share of the chest. */
@@ -91,6 +92,8 @@ export interface Shot {
   damage: number;
   /** How far a hit throws an enemy back, u. */
   push?: number;
+  /** Poison damage per tick it leaves in what it hits. */
+  poison?: number;
   owner: string;
   look: (typeof SHOT_LOOKS)[number];
   /** Enemies already hit, for shots that fly through; others stop at the first. */

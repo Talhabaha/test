@@ -5,7 +5,7 @@ import {
 import { clampToBounds, insideBounds, walk } from '../../shared/movement.ts';
 import { pushOut } from '../../shared/town.ts';
 import { startBoss, stepBoss } from './boss.ts';
-import { stepEnemies, stepSpawns } from './enemies.ts';
+import { stepEnemies, stepPoison, stepSpawns } from './enemies.ts';
 import { EnemyGrid } from './grid.ts';
 import { giveItem, statsOf } from './items.ts';
 import { placeChests, stepGoldSpawns, stepPickups } from './pickups.ts';
@@ -201,6 +201,7 @@ export class World {
     stepShots(this, DT);
     stepThrown(this, DT);
     stepZones(this, DT);
+    stepPoison(this, DT);
     this.enemies = this.enemies.filter((e) => e.hp > 0);
     stepEnemies(this, DT);
     stepBoss(this, DT);
