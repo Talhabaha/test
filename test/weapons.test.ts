@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { DT, WEAPONS, type ItemId, type WeaponId } from '../src/shared/config.ts';
-import { SHOT_LOOKS, SHOT_STRIDE, ZONE_STRIDE } from '../src/shared/protocol.ts';
+import { orbiters } from '../src/server/sim/weapons.ts';
+import { COORD_SCALE, SHOT_LOOKS, SHOT_STRIDE, ZONE_STRIDE } from '../src/shared/protocol.ts';
 import { buildSnapshot } from '../src/server/snapshot.ts';
 import { addEnemy, makeWorld, player, run } from './helpers.ts';
 
@@ -70,8 +71,6 @@ test('large targets do not take extra ring or axe hits', () => {
 });
 
 test('items change the new weapons', () => {
-  expect(dps('orbit', { duration: 5 })).toBeGreaterThan(dps('orbit') * 1.2);
-  expect(dps('orbit', { shotSpeed: 5 })).toBeGreaterThan(dps('orbit') * 1.2);
   expect(dps('orbit', { amount: 2 })).toBeGreaterThan(dps('orbit') * 1.3);
   expect(dps('knife', { amount: 1 })).toBeGreaterThan(dps('knife') * 1.6);
   expect(dps('axe', { amount: 1 })).toBeGreaterThan(dps('axe') * 1.7);
@@ -141,4 +140,26 @@ test('rings and the aura are part of the picture sent to clients', () => {
   const { zones } = buildSnapshot(armed('aura').w, 'p0', 0);
   expect(zones).toHaveLength(ZONE_STRIDE);
   expect(zones[1]).toBe(2);
+});
+
+test.each(['orbit', 'goldrings'] as const)('of the items, only the projectile count and damage strengthen %s', (id) => {
+  const base = dps(id);
+  expect(dps(id, { shotSpeed: 5, cooldown: 5, area: 5, duration: 5 })).toBeCloseTo(base, 5);
+  expect(dps(id, { damage: 5 })).toBeCloseTo(base * 1.5, 5);
+
+  const { w, p } = armed(id, { amount: 2, shotSpeed: 5, cooldown: 5, area: 5, duration: 5 });
+  run(w, DT);
+  const rings = orbiters(p, p.weapons[0]!);
+  expect(rings).toHaveLength(WEAPONS[id].count + 2);
+  expect(rings[0]!.radius).toBe(WEAPONS[id].radius);
+});
+
+test('the aura inside the merged rings still grows with items', () => {
+  const { w, p } = armed('goldrings', { area: 5 });
+  p.weapons[0]!.keeps = { id: 'aura', level: 3, timer: 0 };
+  const e = addEnemy(w, 'tank', 0, WEAPONS.aura.radius + 1, 1e4);
+  const { zones } = buildSnapshot(w, 'p0', 0);
+  expect(zones[4]! / COORD_SCALE).toBeCloseTo(WEAPONS.aura.radius * 1.5, 1);
+  run(w, DT);
+  expect(e.hp).toBeLessThan(1e4);
 });

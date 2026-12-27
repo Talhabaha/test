@@ -214,25 +214,20 @@ export function orbiters(p: Player, owned: OwnedWeapon): { x: number; y: number;
   if ((owned.id !== 'orbit' && owned.id !== 'goldrings') || !owned.spin?.out) return [];
   const c = WEAPONS[owned.id];
   const { angle } = owned.spin;
-  const { amount, area } = statsOf(p);
-  const count = c.count + amount;
+  const count = c.count + statsOf(p).amount;
   return Array.from({ length: count }, (_, i) => {
     const a = angle + (i / count) * Math.PI * 2;
-    // Only the size grows with area: a wider circle would miss enemies touching the player.
-    return { x: p.x + Math.cos(a) * c.distance, y: p.y + Math.sin(a) * c.distance, radius: c.radius * area };
+    return { x: p.x + Math.cos(a) * c.distance, y: p.y + Math.sin(a) * c.distance, radius: c.radius };
   });
 }
 
+/** Of the items only the projectile count and damage strengthen rings: speed, size and time out multiplied into far too much. */
 function stepOrbit(w: World, p: Player, owned: OwnedWeapon, stats: Stats, dt: number): void {
   const c = WEAPONS[owned.id as 'orbit' | 'goldrings'];
   const spin = (owned.spin ??= { angle: 0, clock: 0, out: true, rehit: new Map() });
-  let turn: number = c.turn / stats.shotSpeed;
-  if ('active' in c) {
-    const cycle = (c.active + c.pause) * stats.cooldown;
-    spin.out = spin.clock % cycle < c.active * stats.duration - EPS;
-  } else turn *= stats.cooldown;
+  if ('active' in c) spin.out = spin.clock % (c.active + c.pause) < c.active - EPS;
   spin.clock += dt;
-  spin.angle = (spin.angle + (dt / turn) * Math.PI * 2) % (Math.PI * 2);
+  spin.angle = (spin.angle + (dt / c.turn) * Math.PI * 2) % (Math.PI * 2);
   if (spin.rehit.size > 500) for (const [key, at] of spin.rehit) if (at <= spin.clock) spin.rehit.delete(key);
 
   const damage = damageOf(owned, stats);
@@ -241,7 +236,7 @@ function stepOrbit(w: World, p: Player, owned: OwnedWeapon, stats: Stats, dt: nu
       const key = `${e.id}:${i}`;
       if ((spin.rehit.get(key) ?? 0) > spin.clock + EPS) continue;
       // A shield is judged by the side the ring is on, so a blocked ring may still hit from behind.
-      if (damageEnemy(w, e, damage, body.x, body.y, p.id, c.push)) spin.rehit.set(key, spin.clock + turn * 0.98);
+      if (damageEnemy(w, e, damage, body.x, body.y, p.id, c.push)) spin.rehit.set(key, spin.clock + c.turn * 0.98);
     }
   });
 }
