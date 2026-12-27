@@ -40,7 +40,7 @@ export const PLAYER = {
 /** [code] An attracted gem speeds up until it touches the player, so nobody outruns it. */
 export const GEM = { startSpeed: 4, acceleration: 30, touch: 0.6 };
 
-export const CHARACTER_IDS = ['guardian', 'marksman', 'alchemist'] as const;
+export const CHARACTER_IDS = ['guardian', 'marksman', 'alchemist', 'pirate'] as const;
 export type CharacterId = (typeof CHARACTER_IDS)[number];
 
 export interface CharacterConfig {
@@ -50,12 +50,15 @@ export interface CharacterConfig {
   hp: number;
   cooldown: number;
   area: number;
+  /** Share of picked up gold this character is credited with. */
+  gold: number;
 }
 
 export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
-  guardian: { label: 'Harry', perk: 'Yüksek can (140)', weapon: 'chain', hp: 140, cooldown: 1, area: 1 },
-  marksman: { label: 'Flappy', perk: 'Bekleme süresi -%10', weapon: 'spark', hp: 100, cooldown: 0.9, area: 1 },
-  alchemist: { label: 'Don', perk: 'Etki alanı +%15', weapon: 'oil', hp: 100, cooldown: 1, area: 1.15 },
+  guardian: { label: 'Harry', perk: 'Yüksek can (140)', weapon: 'chain', hp: 140, cooldown: 1, area: 1, gold: 1 },
+  marksman: { label: 'Flappy', perk: 'Bekleme süresi -%10', weapon: 'spark', hp: 100, cooldown: 0.9, area: 1, gold: 1 },
+  alchemist: { label: 'Don', perk: 'Etki alanı +%15', weapon: 'oil', hp: 100, cooldown: 1, area: 1.15, gold: 1 },
+  pirate: { label: 'Korsan', perk: 'Altın +%10', weapon: 'knife', hp: 100, cooldown: 1, area: 1, gold: 1.1 },
 };
 
 export const BASE_WEAPON_IDS = ['oil', 'spark', 'chain', 'lightning', 'orbit', 'knife', 'aura', 'axe'] as const;

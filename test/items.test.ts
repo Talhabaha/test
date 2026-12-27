@@ -225,3 +225,17 @@ test('stats combine the character and the items', () => {
   player(w, 0).items = { cooldown: 5 };
   expect(statsOf(player(w, 0)).cooldown).toBeCloseTo(0.9 * 0.6, 5);
 });
+
+test('Korsan starts with the knife and earns 10% more gold, without losing the parts', () => {
+  const earn = (character: 'pirate' | 'guardian') => {
+    const w = makeWorld(1, { character, armed: true });
+    const p = player(w, 0);
+    for (let i = 0; i < 100; i++) {
+      addCoin(w, p.x, p.y, 1);
+      run(w, DT);
+    }
+    return { gold: p.gold, weapon: p.weapons[0]!.id };
+  };
+  expect(earn('pirate')).toEqual({ gold: 110, weapon: 'knife' });
+  expect(earn('guardian').gold).toBe(100);
+});

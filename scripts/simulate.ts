@@ -110,7 +110,7 @@ let maxEnemies = 0;
 
 for (let run = 0; run < Number(values.runs); run++) {
   const w = new World({
-    players: Array.from({ length: playerCount }, (_, i) => ({ id: `b${i}`, name: `Bot${i}`, character: CHARACTER_IDS[(i + run) % 3]! })),
+    players: Array.from({ length: playerCount }, (_, i) => ({ id: `b${i}`, name: `Bot${i}`, character: CHARACTER_IDS[(i + run) % CHARACTER_IDS.length]! })),
   });
   const taken = new Map<string, number>(); // damage during the boss fight, by source
   const hurt = w.hurtPlayer.bind(w);

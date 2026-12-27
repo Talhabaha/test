@@ -43,6 +43,8 @@ export interface Player {
   weapons: OwnedWeapon[];
   items: Partial<Record<ItemId, number>>;
   gold: number;
+  /** Part of a gold piece earned so far, for characters who earn more. */
+  goldPart: number;
   /** Map chests opened, which sets this player's next price. */
   chestsOpened: number;
 }
