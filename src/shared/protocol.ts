@@ -40,6 +40,7 @@ export const ENEMY_STRIDE = 4;
 export const ENEMY_HIT_FLAG = 16;
 export const ENEMY_FROZEN_FLAG = 32;
 export const ENEMY_WET_FLAG = 64;
+export const ENEMY_POISON_FLAG = 128;
 export const SHOT_STRIDE = 5;
 export const SHOT_LOOKS = ['spark', 'hostile', 'knife', 'axe', 'ring', 'blade', 'goldaxe', 'pearl', 'needle'] as const;
 export const ZONE_STRIDE = 6;
@@ -70,7 +71,7 @@ export interface Snapshot {
   players: number[];
   /** Index in players of whoever the camera follows: yourself, or a teammate once you are dead. */
   view: number;
-  /** id, kind index (+ ENEMY_HIT_FLAG when just hit, + ENEMY_FROZEN_FLAG, + ENEMY_WET_FLAG), x, y */
+  /** id, kind index (+ ENEMY_HIT_FLAG when just hit, + ENEMY_FROZEN_FLAG, + ENEMY_WET_FLAG, + ENEMY_POISON_FLAG), x, y */
   enemies: number[];
   /** All minibosses, also off screen: id, x, y, hp, maxHp, facing * 100 */
   minibosses: number[];
