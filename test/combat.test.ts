@@ -54,13 +54,13 @@ test('chain only hits enemies in front', () => {
   expect(back.hp).toBe(80);
 });
 
-test('storm whip jumps to 6 more enemies for half damage', () => {
+test('storm whip jumps to 3 more enemies for half damage', () => {
   const w = makeWorld(1);
   player(w, 0).weapons = [{ id: 'stormwhip', level: 1, timer: 0 }];
   addEnemy(w, 'tank', 3, 0);
   const others = [6, 6.5, 7, 7.5, 8, 8.5, 9].map((x) => addEnemy(w, 'tank', x, 0, 80));
   run(w, 0.05);
-  expect(others.map((e) => e.hp)).toEqual([50, 50, 50, 50, 50, 50, 80]);
+  expect(others.map((e) => e.hp)).toEqual([50, 50, 50, 80, 80, 80, 80]);
 });
 
 test('more shots give the storm whip more jumps, not a second turn', () => {
@@ -71,7 +71,7 @@ test('more shots give the storm whip more jumps, not a second turn', () => {
   const others = Array.from({ length: 9 }, (_, i) => addEnemy(w, 'tank', 6 + i * 0.3, 0, 80));
   run(w, 0.05);
   expect(near.hp).toBe(40);
-  expect(others.filter((e) => e.hp === 50)).toHaveLength(8);
+  expect(others.filter((e) => e.hp === 50)).toHaveLength(4);
 });
 
 test('storm whip swings all the way around', () => {

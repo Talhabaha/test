@@ -1,13 +1,18 @@
-import { BOSS, ENEMY_KINDS, ITEM_IDS, PLAYER, POWER_IDS, VIEW, viewSize, WEAPONS, type ItemId } from '../shared/config.ts';
+import { BOSS, ENEMIES, ENEMY_KINDS, MINIBOSS, ITEM_IDS, PLAYER, POWER_IDS, VIEW, viewSize, WEAPONS, type ItemId } from '../shared/config.ts';
 import { LANDINGS, COORD_SCALE, ENEMY_FROZEN_FLAG, ENEMY_HIT_FLAG, ENEMY_POISON_FLAG, ENEMY_WET_FLAG, PLAYER_STATUS, SHOT_LOOKS, type Snapshot, type TeamMessage } from '../shared/protocol.ts';
 import { statsOf } from './sim/items.ts';
 import { chestPrice } from './sim/pickups.ts';
 import { xpNeeded } from './sim/progression.ts';
-import type { Player } from './sim/types.ts';
+import type { Enemy, Player, Zone } from './sim/types.ts';
 import { activeWeapons, orbiters } from './sim/weapons.ts';
 import type { World } from './sim/world.ts';
 
 const q = (v: number) => Math.round(v * COORD_SCALE);
+
+const ZONE_KINDS: Record<Zone['kind'], number> = { oil: 0, inferno: 1, ink: 3 };
+
+/** How far the octopus is with preparing its throw, in %. */
+const preparing = (e: Enemy) => (e.kind === 'octopus' ? Math.round(Math.max(0, 1 - Math.max(0, e.spawnTimer) / MINIBOSS.ink.windup) * 100) : 0);
 
 /** A player's weapons and items as sent in TeamMessage. */
 export function loadout(p: Player | undefined): Pick<TeamMessage['players'][number], 'weapons' | 'items'> {
@@ -44,13 +49,13 @@ export function buildSnapshot(w: World, viewerId: string, tick: number, portrait
   }
   for (const e of w.enemies) {
     if (e.kind === 'boss') continue;
-    if (e.kind === 'shielded' || e.kind === 'hive') {
-      snap.minibosses.push(e.id, q(e.x), q(e.y), Math.ceil(e.hp), e.maxHp, Math.round(e.facing * 100));
+    if (ENEMIES[e.kind].heavy) {
+      snap.minibosses.push(e.id, q(e.x), q(e.y), Math.ceil(e.hp), e.maxHp, Math.round(e.facing * 100), ENEMY_KINDS.indexOf(e.kind), preparing(e));
     }
     if (visible(e)) snap.enemies.push(e.id, ENEMY_KINDS.indexOf(e.kind) + (e.hit > 1e-9 ? ENEMY_HIT_FLAG : 0) + (e.frozen > 0 ? ENEMY_FROZEN_FLAG : 0) + (e.wet > 1e-9 ? ENEMY_WET_FLAG : 0) + (e.poison ? ENEMY_POISON_FLAG : 0), q(e.x), q(e.y));
   }
   for (const s of w.shots) if (visible(s)) snap.shots.push(s.id, SHOT_LOOKS.indexOf(s.look), q(s.x), q(s.y), q(s.radius));
-  for (const z of w.zones) if (visible(z, z.radius)) snap.zones.push(z.id, z.kind === 'oil' ? 0 : 1, q(z.x), q(z.y), q(z.radius), Math.ceil(z.life * 10));
+  for (const z of w.zones) if (visible(z, z.radius)) snap.zones.push(z.id, ZONE_KINDS[z.kind], q(z.x), q(z.y), q(z.radius), Math.ceil(z.life * 10));
   for (const { zone: z, fromX, fromY, time, flight } of w.thrown) {
     if (visible(z, 8)) snap.thrown.push(z.id, LANDINGS.indexOf(z.kind), q(fromX), q(fromY), q(z.x), q(z.y), Math.round((time / flight) * 100));
   }
@@ -122,7 +127,7 @@ export function buildSnapshot(w: World, viewerId: string, tick: number, portrait
     const choice = w.choices.get(viewerId);
     if (choice && viewer) {
       const levelOf = (id: string) => viewer.weapons.find((o) => o.id === id)?.level ?? 0;
-      snap.choice = { picked: choice.picked, cards: choice.cards.map((id) => [id, levelOf(id) + 1]) };
+      snap.choice = { picked: choice.picked, rerolls: viewer.rerolls, cards: choice.cards.map((id) => [id, levelOf(id) + 1]) };
     }
   }
   return snap;

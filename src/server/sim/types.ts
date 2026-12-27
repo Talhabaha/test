@@ -43,6 +43,8 @@ export interface Player {
   weapons: OwnedWeapon[];
   items: Partial<Record<ItemId, number>>;
   gold: number;
+  /** Times they can still ask for other level-up cards. */
+  rerolls: number;
   /** Map chests opened, which sets this player's next price. */
   chestsOpened: number;
 }
@@ -66,6 +68,7 @@ export interface Enemy {
   push?: { x: number; y: number; left: number };
   /** Seconds until it can be thrown back again. */
   steady: number;
+  /** Hive: until the next walkers. Octopus: until the next throw. */
   spawnTimer: number;
   /** Seconds left standing still. */
   frozen: number;
@@ -103,7 +106,7 @@ export interface Shot {
 
 export interface Zone {
   id: number;
-  kind: 'oil' | 'inferno';
+  kind: 'oil' | 'inferno' | 'ink';
   x: number;
   y: number;
   radius: number;
