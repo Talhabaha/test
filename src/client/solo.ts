@@ -55,6 +55,9 @@ class SoloRoom implements GameRoom {
       case 'choose':
         this.world?.choose(ID, message.payload);
         break;
+      case 'reroll':
+        this.world?.reroll(ID);
+        break;
       case 'portrait':
         this.portrait = message.payload;
     }

@@ -12,14 +12,23 @@
     <div id="stick" hidden><div></div></div>
 
     <div id="hud" hidden>
-      <div id="xp"><div id="xp-fill"></div><span id="xp-text"></span></div>
-      <div id="clock"></div>
-      <div id="boss" hidden><span>THE CRAB</span><div class="bar"><div id="boss-fill"></div></div></div>
-      <ul id="team"></ul>
-      <div id="loadout">
+      <div id="voyage">
+        <div id="level" class="sign"></div>
+        <div id="sea">
+          <div id="harbor"></div>
+          <div id="ship"><div id="sea-fill"></div><div id="boat"></div><div id="crab"></div></div>
+          <div id="half"></div>
+        </div>
+      </div>
+      <div id="clock" class="sign"></div>
+      <div id="mine">
+        <div id="self"></div>
         <ul id="weapons"></ul>
         <ul id="items"></ul>
-        <div id="gold"></div>
+      </div>
+      <div id="right">
+        <div id="purse" class="sign"><span id="coin"></span><b id="gold"></b><span id="chest"></span><b id="price"></b></div>
+        <ul id="team"></ul>
       </div>
       <ul id="gains" role="status"></ul>
       <div id="notice" role="status"></div>
@@ -30,6 +39,7 @@
     <section id="cards" class="overlay" hidden>
       <h2>Level <span id="cards-level"></span>: silah seç <span id="cards-left"></span></h2>
       <div id="card-list"></div>
+      <button id="reroll" type="button"></button>
     </section>
 
     <section id="menu" class="overlay">
@@ -47,7 +57,7 @@
       <ul id="lobby-team"></ul>
       <div id="graphics" role="group" aria-label="Grafik kalitesi"><span>Grafik</span></div>
       <button id="start" type="button">Başlat</button>
-      <p class="help">Hareket: WASD veya ok tuşları; telefonda ekrana basılı tutup sürükle. Silahlar kendiliğinden ateş eder. Kart seçimi: 1, 2, 3 veya tıklama. Yerdeki arkadaşının yanında 3 saniye durursan kalkar. Her düşman altın bırakır; sandığın üstüne gidince paran yetiyorsa açılır ve rastgele bir item verir. Düşmanlardan ara sıra ücretsiz sandık da düşer. Düşmanlardan bazen güç düşer, üstüne gidince çalışır.</p>
+      <p class="help">Hareket: WASD veya ok tuşları; telefonda ekrana basılı tutup sürükle. Silahlar kendiliğinden ateş eder. Kart seçimi: 1, 2, 3 veya tıklama; R veya düğme kartları yeniler. Yerdeki arkadaşının yanında 3 saniye durursan kalkar. Her düşman altın bırakır; sandığın üstüne gidince paran yetiyorsa açılır ve rastgele bir item verir. Düşmanlardan ara sıra ücretsiz sandık da düşer. Düşmanlardan bazen güç düşer, üstüne gidince çalışır.</p>
     </section>
 
     <section id="end" class="overlay" hidden>

@@ -169,3 +169,45 @@ test('the aura keeps burning at its level after it merges into the axe halo', ()
   expect(e.hp).toBeCloseTo(1000 - WEAPONS.aura.damage * 2.2, 5);
   expect(buildSnapshot(w, 'p0', 0).zones[1]).toBe(2);
 });
+
+test('a player can swap the level-up cards for others twice in a run', () => {
+  const w = makeWorld(2);
+  const p = player(w, 0);
+  p.weapons = [{ id: 'chain', level: 1, timer: 0 }];
+  addXp(w, 1000);
+  run(w, 0.05);
+  const cards = () => w.choices.get('p0')!.cards;
+  const mates = w.choices.get('p1')!.cards;
+  const first = cards();
+  expect(buildSnapshot(w, 'p0', 0).choice!.rerolls).toBe(RUN.rerolls);
+  w.choiceTimer = 0.5;
+  w.reroll('p0');
+  const second = cards();
+  expect(w.choiceTimer).toBe(RUN.rerollSeconds);
+  expect(second).toHaveLength(3);
+  expect(second.filter((id) => first.includes(id)).length).toBe(0); // 8 on offer, so 3 new ones exist
+  expect(second.some((id) => id === 'chain' || id === 'lightning') || first.includes('chain') && first.includes('lightning')).toBe(true);
+  expect(w.choices.get('p1')!.cards).toBe(mates);
+  w.reroll('p0');
+  const third = cards();
+  w.reroll('p0');
+  expect(cards()).toBe(third);
+  expect(buildSnapshot(w, 'p0', 0).choice!.rerolls).toBe(0);
+  expect(p.rerolls).toBe(0);
+  expect(player(w, 1).rerolls).toBe(RUN.rerolls);
+});
+
+test('no reroll is spent after picking or when there are no other cards', () => {
+  const w = makeWorld(1);
+  const p = player(w, 0);
+  addXp(w, 1000);
+  run(w, 0.05);
+  w.choices.get('p0')!.picked = 0;
+  w.reroll('p0');
+  expect(p.rerolls).toBe(RUN.rerolls);
+  w.choices.set('p0', { cards: ['aura', 'axe'], picked: null });
+  p.weapons = (['inferno', 'stormwhip', 'bladestorm', 'aura', 'axe'] as const).map((id) => ({ id, level: 1, timer: 0 }));
+  w.reroll('p0');
+  expect(p.rerolls).toBe(RUN.rerolls);
+  expect(buildSnapshot(w, 'p0', 0).choice!.rerolls).toBe(0);
+});

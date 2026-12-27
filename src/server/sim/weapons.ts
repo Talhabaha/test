@@ -276,6 +276,9 @@ export function stepThrown(w: World, dt: number): void {
     t.time += dt;
     if (t.time < t.flight - EPS) continue;
     if (t.zone.kind === 'oil') t.zone.tick = 0; // the breaking bottle hurts at once
+    if (t.zone.kind === 'ink') {
+      for (const p of w.standing()) if (distance(p, t.zone) <= t.zone.radius) w.hurtPlayer(p, t.zone.damage);
+    }
     w.zones.push(t.zone);
     w.effects.push({ kind: 'land', x: t.zone.x, y: t.zone.y, radius: t.zone.radius, what: t.zone.kind });
   }
@@ -297,7 +300,7 @@ export function stepZones(w: World, dt: number): void {
   for (const z of w.zones) {
     z.life -= dt;
     z.tick -= dt;
-    if (z.tick > EPS) continue;
+    if (z.tick > EPS || z.kind === 'ink') continue;
     z.tick += z.every;
     for (const e of w.grid.within(z, z.radius)) damageEnemy(w, e, z.damage, z.x, z.y, z.owner);
   }

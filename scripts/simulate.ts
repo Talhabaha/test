@@ -47,7 +47,7 @@ function steer(w: World, p: Player, home: { x: number; y: number }): void {
 
   for (const e of w.enemies) {
     const gap = Math.hypot(e.x - p.x, e.y - p.y) - ENEMIES[e.kind].radius - 0.5;
-    const care = e.kind === 'boss' ? 5 : 2.5;
+    const care = e.kind === 'boss' ? 5 : e.kind === 'elite' ? 3.5 : 2.5;
     if (gap < care) pull(e, -4 / Math.max(0.2, gap));
   }
   for (const s of w.shots) {
@@ -61,6 +61,9 @@ function steer(w: World, p: Player, home: { x: number; y: number }): void {
     const side = Math.sign(aside) || 1;
     x += ((-s.vy * side) / speed) * (8 / Math.max(1, ahead));
     y += ((s.vx * side) / speed) * (8 / Math.max(1, ahead));
+  }
+  for (const { zone } of w.thrown) {
+    if (zone.kind === 'ink' && Math.hypot(zone.x - p.x, zone.y - p.y) < zone.radius + 0.7) pull({ x: zone.x + 0.01, y: zone.y }, -6);
   }
   if (w.boss?.state === 'water') {
     if (w.rng() < 0.2) w.setInput(p.id, ...dodge(w, p)); // changes direction about 4 times a second, like a person
@@ -79,7 +82,7 @@ function steer(w: World, p: Player, home: { x: number; y: number }): void {
   const chest = p.gold >= chestPrice(p) ? closest(w.chests.filter((c) => !c.eligible), 60) : undefined;
   const coin = closest(w.coins, 30);
   const power = closest(w.powers, 20);
-  const miniboss = closest(w.enemies.filter((e) => e.kind === 'shielded' || e.kind === 'hive'), 60);
+  const miniboss = closest(w.enemies.filter((e) => ENEMIES[e.kind].heavy && e.kind !== 'boss'), 60);
   if (fallen) pull(fallen, 3);
   else if (pack) pull(pack, 2);
   else if (free) pull(free, 2);

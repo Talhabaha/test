@@ -2,14 +2,14 @@ import {
   BOSS, CHARACTERS, DT, ENEMIES, EXPECTED_ITEMS, EXPECTED_LEVEL_UPS, GOLD, HIT_FLASH_PAUSE, MINIBOSS_WAVES, PLAYER, RUN,
   type CharacterId,
 } from '../../shared/config.ts';
-import { clampToBounds, insideBounds, walk } from '../../shared/movement.ts';
+import { clampToBounds, groundPace, insideBounds, walk } from '../../shared/movement.ts';
 import { pushOut } from '../../shared/town.ts';
 import { startBoss, stepBoss } from './boss.ts';
-import { stepEnemies, stepPoison, stepSpawns } from './enemies.ts';
+import { elitesDue, stepEnemies, stepPoison, stepSpawns } from './enemies.ts';
 import { EnemyGrid } from './grid.ts';
 import { giveItem, statsOf } from './items.ts';
 import { placeChests, stepGoldSpawns, stepPickups } from './pickups.ts';
-import { autoPick, drawCards, gainWeapon, stepLevelUp, tryLevelUp } from './progression.ts';
+import { autoPick, drawCards, gainWeapon, rerollsLeft, stepLevelUp, tryLevelUp } from './progression.ts';
 import type { Boss, Chest, Choice, Coin, Effect, Enemy, Gain, Gem, Pack, Player, Power, Shot, Thrown, Zone } from './types.ts';
 import { stepShots, stepThrown, stepWeapons, stepZones } from './weapons.ts';
 
@@ -80,6 +80,7 @@ export class World {
   /** Jumps ahead for testing: sets the clock and hands out the level-ups and items expected by then. */
   skipTo(seconds: number): void {
     this.clock = Math.min(seconds, RUN.bossAt);
+    this.elitesSent = elitesDue(this.clock);
     this.minibossIndex = MINIBOSS_WAVES.filter((m) => m.at <= this.clock).length;
     const levelUps = Math.floor((EXPECTED_LEVEL_UPS * this.clock) / RUN.bossAt);
     this.level += levelUps;
@@ -115,6 +116,15 @@ export class World {
     if (!p || !choice || choice.picked !== null || !card) return;
     choice.picked = index;
     gainWeapon(p, card);
+  }
+
+  reroll(id: string): void {
+    const p = this.players.get(id);
+    const choice = this.choices.get(id);
+    if (!p || !choice || choice.picked !== null || rerollsLeft(p, choice) === 0) return;
+    p.rerolls--;
+    choice.cards = drawCards(p, this.rng, choice.cards);
+    this.choiceTimer = Math.max(this.choiceTimer, RUN.rerollSeconds);
   }
 
   removePlayer(id: string): void {
@@ -216,10 +226,11 @@ export class World {
   }
 
   private stepMovement(): void {
+    const ink = this.zones.filter((z) => z.kind === 'ink');
     for (const p of this.standing()) {
       if (p.inputX === 0 && p.inputY === 0) continue;
       p.facing = Math.atan2(p.inputY, p.inputX);
-      const step = PLAYER.speed * statsOf(p).speed * DT;
+      const step = PLAYER.speed * statsOf(p).speed * groundPace(p.x, p.y, ink) * DT;
       Object.assign(p, walk(p.x, p.y, p.inputX * step, p.inputY * step, this.boss !== null));
     }
   }

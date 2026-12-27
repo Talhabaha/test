@@ -65,7 +65,7 @@ function listenStick(surface: HTMLElement, stick: HTMLElement, onMove: (x: numbe
 }
 
 export function listenInput(
-  surface: HTMLElement, stick: HTMLElement, onMove: (x: number, y: number) => void, onCard: (index: number) => void,
+  surface: HTMLElement, stick: HTMLElement, onMove: (x: number, y: number) => void, onCard: (index: number) => void, onReroll: () => void,
 ): void {
   const held = new Set<string>();
   let last = '0,0';
@@ -94,6 +94,7 @@ export function listenInput(
       held.add(e.code);
       update();
     } else if (!e.repeat && /^(Digit|Numpad)[1-3]$/.test(e.code)) onCard(Number(e.code.at(-1)) - 1);
+    else if (!e.repeat && e.code === 'KeyR') onReroll();
   });
   addEventListener('keyup', (e) => {
     if (held.delete(e.code)) update();

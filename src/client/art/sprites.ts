@@ -73,6 +73,12 @@ export function pictureElement(name: string): HTMLCanvasElement {
   return canvas;
 }
 
+/** Copies a picture of the actors onto another canvas once they are loaded. */
+export function drawFrame(ctx: CanvasRenderingContext2D, name: string, x: number, y: number): Promise<void> {
+  const f = frame(name);
+  return loadActors().then((image) => ctx.drawImage(image, f.x, f.y, f.w, f.h, x, y, f.w, f.h), () => {});
+}
+
 function load(url: string): Promise<HTMLImageElement> {
   const image = new Image();
   image.src = url;
