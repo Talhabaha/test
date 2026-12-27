@@ -113,8 +113,8 @@ export class Renderer {
   private readonly embers: [x: number, y: number, color: string][] = [];
   /** Oil on the ground that is still spreading, by when it was first seen. */
   private spills = new Map<number, number>();
-  /** Color of every aura and when it turned gold. */
-  private readonly glows = new Map<number, { gold: boolean; since: number }>();
+  /** Whether each aura has evolved, and when. */
+  private readonly glows = new Map<number, { evolved: boolean; since: number }>();
   private headings = new Map<number, Heading>();
   private seen = new Map<number, Heading>();
   private figures: Figure[] = [];
@@ -234,7 +234,7 @@ export class Renderer {
       if (to.players[i * PLAYER_STRIDE] !== undefined) this.addPlayer(playerAt(i), to, i, p.character);
     });
     this.addThrown(from, to, t);
-    this.addGoldRings(from, to, t);
+    this.addLifebuoys(from, to, t);
     this.addFallen(dt);
     if (!to.boss) this.addScenery(camera);
     this.drawFigures();
@@ -268,9 +268,9 @@ export class Renderer {
           this.prepared.add(key);
           if (id === 'chain' || id === 'stormwhip') shapes.prepare(shapes.forWeapon('swing', r, TURNS, WEAPONS.chain.arc / 2, id === 'stormwhip'));
           else if (id === 'aura') shapes.prepare(shapes.forWeapon('light', r));
-          else if (id === 'goldrings') { // they keep the aura's light
-            shapes.prepare(shapes.forWeapon('light', pixels(WEAPONS.aura.radius), 0, 0, true));
-            shapes.prepare(shapes.forWeapon('buoy', r, 0, 0, true));
+          else if (id === 'goldrings') { // the aura goes on under them as a ring of foam
+            shapes.prepare(shapes.forWeapon('foam', pixels(WEAPONS.aura.radius)));
+            shapes.prepare(shapes.forWeapon('lifebuoy', r));
           }
           else if (id === 'oil') shapes.prepare(shapes.forWeapon('oil', r));
           else if (id === 'inferno') shapes.prepare(shapes.forWeapon('lava', r));
@@ -388,10 +388,10 @@ export class Renderer {
       const radius = to.zones[i + 4]! / COORD_SCALE;
       const kind = to.zones[i + 1]!;
       if (kind === 2) {
-        const gold = this.team?.players[-to.zones[i]! - 1]?.weapons.some(([id]) => id === 'goldrings') ?? false;
-        this.put(shapes.lamplight(radius * PPU, Math.floor(this.now / 70) % shapes.BEAMS, gold), x, y);
+        const evolved = this.team?.players[-to.zones[i]! - 1]?.weapons.some(([id]) => id === 'goldrings') ?? false;
+        this.put(evolved ? shapes.foamRing(radius * PPU, Math.floor(this.now / 50) % shapes.FOAMS) : shapes.lamplight(radius * PPU, Math.floor(this.now / 70) % shapes.BEAMS), x, y);
         let glow = this.glows.get(to.zones[i]!);
-        if (glow?.gold !== gold) this.glows.set(to.zones[i]!, (glow = { gold, since: glow && gold ? this.now : -Infinity }));
+        if (glow?.evolved !== evolved) this.glows.set(to.zones[i]!, (glow = { evolved, since: glow && evolved ? this.now : -Infinity }));
         const pulse = (this.now - glow!.since) / 600;
         if (pulse < 1) { // it has just evolved
           this.painter.ring(this.px(x), this.px(y), radius * PPU * (0.2 + 1.1 * (1 - (1 - pulse) ** 2)), 5 * (1 - pulse) + 1, '#ffffff');
@@ -697,18 +697,18 @@ export class Renderer {
     }
   }
 
-  /** Golden rings are big enough to hide a face, so they pass behind the figures at the back of their circle. */
-  private addGoldRings(from: Snapshot, to: Snapshot, t: number): void {
-    const golden = SHOT_LOOKS.indexOf('goldring');
-    if (!to.shots.some((v, i) => i % SHOT_STRIDE === 1 && v === golden)) return;
+  /** The evolved rings are life buoys, big enough to hide a face, so they pass behind the figures at the back of their circle. */
+  private addLifebuoys(from: Snapshot, to: Snapshot, t: number): void {
+    const lifebuoy = SHOT_LOOKS.indexOf('goldring');
+    if (!to.shots.some((v, i) => i % SHOT_STRIDE === 1 && v === lifebuoy)) return;
     const before = indexById(from.shots, SHOT_STRIDE);
     for (let i = 0; i < to.shots.length; i += SHOT_STRIDE) {
-      if (to.shots[i + 1] !== golden) continue;
+      if (to.shots[i + 1] !== lifebuoy) continue;
       const o = before.get(to.shots[i]!) ?? -1;
       const carried = this.carried(to.shots[i]!, 32);
       const x = blend(from.shots[o + 2], to.shots[i + 2]!, o < 0 ? 1 : t) + carried.x;
       const y = blend(from.shots[o + 3], to.shots[i + 3]!, o < 0 ? 1 : t) + carried.y;
-      this.stand(shapes.buoy((to.shots[i + 4]! / COORD_SCALE) * PPU, Math.floor(this.now / 45) % shapes.BUOY_STEPS, true), x, y);
+      this.stand(shapes.lifebuoy((to.shots[i + 4]! / COORD_SCALE) * PPU, Math.floor(this.now / 60) % shapes.LIFEBUOY_STEPS), x, y);
     }
   }
 

@@ -124,12 +124,14 @@ export const forWater = (wide: number, tall: number, water: string): Job[] => [
 ];
 
 /** Shapes of one weapon at one size, r in pixels. */
-export const forWeapon = (kind: 'swing' | 'light' | 'oil' | 'lava' | 'buoy', r: number, turns = 0, half = 0, evolved = false): Job[] => {
-  if (kind === 'swing') return each(turns * 3, (i) => () => spray(r, i % turns, turns, half, Math.floor(i / turns), evolved));
-  if (kind === 'light') return each(BEAMS, (i) => () => lamplight(r, i, evolved));
+export const forWeapon = (kind: 'swing' | 'light' | 'oil' | 'lava' | 'buoy' | 'foam' | 'lifebuoy', r: number, turns = 0, half = 0, charged = false): Job[] => {
+  if (kind === 'swing') return each(turns * 3, (i) => () => spray(r, i % turns, turns, half, Math.floor(i / turns), charged));
+  if (kind === 'light') return each(BEAMS, (i) => () => lamplight(r, i));
   if (kind === 'oil') return each(3 * SPREAD, (i) => () => puddle(r, (i % SPREAD) + 1, Math.floor(i / SPREAD)));
   if (kind === 'lava') return [...each(SPREAD - 1, (i) => () => lava(r, i + 1, 0)), ...each(FLOWS, (i) => () => lava(r, SPREAD, i))];
-  return each(BUOY_STEPS, (i) => () => buoy(r, i, evolved));
+  if (kind === 'foam') return each(FOAMS, (i) => () => foamRing(r, i));
+  if (kind === 'lifebuoy') return each(LIFEBUOY_STEPS, (i) => () => lifebuoy(r, i));
+  return each(BUOY_STEPS, (i) => () => buoy(r, i));
 };
 
 /** Shapes of an octopus's ink on the ground, r in pixels. */
@@ -217,30 +219,55 @@ export const lava = (r: number, step: number, flow: number) =>
   });
 
 export const BEAMS = 24;
-/** Sea green for the plain lamp, gold once it has evolved: [beam, soft edge of the beam, floor of the light, rim]. */
-const LAMPS = {
-  plain: { beam: '#d4fff2b8', edge: '#66e4cc80', floor: '#5fdcc84a', rim: '#12a596e8', beams: 2 },
-  gold: { beam: '#fff6ccd0', edge: '#ffdf8a90', floor: '#ffdf8a50', rim: '#f0a828ff', beams: 4 },
-} as const;
-/** Light of a turning lighthouse lamp on the ground. After BEAMS steps every beam stands where the next one was. */
-export const lamplight = (r: number, step: number, gold = false) => {
-  const { beam, edge, floor, rim, beams } = LAMPS[gold ? 'gold' : 'plain'];
-  return stamp(`lamp${Math.round(r)}/${step}/${gold}`, r, r, (x, y) => {
+/** Light of a turning lighthouse lamp on the ground: two beams, which look the same after half a turn. */
+export const lamplight = (r: number, step: number) =>
+  stamp(`lamp${Math.round(r)}/${step}`, r, r, (x, y) => {
+    const far = Math.hypot(x, y);
+    if (far > r) return null;
+    if (far > r - 2) return '#12a596e8';
+    const angle = Math.atan2(y, x) - (step / BEAMS) * Math.PI;
+    const off = Math.abs(Math.asin(Math.sin(angle)));
+    const checker = (Math.floor(x) + Math.floor(y)) & 1;
+    if (off < 0.2) return '#d4fff2b8';
+    if (off < 0.34) return checker ? '#d4fff2b8' : '#66e4cc80';
+    return far > r * 0.86 && checker ? '#66e4cc80' : '#5fdcc84a';
+  });
+
+/** Steps of one full turn of the foam ring. */
+export const FOAMS = 48;
+/** The evolved light: sea green water that foams up along a twisted rope, on which the life buoys hang. */
+export const foamRing = (r: number, step: number) => {
+  const turn = (step / FOAMS) * Math.PI * 2;
+  return stamp(`foam${Math.round(r)}/${step}`, r + 4, r + 4, (x, y) => {
     const far = Math.hypot(x, y);
     const d = far / r;
-    if (d > 1) return null;
-    if (far > r - 2) return rim;
-    if (gold && far > r - 6 && far < r - 4.5) return rim; // a second ring
-    const wave = (Math.PI * 2) / beams;
-    const turn = (step / BEAMS) * wave;
-    const off = Math.abs(((((Math.atan2(y, x) - turn) % wave) + wave * 1.5) % wave) - wave / 2);
-    const wide = gold ? 0.75 : 1;
+    const angle = Math.atan2(y, x);
     const checker = (Math.floor(x) + Math.floor(y)) & 1;
-    if (off < 0.2 * wide) return beam;
-    if (off < 0.34 * wide) return checker ? beam : edge;
-    return d > 0.86 && checker ? edge : floor;
+    if (Math.abs(far - r) < 1.6) return Math.floor(((angle - turn) / (Math.PI * 2)) * 44 + (far - r) * 0.35 + 88) & 1 ? '#c98f4e' : '#efcf95';
+    if (Math.abs(far - r) < 2.6) return '#5a3a2ad0';
+    if (d > 1) return null;
+    const inner = 0.8 + 0.045 * Math.sin(angle * 6 + turn * 2) + 0.035 * Math.sin(angle * 13 - turn * 3);
+    if (d > inner + 0.05) return '#fffffff0';
+    if (d > inner) return checker ? '#fffffff0' : '#bff0e4d0';
+    if (Math.sin(angle * 9 + turn) * Math.sin(d * 21 - turn * 2) > 0.93) return '#ffffffd0'; // bubbles
+    return d > inner - 0.1 && checker ? '#a8ead8a0' : '#5fdcc85c';
   });
 };
+
+export const LIFEBUOY_STEPS = 12;
+/** Life buoy with four red bands and a rope around it. Its steps are a quarter of a turn, after which it looks the same. */
+export const lifebuoy = (r: number, step: number) =>
+  stamp(`lifebuoy${Math.round(r)}/${step}`, r, r, (x, y) => {
+    const d = Math.hypot(x, y) / r;
+    if (d > 1 || d < 0.46) return null;
+    const light = (x + y) / r;
+    const quarter = (((Math.atan2(y, x) / (Math.PI * 2)) * 4 - step / LIFEBUOY_STEPS) % 1 + 1) % 1;
+    const red = quarter < 0.42;
+    if (d > 0.88 && !red) return '#d9a55c';
+    if (d > 0.6 && d < 0.82 && light < -0.8) return '#ffffff';
+    const shaded = light > 0.6;
+    return red ? (shaded ? '#b0343a' : '#e8503f') : shaded ? '#d5dbe2' : '#fffdf6';
+  }, true);
 
 export const orb = (r: number, body: string, shade: string) =>
   stamp(`orb${Math.round(r * 2)}${body}`, r, r, (x, y) => {
@@ -250,16 +277,15 @@ export const orb = (r: number, body: string, shade: string) =>
 
 export const BUOY_STEPS = 12;
 const SWIM = [['#ff7fae', '#d14f86'], ['#fff3c9', '#d9c39a'], ['#35c3c9', '#1f8a9c']] as const;
-const GOLDEN_SWIM = [['#ffc638', '#d98a1c'], ['#fffdf2', '#e6d3a4']] as const;
 /** Blown-up swimming ring seen from above: coloured bands that turn over the steps, with a wet shine that stays put. */
-export const buoy = (r: number, step: number, gold = false) =>
-  stamp(`buoy${Math.round(r)}/${step}/${gold}`, r, r, (x, y) => {
+export const buoy = (r: number, step: number) =>
+  stamp(`buoy${Math.round(r)}/${step}`, r, r, (x, y) => {
     const d = Math.hypot(x, y) / r;
     if (d > 1 || d < 0.5) return null;
     const light = (x + y) / r;
     if (d > 0.62 && d < 0.84 && light < -0.78) return '#ffffff';
     const part = ((Math.atan2(y, x) / (Math.PI * 2) - step / BUOY_STEPS) % 1 + 1) % 1;
-    return (gold ? GOLDEN_SWIM[Math.floor(part * 6) % 2]! : SWIM[Math.floor(part * 6) % 3]!)[light > 0.6 ? 1 : 0];
+    return SWIM[Math.floor(part * 6) % 3]![light > 0.6 ? 1 : 0];
   }, true);
 
 const SPRAY = ['#ffffff', '#cdeeee', '#7fc4cf'] as const;

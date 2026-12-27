@@ -127,7 +127,7 @@ const WEAPON_FRAMES: Partial<Record<WeaponId, string>> = {
 export const weaponIcon = (id: WeaponId): HTMLCanvasElement => canvasOf(ICON, ICON, (ctx) => {
   const name = WEAPON_FRAMES[id];
   if (id === 'orbit' || id === 'goldrings') {
-    const ring = shapes.buoy(11, 1, id === 'goldrings');
+    const ring = id === 'orbit' ? shapes.buoy(11, 1) : shapes.lifebuoy(12, 1);
     plotShape(ctx, ring, (ICON - ring.width) / 2, (ICON - ring.height) / 2);
   } else if (id === 'aura') {
     ctx.fillStyle = '#9ff0dc';
