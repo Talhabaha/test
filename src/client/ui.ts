@@ -1,4 +1,4 @@
-import { BASE_WEAPON_IDS, CHARACTERS, CHARACTER_IDS, EVOLUTIONS, ITEMS, PLAYER, WEAPONS, WEAPON_MAX_LEVEL, type CharacterId } from '../shared/config.ts';
+import { BASE_WEAPON_IDS, CHARACTERS, CHARACTER_IDS, EVOLUTIONS, ITEMS, PLAYER, RUN, WEAPONS, WEAPON_MAX_LEVEL, type CharacterId } from '../shared/config.ts';
 import { PLAYER_STRIDE, type Snapshot, type TeamMessage } from '../shared/protocol.ts';
 import { pictureElement } from './art/sprites.ts';
 import { portrait, weaponIcon } from './hudArt.ts';
@@ -94,9 +94,13 @@ const formatClock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s 
 
 const isBase = (id: string) => (BASE_WEAPON_IDS as readonly string[]).includes(id);
 
-function pips(level: number, max: number): HTMLElement {
+/** What this player carries, for the hints on the level-up cards. */
+let carried: readonly string[] = [];
+
+/** fresh marks the last lit one, for a level about to be gained. */
+function pips(level: number, max: number, fresh = false): HTMLElement {
   const row = element('div', '', 'pips');
-  for (let i = 0; i < max; i++) row.append(element('i', '', i < level ? 'on' : ''));
+  for (let i = 0; i < max; i++) row.append(element('i', '', i >= level ? '' : fresh && i === level - 1 ? 'new' : 'on'));
   return row;
 }
 
@@ -155,6 +159,7 @@ export function renderHud(snap: Snapshot, team: TeamMessage, selfId: string): vo
   whenChanged('team', others, () => $('team').replaceChildren(...others.map((p) => badge('li', p, false))));
 
   const { weapons = [], items = [] } = team.players[selfIndex] ?? {};
+  carried = weapons.map(([id]) => id);
   whenChanged('weapons', weapons, () => $('weapons').replaceChildren(
     ...weapons.map(([id, level]) => {
       const slot = element('li', '', isBase(id) ? 'crate' : 'crate evolved');
@@ -217,7 +222,9 @@ export function renderCards(snap: Snapshot, onPick: (index: number) => void, onR
     return;
   }
   $('cards-level').textContent = String(snap.level);
-  $('cards-left').textContent = choice.picked === null ? `${(snap.choiceLeft ?? 0).toFixed(1)} s` : 'seçildi, takım bekleniyor';
+  const left = snap.choiceLeft ?? 0;
+  setText('cards-left', choice.picked === null ? `${Math.ceil(left)} s` : 'takım bekleniyor');
+  ($('fuse').firstElementChild as HTMLElement).style.transform = `translateX(${(Math.min(1, left / RUN.levelUpSeconds) - 1) * 100}%)`;
   const key = JSON.stringify([snap.level, choice]);
   if (key === shownCards) return; // rebuilding every tick would swallow clicks
   if (!shownCards) shownAt = performance.now();
@@ -237,11 +244,17 @@ export function renderCards(snap: Snapshot, onPick: (index: number) => void, onR
       button.type = 'button';
       button.disabled = choice.picked !== null;
       button.setAttribute('aria-pressed', String(choice.picked === i));
-      button.append(
-        element('strong', `${i + 1}. ${WEAPONS[id].label} ${level === 1 ? '(yeni)' : `seviye ${level}`}`),
-        element('span', WEAPONS[id].text),
-        element('span', `Eşi: ${WEAPONS[partner].label}`),
-      );
+      const icon = element('div', '', 'icon');
+      icon.append(weaponIcon(id));
+      const rank = element('div', level === 1 ? 'Yeni' : '', 'rank');
+      rank.append(pips(level, WEAPON_MAX_LEVEL, true));
+      const owned = carried.includes(partner);
+      const pair = element('div', '', owned ? 'pair have' : 'pair');
+      const result = weaponIcon(evolution.to);
+      result.classList.add('result');
+      result.title = WEAPONS[evolution.to].label;
+      pair.append(weaponIcon(partner), `Eşi: ${WEAPONS[partner].label}${owned ? ', sende var' : ''}`, result);
+      button.append(icon, element('strong', WEAPONS[id].label), rank, element('p', WEAPONS[id].text), pair, element('span', String(i + 1), 'key'));
       button.onclick = () => {
         if (performance.now() - shownAt > TAP_GUARD_MS) onPick(i);
       };

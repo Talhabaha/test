@@ -89,6 +89,7 @@ export function prepareHud(): void {
     crate: plank('b', 'l', 'L', 'l'),
     empty: plank('n', 'N', 'n', 'n'),
     gold: plank('o', 'y', 't', 'T'),
+    picked: plank('o', 'y', 'L', 'l'),
     'sea-near': sea('#d9f3f0', '#5fb6c4', '#8fd3da', '#4a9db0'),
     'sea-far': sea('#53809a', '#2f5876', '#3f6d8a', '#274b67'),
     'sea-red': sea('#ffb199', '#d9483b', '#ee7560', '#b8353a'),
@@ -102,6 +103,12 @@ export function prepareHud(): void {
     const pixel = Math.max(1, Math.round((Math.min(innerWidth, innerHeight) / 324) * 0.7 * dpr));
     style.setProperty('--u', `${pixel / dpr}px`);
     style.setProperty('--fine', `${Math.ceil(pixel / 2) / dpr}px`);
+    // The weapon panel: half a HUD pixel, but on phones not so small that the pictures get lost.
+    const slot = Math.max(0.6, pixel / 2 / dpr);
+    const whole = Number.isInteger(slot * dpr);
+    style.setProperty('--w', `${slot}px`);
+    style.setProperty('--i', `${whole ? slot : slot * 0.85}px`);
+    style.setProperty('--slots', whole ? 'pixelated' : 'auto'); // uneven pixels look worse than soft ones
   };
   fit();
   addEventListener('resize', fit);
