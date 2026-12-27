@@ -14,6 +14,8 @@ export interface ClientMessages {
   portrait: boolean;
   /** Index of the chosen level-up card. */
   choose: number;
+  /** Other level-up cards instead of the ones shown. */
+  reroll: null;
   /** Back to the lobby after a finished run. */
   lobby: null;
 }
@@ -45,15 +47,15 @@ export const SHOT_STRIDE = 5;
 export const SHOT_LOOKS = ['spark', 'hostile', 'knife', 'axe', 'ring', 'blade', 'goldaxe', 'pearl', 'needle'] as const;
 export const ZONE_STRIDE = 6;
 export const THROWN_STRIDE = 7;
-/** What lands: the last value of a 'land' effect; bottle and barrel are also the kinds in thrown. */
-export const LANDINGS = ['oil', 'inferno', 'boss', 'water'] as const;
+/** What lands: the last value of a 'land' effect; bottle, barrel and ink ball are also the kinds in thrown. */
+export const LANDINGS = ['oil', 'inferno', 'boss', 'water', 'ink'] as const;
 export const GEM_STRIDE = 3;
 export const PACK_STRIDE = 3;
 export const COIN_STRIDE = 3;
 export const CHEST_STRIDE = 3;
 export const POWER_STRIDE = 3;
 export const PLAYER_STRIDE = 7;
-export const MINIBOSS_STRIDE = 6;
+export const MINIBOSS_STRIDE = 8;
 
 /**
  * Sent to each client every tick, cut down to what that client can see.
@@ -73,13 +75,13 @@ export interface Snapshot {
   view: number;
   /** id, kind index (+ ENEMY_HIT_FLAG when just hit, + ENEMY_FROZEN_FLAG, + ENEMY_WET_FLAG, + ENEMY_POISON_FLAG), x, y */
   enemies: number[];
-  /** All minibosses, also off screen: id, x, y, hp, maxHp, facing * 100 */
+  /** All minibosses and elites, also off screen: id, x, y, hp, maxHp, facing * 100, kind index, % of the octopus's throw prepared */
   minibosses: number[];
   /** Shots and things circling a player: id, index in SHOT_LOOKS, x, y, radius */
   shots: number[];
-  /** id, 0 oil / 1 inferno / 2 aura, x, y, radius, seconds left * 10 (0 for the aura) */
+  /** id, 0 oil / 1 inferno / 2 aura / 3 ink, x, y, radius, seconds left * 10 (0 for the aura) */
   zones: number[];
-  /** Bottles and barrels in the air: id, index in LANDINGS, from x, y, to x, y, % of the flight done */
+  /** Bottles, barrels and ink balls in the air: id, index in LANDINGS, from x, y, to x, y, % of the flight done */
   thrown: number[];
   /** id, x, y */
   gems: number[];
@@ -119,7 +121,7 @@ export interface Snapshot {
     leap?: { x: number; y: number; radius: number; warning: number; air: number };
   };
   /** This client's level-up cards; level is the level the weapon would reach. */
-  choice?: { cards: [id: BaseWeaponId, level: number][]; picked: number | null };
+  choice?: { cards: [id: BaseWeaponId, level: number][]; picked: number | null; rerolls: number };
   /** Seconds left to choose, while phase is 'levelup'. */
   choiceLeft?: number;
 }
