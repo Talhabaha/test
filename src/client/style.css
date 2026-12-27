@@ -76,7 +76,8 @@ button[aria-pressed='true'] { border-color: var(--accent); background: #3a3120; 
   #team .bar { height: 5px; }
   #loadout, #gains { font-size: 12px; gap: 4px; }
   #clock { font-size: 20px; }
-  #boss { top: 54px; }
+  #boss { top: 46px; width: 34vw; flex-direction: column; gap: 2px; align-items: stretch; text-align: center; font-size: 13px; }
+  #boss .bar { flex: none; height: 9px; }
   #notice { font-size: 16px; width: 80vw; }
   .help { font-size: 13px; }
   #cards { bottom: 10px; }

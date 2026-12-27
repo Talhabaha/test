@@ -290,7 +290,7 @@ export const MINIBOSS_WAVES: { at: number; kind: 'shielded' | 'hive'; hp: number
 ];
 
 export const BOSS = {
-  hpPerPlayer: 14000, // for a fight of about 1.5 min plus the minute in the water; bots arrive at level ~20 with about 20 items
+  hpPerPlayer: 12000, // for a fight of about 1.5 min plus the minute in the water; bots arrive at level ~20 with about 20 items
   arenaRadius: 20,
   playerRing: 12, // [code] where players are placed when the fight starts
   returnHpRatio: 0.5,
