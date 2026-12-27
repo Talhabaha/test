@@ -217,23 +217,25 @@ export const ink = (r: number, step: number, swirl: number) =>
     return band > 0.86 ? '#7a45c0' : band > 0.55 ? '#4a2388' : '#2c1258f4';
   });
 
-/** Burnt ground where a molotov broke: charred, with glowing cracks and a glowing shore that shows how far it hurts. It spreads like oil. */
+/** Burnt ground where a molotov broke: soot that thins out until the stones show through, with bits of the bottle. It spreads like oil. */
 export const scorch = (r: number, step: number) =>
   stamp(`scorch${Math.round(r / 2)}/${step}`, r, r, (x, y) => {
     const size = r * (0.4 + (0.6 * step) / SPREAD);
+    const angle = Math.atan2(y, x);
     const d = Math.hypot(x, y) / size;
-    const edge = spill(Math.atan2(y, x), 1);
-    if (d > edge) return null;
-    const rim = (edge - d) * size;
-    if (rim < 1.6) return '#7a2f2c';
-    if (rim < 3.6) return '#f5822a';
-    if (rim < 5.4) return '#a83a2a';
     const [u, v] = [Math.floor(x / 2), Math.floor(y / 2)];
-    const crack = Math.abs(Math.sin(u * 0.21 + Math.sin(v * 0.19) * 1.6) + Math.sin(v * 0.31 + Math.sin(u * 0.15) * 1.7));
-    if (crack < 0.09) return '#ffc13d';
-    if (crack < 0.2) return '#f5822a';
-    if (crack < 0.34) return '#a83a2a';
-    return noise(u, v, 3) > 0.8 ? '#54343a' : '#40282f';
+    const grain = noise(u, v, 3);
+    // Bits of the bottle: small, on fixed places.
+    for (let k = 0; k < 7; k++) {
+      const [sx, sy] = [Math.cos(k * 2.4 + 0.6) * size * (0.2 + 0.09 * k), Math.sin(k * 2.4 + 0.6) * size * (0.2 + 0.09 * k)];
+      const [ax, ay] = [Math.abs(x - sx), Math.abs(y - sy)];
+      if (ax + ay * (k & 1 ? 1.8 : 0.8) < 2.6) return y < sy ? '#d9965a' : '#8f4526';
+    }
+    const edge = spill(angle, 1);
+    if (d > edge) return null;
+    if ((edge - d) * size < 3) return grain > 0.25 ? '#f4efe6d0' : null; // a thin line of ash shows how far it hurts
+    const soot = d / edge + (grain - 0.5) * 0.22;
+    return soot < 0.42 ? '#2b2427f4' : soot < 0.62 ? '#3b2f2fdc' : soot < 0.8 ? '#54423bb0' : '#6e574a80';
   });
 
 export const BEAMS = 24;
