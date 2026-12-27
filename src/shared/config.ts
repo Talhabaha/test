@@ -280,7 +280,7 @@ export const POWER_DROP_CHANCE = 8 / 4000;
 export const POWER_RADIUS = 0.5; // [code]
 
 export const MINIBOSS = {
-  xpShare: 0.5, // [code] its red gem, as a share of the XP the current level needs
+  xpShare: 0.3, // [code] its red gem, as a share of the XP the current level needs
   bigTeamSize: 4, // from this many players on, two minibosses come at once
   shieldTurnRate: (75 * Math.PI) / 180, // [code] rad/s
   hiveInterval: 2,
@@ -299,7 +299,7 @@ export const MINIBOSS_WAVES: { at: number; kind: 'shielded' | 'hive' | 'octopus'
 ];
 
 /** Some of the normal enemies come as elites, in another color. hp, contact, xp and gold multiply the normal values; all [code]. */
-export const ELITE = { from: 240, chance: 0.05, hp: 5, contact: 1.5, xp: 5, gold: 5, packChance: 0.1 };
+export const ELITE = { from: 240, chance: 0.1, hp: 5, contact: 2, xp: 3, gold: 5, packChance: 0.1 };
 
 /** Miniboss kind 'elite', the shark with a chest: one that runs after the players, at the half minutes between the minibosses; it leaves a free chest. */
 export const SHARKS = { from: 270, every: 60, until: 570, hp: { start: 800, end: 2400 } }; // hp [code], linear over from..until
