@@ -102,8 +102,8 @@ export interface Shot {
   /** Enemies already hit, for shots that fly through; others stop at the first. */
   pierced?: Set<number>;
   gravity?: number;
-  /** Circles its owner while moving outward, instead of flying straight. */
-  spiral?: { angle: number; distance: number; turnRate: number; speed: number };
+  /** Flies out to a point and back to wherever its owner is by then, on a slight curve, instead of straight. */
+  boomerang?: { time: number; out: number; back: number; fromX: number; fromY: number; tipX: number; tipY: number; bend: number; returning: boolean };
 }
 
 export interface Zone {

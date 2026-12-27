@@ -257,13 +257,13 @@ export class Renderer {
         const area = CHARACTERS[p.character].area * (1 + (p.items.find(([id]) => id === 'area')?.[1] ?? 0) * ITEMS.area.step);
         for (const [id] of p.weapons) {
           const weapon = WEAPONS[id];
-          const size = id === 'chain' || id === 'stormwhip' ? WEAPONS[id].range : id === 'axehalo' ? WEAPONS.aura.radius : 'radius' in weapon ? weapon.radius : 0;
+          const size = id === 'chain' || id === 'stormwhip' ? WEAPONS[id].range : id === 'goldrings' ? WEAPONS.aura.radius : 'radius' in weapon ? weapon.radius : 0;
           const r = Math.round(size * area * COORD_SCALE) / COORD_SCALE * PPU;
           const key = `${id}${r}`;
           if (this.prepared.has(key)) continue;
           this.prepared.add(key);
           if (id === 'chain' || id === 'stormwhip') shapes.prepare(shapes.forWeapon('swing', r, TURNS, WEAPONS.chain.arc / 2, id === 'stormwhip'));
-          else if (id === 'aura' || id === 'axehalo') shapes.prepare(shapes.forWeapon('light', r)); // the halo keeps the aura's light
+          else if (id === 'aura' || id === 'goldrings') shapes.prepare(shapes.forWeapon('light', r)); // the golden rings keep the aura's light
           else if (id === 'oil') shapes.prepare(shapes.forWeapon('oil', r));
           else if (id === 'inferno') shapes.prepare(shapes.forWeapon('lava', r));
           else if (id === 'orbit') shapes.prepare(shapes.forWeapon('buoy', r));
@@ -708,7 +708,7 @@ export class Renderer {
         const angle = Math.atan2(to.shots[i + 3]! - from.shots[o + 3]!, to.shots[i + 2]! - from.shots[o + 2]!);
         this.put(shapes.needle(r, turnOf(angle, shapes.NEEDLES)), x, y);
       } else if (look === 'ring') this.put(shapes.buoy(r, Math.floor(this.now / 45) % shapes.BUOY_STEPS), x, y);
-      else if (look === 'blade') {
+      else if (look === 'goldring') {
         const list = turns('helm');
         this.painter.sprite(list[Math.floor(this.now / 40) % list.length]!, this.px(x), this.px(y));
       } else if (look === 'spark' || look === 'knife') {

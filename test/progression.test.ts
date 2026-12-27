@@ -157,14 +157,14 @@ test('with every evolution owned, a level-up does not pause the game', () => {
   expect(w.level).toBe(2);
 });
 
-test('the aura keeps burning at its level after it merges into the axe halo', () => {
+test('the aura keeps burning at its level after it merges with the rings', () => {
   const w = makeWorld(1);
   const p = player(w, 0);
   for (let i = 0; i < 4; i++) gainWeapon(p, 'aura');
-  for (let i = 0; i < 3; i++) gainWeapon(p, 'axe');
-  expect(p.weapons.map((o) => o.id)).toEqual(['axehalo']);
-  p.weapons[0]!.timer = 100; // only the aura
-  const e = addEnemy(w, 'tank', 1.5, 0, 1000);
+  for (let i = 0; i < 3; i++) gainWeapon(p, 'orbit');
+  expect(p.weapons.map((o) => o.id)).toEqual(['goldrings']);
+  p.weapons[0]!.timer = 100;
+  const e = addEnemy(w, 'tank', 0.4, 0, 1000); // inside the rings' circle, only the aura reaches it
   run(w, 0.05);
   expect(e.hp).toBeCloseTo(1000 - WEAPONS.aura.damage * 2.2, 5);
   expect(buildSnapshot(w, 'p0', 0).zones[1]).toBe(2);
@@ -205,8 +205,8 @@ test('no reroll is spent after picking or when there are no other cards', () => 
   w.choices.get('p0')!.picked = 0;
   w.reroll('p0');
   expect(p.rerolls).toBe(RUN.rerolls);
-  w.choices.set('p0', { cards: ['aura', 'axe'], picked: null });
-  p.weapons = (['inferno', 'stormwhip', 'bladestorm', 'aura', 'axe'] as const).map((id) => ({ id, level: 1, timer: 0 }));
+  w.choices.set('p0', { cards: ['knife', 'axe'], picked: null });
+  p.weapons = (['inferno', 'stormwhip', 'goldrings', 'knife', 'axe'] as const).map((id) => ({ id, level: 1, timer: 0 }));
   w.reroll('p0');
   expect(p.rerolls).toBe(RUN.rerolls);
   expect(buildSnapshot(w, 'p0', 0).choice!.rerolls).toBe(0);
