@@ -15,7 +15,7 @@ import { facingOf, frame, PPU, Sprites, turnOf, turns, walking, type Frame, type
 export const PLAYER_COLORS = ['#4aa8ff', '#ffb02e', '#5fd38a', '#e57be8', '#ff7a5c', '#c9d14a'];
 const POWER_COLORS: Record<PowerId, string> = { freeze: '#7fdcff', magnet: '#ff6b8b', clear: '#fff3b0' };
 type EffectKind = Snapshot['effects'][number][0];
-const EFFECT_SECONDS: Record<EffectKind, number> = { arc: 0.24, bolt: 0.26, jump: 0.22, burst: 0.5, kill: 0.26, land: 0.5, chest: 2.6 };
+const EFFECT_SECONDS: Record<EffectKind, number> = { arc: 0.24, bolt: 0.26, jump: 0.22, burst: 0.5, kill: 0.26, land: 0.5, chest: 2.6, crit: 0.25 };
 const STORM_SECONDS = 0.45; // the storm whip's full turn, longer than the hook's swing
 const secondsOf = (e: Snapshot['effects'][number]) => (e[0] === 'arc' && e[5] === 1 ? STORM_SECONDS : EFFECT_SECONDS[e[0]]);
 const HOSTILE: ReadonlySet<string> = new Set(['hostile', 'pearl', 'needle']);
@@ -788,6 +788,10 @@ export class Renderer {
       const [x = 0, y = 0, a = 0, b = 0] = raw.map((v) => v / COORD_SCALE);
       const progress = age / secondsOf(effect);
       const third = Math.min(2, Math.floor(progress * 3));
+      if (kind === 'crit') {
+        this.put(shapes.star(progress < 0.25 ? 6 : progress < 0.7 ? 8 : 5), x, y - 0.9);
+        continue;
+      }
       if (kind === 'arc') {
         const angle = raw[2]! / 100;
         const half = WEAPONS.chain.arc / 2;

@@ -107,10 +107,10 @@ export interface Snapshot {
     gains: [id: ItemId, level: number, x: number, y: number][];
   };
   /**
-   * ['arc', x, y, angle * 100, radius, 0 chain / 1 storm whip, a full turn] | ['bolt', x, y] | ['jump', x, y, toX, toY] | ['burst', x, y, radius, index in POWER_IDS]
+   * ['arc', x, y, angle * 100, radius, 0 chain / 1 storm whip, a full turn] | ['bolt', x, y] | ['crit', x, y] | ['jump', x, y, toX, toY] | ['burst', x, y, radius, index in POWER_IDS]
    * | ['kill', x, y, kind index (+ ENEMY_ELITE_FLAG), angle it was thrown * 100] | ['land', x, y, radius, index in LANDINGS] | ['chest', x, y, 0 paid / 1 free]
    */
-  effects: [kind: 'arc' | 'bolt' | 'jump' | 'burst' | 'kill' | 'land' | 'chest', ...values: number[]][];
+  effects: [kind: 'arc' | 'bolt' | 'jump' | 'burst' | 'kill' | 'land' | 'chest' | 'crit', ...values: number[]][];
   boss?: {
     x: number;
     y: number;

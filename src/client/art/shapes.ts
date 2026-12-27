@@ -110,7 +110,7 @@ const each = <T>(n: number, make: (i: number) => T): T[] => Array.from({ length:
 
 /** Shapes that every run needs. */
 export const common = (): Job[] => [
-  () => compass(5 * 16), () => cloud(false), () => cloud(true), ...GEM_KINDS.map((kind) => () => gem(kind)),
+  () => compass(5 * 16), () => cloud(false), () => cloud(true), ...GEM_KINDS.map((kind) => () => gem(kind)), ...[5, 6, 8].map((r) => () => star(r)),
 ];
 
 export const RIPPLES = 10;
@@ -273,6 +273,15 @@ export const orb = (r: number, body: string, shade: string) =>
   stamp(`orb${Math.round(r * 2)}${body}`, r, r, (x, y) => {
     const d = Math.hypot(x, y);
     return d > r ? null : Math.hypot(x + r * 0.3, y + r * 0.35) < r * 0.36 ? '#fff8e4' : x + y > r * 0.55 ? shade : body;
+  }, true);
+
+/** Burst with eight points over a hit with double damage; the slanted ones are longer, so that it is no plus sign. */
+export const star = (r: number) =>
+  stamp(`star${r}`, r, r, (x, y) => {
+    const angle = Math.atan2(y, x);
+    const reach = r * (0.36 + 0.64 * Math.abs(Math.sin(angle * 2)) ** 3 + 0.3 * Math.abs(Math.cos(angle * 2)) ** 8);
+    const far = Math.hypot(x, y);
+    return far > reach ? null : far < reach * 0.5 ? '#fff6cc' : '#ff7a2e';
   }, true);
 
 export const BUOY_STEPS = 12;
