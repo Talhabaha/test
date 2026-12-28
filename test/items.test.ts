@@ -469,3 +469,10 @@ test('hits doubled by the compass are shown, a few per player and tick', () => {
   expect(w.effects).toHaveLength(CRITS_SHOWN);
   expect(buildSnapshot(w, 'p0', 0).effects[0]).toEqual(['crit', 3 * COORD_SCALE, COORD_SCALE]);
 });
+
+test('blue items come most often, then green, purple, pink and red, both as colors and one by one', () => {
+  const order = ['blue', 'green', 'purple', 'pink', 'red'] as const;
+  const single = order.map((color) => RARITIES[color].weight);
+  const total = order.map((color, i) => single[i]! * Object.values(ITEMS).filter((item) => item.rarity === color).length);
+  for (const row of [single, total]) expect(row.every((weight, i) => i === 0 || weight < row[i - 1]!)).toBe(true);
+});

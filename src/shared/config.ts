@@ -241,13 +241,16 @@ export const PACKS = {
 };
 export type PackKind = 'small' | 'large';
 
-/** How often a chest gives an item: its weight against the weights of all items that are not maxed yet. */
+/**
+ * How often a chest gives an item: its weight against the weights of all items that are not maxed yet.
+ * Both a single item and a whole color must get rarer in this order (Yusuf), so check after moving items between colors.
+ */
 export const RARITIES = {
   blue: { weight: 20, glow: '#4aa3ff' },
-  green: { weight: 14, glow: '#5fd16a' },
-  purple: { weight: 10, glow: '#a56bff' },
-  pink: { weight: 6, glow: '#ff6ec7' },
-  red: { weight: 3, glow: '#ff4d4d' },
+  green: { weight: 17, glow: '#5fd16a' },
+  purple: { weight: 8, glow: '#a56bff' },
+  pink: { weight: 7, glow: '#ff6ec7' },
+  red: { weight: 2.5, glow: '#ff4d4d' },
 } as const;
 
 /** Chest items, with Vampire Survivors values. step = change per level. */
