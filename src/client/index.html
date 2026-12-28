@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Co-op Survivors</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <canvas id="game"></canvas>
+    <div id="stick" hidden><div></div></div>
+
+    <div id="hud" hidden>
+      <div id="voyage">
+        <div id="level" class="sign"></div>
+        <div id="sea">
+          <div id="harbor"></div>
+          <div id="ship"><div id="sea-fill"></div><div id="boat"></div><div id="crab"></div></div>
+          <div id="half"></div>
+        </div>
+      </div>
+      <div id="clock" class="sign"></div>
+      <div id="mine">
+        <div id="self"></div>
+        <ul id="weapons"></ul>
+        <ul id="items"></ul>
+      </div>
+      <div id="right">
+        <div id="purse" class="sign"><span id="coin"></span><b id="gold"></b><span id="chest"></span><b id="price"></b></div>
+        <ul id="team"></ul>
+      </div>
+      <ul id="gains" role="status"></ul>
+      <div id="notice" role="status"></div>
+      <div id="fps"></div>
+      <button id="graphics-quick" type="button"></button>
+    </div>
+
+    <section id="cards" hidden>
+      <h2 class="sign">Level <span id="cards-level"></span>, silah seç <span id="cards-left"></span></h2>
+      <div id="fuse"><div></div></div>
+      <div id="card-list"></div>
+      <button id="reroll" type="button"></button>
+    </section>
+
+    <section id="menu" class="overlay">
+      <h1>Co-op Survivors <small>test sürümü</small></h1>
+      <div id="join">
+        <label>Adın <input id="name" maxlength="16" autocomplete="off" /></label>
+        <button type="button">Katıl</button>
+      </div>
+      <p id="error" role="alert"></p>
+    </section>
+
+    <section id="lobby" class="overlay" hidden>
+      <h1>Lobi</h1>
+      <div id="characters"></div>
+      <ul id="lobby-team"></ul>
+      <div id="graphics" role="group" aria-label="Grafik kalitesi"><span>Grafik</span></div>
+      <button id="start" type="button">Başlat</button>
+      <p class="help">Hareket: WASD veya ok tuşları; telefonda ekrana basılı tutup sürükle. Silahlar kendiliğinden ateş eder. Kart seçimi: 1, 2, 3 veya tıklama; R veya düğme kartları yeniler. Yerdeki arkadaşının yanında 3 saniye durursan kalkar. Her düşman altın bırakır; sandığın üstüne gidince paran yetiyorsa açılır ve rastgele bir item verir. Düşmanlardan ara sıra ücretsiz sandık da düşer. Düşmanlardan bazen güç düşer, üstüne gidince çalışır.</p>
+    </section>
+
+    <section id="end" class="overlay" hidden>
+      <h1 id="end-title"></h1>
+      <p id="end-text"></p>
+      <button id="again" type="button">Lobiye dön</button>
+    </section>
+
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
